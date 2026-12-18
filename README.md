@@ -1,8 +1,8 @@
 # Wetwire
 
 A modern take on Syndicate (1993): real-time cyberpunk squad tactics in the browser. Pixel-art 3D city,
-a vector network layer for hacking, 90s mood. Four cyborg agents, contracts across a corporate city,
-territory to tax and hold.
+a vector network layer for hacking, 90s mood. Lead four cyborg agents across a corporate city.
+Spend contract fees and mission bonuses on weapons, implants and research.
 
 Built with TypeScript, Vite and Three.js (r149) as one self-contained page. Music and sound effects are made with
 [Bleepkit](https://github.com/thebuilder/bleep-kit).
@@ -15,6 +15,24 @@ npm run dev        # dev server on http://localhost:8765
 npm run build      # writes dist/index.html and dist/audio
 npm test           # typecheck, build, then the headless smoke tests
 ```
+
+## Campaign
+
+Clear Militia Compound, then finish Data Courier and Dr. Halden in either order to reach Varga.
+After Varga, take the optional relay job or head straight to the Warrens. Bridge Out leads to
+Chairman Okonkwo, Hard Copy, Cold Storage and the finale, Severance.
+
+After a failed contract, restart from deployment or accept the result. A captured agent
+can be freed by completing Dead Air. Dead agents stay in the squad record.
+
+Try a contract with a practice squad on the dev server. Campaign saves stay untouched.
+
+- [Dead Air](http://localhost:8765/?practice=deadair) — Tap the relay with two agents. Stay unseen to get an airfield backdoor.
+- [Bridge Out](http://localhost:8765/?practice=bridge) — Hold the winch against three waves while the ship loads.
+- [Hard Copy](http://localhost:8765/?practice=archive) — Extract the centre case. The east vault has codes that speed up the next rescue.
+- [Cold Storage](http://localhost:8765/?practice=cryo) — Save at least one operative before the purge. Each survivor joins the recruit pool.
+- [Severance](http://localhost:8765/?practice=severance) — Cut both feeds, disconnect the core and get back to the pad. Hacking each feed silences its call for backup.
+- [Data Courier](http://localhost:8765/?practice=courier) — Intercept the van at the docks.
 
 ## Layout
 

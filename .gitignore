@@ -3,3 +3,4 @@ dist/
 tests/shots/
 audio/out/
 .DS_Store
+tests/out/

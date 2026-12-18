@@ -6,8 +6,8 @@ playtested.
 ## What we have
 
 The systems are ahead of the content. The game already has stealth with light and alarms, police heat, a hacking layer,
-mind-jacking with followers, vehicles, watchtowers, fire and panic, weapon pickups, cyborg mods, research, and territory
-with tax and revolt. But there are only six contracts, about an hour of play, and five of the six end in "kill someone,
+mind-jacking with followers, vehicles, watchtowers, fire and panic, weapon pickups, cyborg mods and research.
+But there are only six contracts, about an hour of play, and five of the six end in "kill someone,
 then leave". Most systems are used once and then ignored.
 
 So the plan is mostly **content that forces the systems to matter**. No system is sacred: each one has to earn its place
@@ -26,9 +26,8 @@ in a six hour game, and anything that doesn't gets changed or cut.
 | Cyborg mods | **Keep, change** | Add visible builds, and make sure each part changes how an agent plays, not only a stat |
 | Permadeath | **Keep** | Makes squads matter, with looks and voices to give it weight |
 | Police heat | **Keep, change** | City missions only, and pays off as martial law in act 4 |
-| Research | **Change** | Four projects isn't a system. Three branches, about 18 projects |
-| Territory and tax | **Change, or cut** | Too abstract today. Give districts perks, attacks and the story's tax twist. If it isn't interesting by the act 2 playtest, cut it down to a plain map |
-| Tax slider | **Change** | 13 steps per district is busywork. Three policies: Light, Fair, Squeeze |
+| Research | **Change** | Expand the three branches from nine projects to about 18 |
+| Territory and tax | **Cut** | Contract fees and performance bonuses fund the squad. The district mechanics, story beats and tax projections below are shelved ideas for the longer campaign. |
 | Ammo refills | **Change** | Buying refills weapon by weapon is chores. Restock automatically, charged as a ledger line in the debrief |
 | Intel purchase | **Change** | A small fee for reading more text is weak. Intel should reveal an optional objective or a route, not only the target |
 | Vehicles | **Keep, give a purpose** | Today they're mostly a shortcut. Three real uses: getting past checkpoints in a stolen or disguised car, fast repositioning and getaways, and armour and weapons as cover |
@@ -154,9 +153,15 @@ half pay".
 
 ### Money
 
-Numbers come from current prices. Modding one part through V3 costs 20,500, so one full agent costs 123,000 and a full
-squad of four costs **492,000**. That's before about 80,000 in research, 60,000 to 100,000 in weapons, plus ammo and
-recruits.
+The six-contract campaign starts at 5,000 CR. First wins pay 8,000, 10,000, 12,000, 14,000, 16,000 and
+20,000 CR. That puts 65,000 CR within reach before the finale, including starting cash and excluding bonuses.
+Replays pay half the fee.
+
+V1, V2 and V3 cost 2,000, 4,000 and 7,500 CR per implant. Taking one part through V3 costs 13,500 CR.
+All six parts cost 81,000 CR per agent, or **324,000 CR** for four agents, before research and equipment.
+
+The original six-hour campaign estimates below used the old implant prices and included district taxes.
+Revisit them before expanding the campaign.
 
 | Source | Estimate |
 | --- | --- |
@@ -168,12 +173,13 @@ recruits.
 | Bonuses | 40,000 |
 | **Total** | **about 555,000** |
 
-So a good player can afford **about 70% of everything**. That's the goal: specialists, not four maxed clones, and each
-lost agent really costs. Add a test that adds these up, so prices can't drift out of balance unnoticed.
+For the longer campaign, aim to let a good player afford about 70% of the upgrades and equipment.
+Keep enough pressure on the budget to reward specialization.
 
 ### Research
 
-Grow from 4 projects to about 18 in three branches. One project at a time, finishing as contracts complete, as now.
+The nine current projects take one mission each. Only one project runs at a time. An abort pauses progress.
+For the longer campaign, expand to about 18 projects across the three branches.
 Captured tech feeds it: amber pickups unlock projects, so exploring pays.
 
 - **Arms:** silenced pistol, minigun, flamer upgrades, EMP grenade, breach charge, stun baton, shield.
@@ -243,6 +249,36 @@ The world isn't limited to a flat street level. Two things should change how con
 - **Going inside.** Enterable buildings add breaching, room clearing, hiding from cameras and fighting up floors. Any roof or wall in the way must fade or cut away, so the player always sees their agents. A prototype of one building decides how far this goes before maps depend on it. Hard Copy, Cold Storage and Core would all use it.
 - **Vehicles with a purpose.** Dead Air or Cold Storage could open with a stolen Meridian or Kessel van that gets through the gate, until a guard looks too closely. The stealth rules decide when the cover is blown. Bridge Out and Run on the Bank then use vehicles for armour and getaways.
 
+## Arsenal
+
+Today there are 10 weapons and 3 gear items, and nearly every weapon answers one question: how much damage, how far. Only
+the mind-jack and silenced pistol change what you can do. New items must open a decision, not add damage.
+
+**Rules:**
+
+- **No panic buttons.** Nothing you'd hoard and never use. An item is always on, or recharges in seconds, or its use is
+  obvious, like healing when hurt.
+- **Every item has a job a contract needs,** and a downside.
+- **Two gear slots,** since one is taken by the deck or a medikit, which leaves no room for tools.
+- **Test each in the combat simulator** before it ships, which means teaching the bot to use it.
+
+| Item | Type | Act | What it's for | Downside |
+| --- | --- | --- | --- | --- |
+| Stun baton | Weapon | 1 | Silent, non-lethal takedown. Debt Collection needs people alive | Must get right next to them |
+| Frag grenade | Gear | 1 | Clears a room or breaks a clump, around cover | Few per contract, loud, hurts your own |
+| Smoke grenade | Gear | 1 | Blocks sight lines to cross open ground or break contact | Blocks your shots too |
+| Breach charge | Gear | 2 | Opens walls and doors for a second way into a building | Loud, alerts the floor |
+| Riot shield | Gear | 2 | Blocks fire from the front, for leading through corridors and doors | Slow, one-handed weapons only |
+| Railgun | Weapon | 3 | Fires through walls and armour, answers enemies in cover | Long charge-up, very loud, heavy |
+| EMP grenade | Gear | 3 | Stops drones, turrets and cameras, staggers cyborgs. The answer to act 3 | Also stuns your agents and your hack |
+| Scout drone | Gear | 3 | Fly ahead and mark enemies on the scanner | Can be seen, shot and hacked |
+| Deployable sentry | Gear | 4 | Holds a position while the squad splits. Blackout and Bridge Out | Fixed in place, can be hacked against you |
+| Ghost deck | Gear | 4 | Hack without being traced by network hunters | Fewer charges |
+| Cloak | Mod | 4 | Unseen while walking, recharges in seconds | Breaks on firing or running, useless once spotted |
+
+**Not adding:** more plain guns. The simulator already shows weapons outpacing mods, and another rifle wouldn't change any
+decision.
+
 ## What the combat simulator says so far
 
 Type `sim` at the terminal, or run `npm run combat`. The most enemies each squad beats in 80% of 200 fights, in scattered
@@ -251,11 +287,11 @@ cover, lit, with all enemies alerted at 30 m:
 | Squad | Value | Militia | Police | Gang | Security | Turrets |
 | --- | --- | --- | --- | --- | --- | --- |
 | Starter: pistols | 0 | 9 | 8 | 15 | 4 | 8 |
-| Act 1: uzis and a rifle | 2,750 | 16 | 17 | 18 | 5 | 10 |
-| Act 1 end: first mods | 29,250 | 21 | 21 | 24 | 6 | 12 |
-| Act 2: launcher, V1 mods | 56,050 | 27 | 48+ | 48+ | 18 | 18 |
-| Act 3: lasers, V2 mods | 242,300 | 48+ | 48+ | 48+ | 32 | 24 |
-| Late: V3 specialists | 490,600 | 48+ | 48+ | 48+ | 40 | 22 |
+| Act 1: uzis and a rifle | 2,750 | 17 | 18 | 18 | 5 | 9 |
+| Act 1 end: first mods | 29,250 | 18 | 18 | 24 | 6 | 12 |
+| Act 2: launcher, V1 mods | 56,050 | 27 | 48+ | 48+ | 18 | 17 |
+| Act 3: lasers, V2 mods | 242,300 | 48+ | 48+ | 48+ | 32 | 28 |
+| Late: V3 specialists | 490,600 | 48+ | 48+ | 48+ | 40 | 36 |
 
 A bot plays the squad, with no stealth, hacks or use of cover, and enemies charge in a clump, which flatters splash
 weapons. Treat these as relative, not absolute. What stands out:
@@ -263,7 +299,9 @@ weapons. Treat these as relative, not absolute. What stands out:
 - **Fights are very short and have a cliff.** Four pistols beat 6 militia every time with 83% health left, in 6 seconds,
   but win only 17% against 12. Tension may need longer fights, not just bigger ones.
 - **Weapons outpace mods.** The first 26,500 CR of mods gains less than the launcher and flamer tier does. Late-game mods
-  barely help: doubling the spend from Act 3 to Late gains 8 security and no more turrets.
+  barely help: doubling the spend from Act 3 to Late gains 8 security and 8 turrets.
+- **People keeping their distance shifted the numbers.** Late squads went from 20 to 36 turrets once agents stopped
+  stacking on one spot, and Act 1 end squads dropped from 21 to 18 militia and police.
 - **Security is the only real test.** Militia, police and gangs stop mattering from about act 2. Act 3's new enemies are
   needed before then, or those enemies need counters.
 

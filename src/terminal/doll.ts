@@ -22,10 +22,70 @@ export interface AgentLook {
   mods: Record<ModPart, number>;
 }
 
-/** Where each figure's features sit. x is mirrored around the gap between columns 32 and 33. */
-const FRAME: Record<Sex, { armL: number; armR: number; legY: number; handL: number; handR: number; browY: number; eyeY: number; noseY: number; mouthY: number; hairY: number; clear: [number, number] }> = {
-  m: { armL: 19, armR: 46, legY: 66, handL: 15, handR: 50, browY: 9, eyeY: 11, noseY: 14, mouthY: 16, hairY: 6, clear: [9, 17] },
-  f: { armL: 20, armR: 44, legY: 64, handL: 14, handR: 51, browY: 9, eyeY: 11, noseY: 15, mouthY: 17, hairY: 6, clear: [10, 18] },
+const FRAME = {
+  m: { armL: 19, armR: 46, legY: 66, handL: 15, handR: 50 },
+  f: { armL: 20, armR: 44, legY: 64, handL: 14, handR: 51 },
+};
+const HAIRLINE = 6;
+// Fixed clusters of highlights survive downscaling much better than single strands.
+// Each cut is aligned with the 16-pixel-wide head in the two body sprites.
+const HAIR: Record<AgentLook['hair'],string[]> = {
+  bald: [],
+  crop: [
+    '    1221221',
+    '  12343333221',
+    ' 1343222222210',
+    ' 2322111111110',
+    ' 12100000000110',
+    ' 11        0010',
+    ' 01         010',
+    ' 01          10',
+    ' 0           00',
+  ],
+  slick: [
+    '    12222321',
+    '  123444332210',
+    ' 13432211232110',
+    ' 24211111112210',
+    '131000011101110',
+    '021    00  0110',
+    '01          010',
+    '01           10',
+    '00           00',
+  ],
+  mohawk: [
+    '      35541',
+    '     145541',
+    '     155531',
+    '     145521',
+    '     135421',
+    '     124310',
+    '      1321',
+    '       01',
+  ],
+  bob: [
+    '      12221',
+    '    234432211',
+    '  134432111221',
+    ' 14432111111221',
+    '1433211100111210',
+    '13211100  011210',
+    '121100     01110',
+    '1210        0110',
+    '110          010',
+    '120          010',
+    '130          010',
+    '130          010',
+    '120          010',
+    '120          010',
+    '1210        0110',
+    '1210        0110',
+    '1210        0110',
+    '1110        0110',
+    '110          010',
+    '10            10',
+    '0              0',
+  ],
 };
 const W = 66, H = 137;
 /** Brightness per level. The steps are wide so a one-level difference still shows through the CRT. */
@@ -47,77 +107,45 @@ function partAt(sex: Sex, x: number, y: number): ModPart | 'head' {
 
 /** focus lights one cyborg part in the accent colour, to show where a mod goes. */
 export function buildDoll(look: AgentLook, focus?: ModPart) {
-  const { sex, mods } = look, F = FRAME[sex], base = BODY[sex];
+  const { sex, mods } = look, base = BODY[sex];
   const lv = new Int8Array(base), hu = new Uint8Array(W * H);
   const at = (x: number, y: number) => y * W + x;
   const set = (x: number, y: number, l: number, hue: Hue = 0) => { if (x < 0 || y < 0 || x >= W || y >= H) return; lv[at(x, y)] = l; hu[at(x, y)] = hue; };
-  /** Sets a pixel only where the body already has one. */
-  const on = (x: number, y: number, l: number, hue: Hue = 0) => { if (x >= 0 && y >= 0 && x < W && y < H && lv[at(x, y)] >= 0) set(x, y, l, hue); };
   /** Sets a pixel and its mirror image. k counts outward from the figure's centre line. */
   const both = (k: number, y: number, l: number, hue: Hue = 0) => { set(32 - k, y, l, hue); set(33 + k, y, l, hue); };
 
-  // a clean face to draw on: the sprite's features are replaced, not patched
-  for (let y = F.clear[0]; y < F.clear[1]; y++) for (let x = 29; x <= 36; x++) if (lv[at(x, y)] >= 0) lv[at(x, y)] = 5;
-  // the side of the skull in shadow, so a bald head is not a flat blob
-  for (let y = 0; y < 22; y++) {
-    let r = -1;
-    for (let x = W - 1; x >= 0; x--) if (lv[at(x, y)] >= 3) { r = x; break; }
-    if (r > 33 && y < F.browY) on(r, y, 4);
-  }
-
-  // skin tone: darker skin drops the head one or two levels, keeping the outline
-  if (look.skin) for (let y = 0; y < 22; y++) for (let x = 0; x < W; x++) { const l = lv[at(x, y)]; if (l >= 2) lv[at(x, y)] = Math.max(2, l - look.skin); }
-  const skin = 5 - look.skin, dark = (n: number) => Math.max(0, skin - n);
-
-  /* ---------------------------------------------------------------- hair */
-  const row = (y: number): [number, number] | null => {
-    let a = -1, b = -1;
-    for (let x = 0; x < W; x++) if (base[at(x, y)] >= 0) { if (a < 0) a = x; b = x; }
-    return a < 0 ? null : [a, b];
+  // Preserve the key light on the brow, bridge and cheekbones across skin tones.
+  const palette = [[0,1,2,3,4,5],[0,1,2,2,3,5],[0,1,1,2,3,4]][look.skin];
+  for (let i=0; i<20*W; i++) if (lv[i]>=0) lv[i]=palette[lv[i]];
+  const paint = (x:number,y:number,row:string) => {
+    for (let i=0; i<row.length; i++) if (row[i]!==' ') set(x+i,y,Number(row[i]));
   };
-  if (look.hair === 'crop' || look.hair === 'slick' || look.hair === 'bob') {
-    const crop = look.hair === 'crop', strand = (x: number, y: number) => (crop ? ((x * 7 + y * 13 + x * y) % 11 < 2 ? 3 : (x + y) % 3 === 0 ? 2 : 1) : (x - y * 2 + 60) % 6 === 0 ? 3 : 1);
-    let top = 0; while (!row(top)) top++;
-    for (let y = top; y <= F.hairY; y++) { const s = row(y); for (let x = s[0]; x <= s[1]; x++) set(x, y, x === s[0] || x === s[1] ? 0 : strand(x, y)); }
-    // volume above the skull, so it sits on the head instead of being painted on it. Crop stands up in tufts.
-    if (top > 0) { const s = row(top); for (let x = s[0] + 1; x < s[1]; x++) if (!crop || x % 2) set(x, top - 1, crop ? 1 : 0); }
-    // an uneven hairline, and sideburns down past the temples
-    for (let k = 0; k <= 5; k++) if (crop ? k % 2 : k > 2) both(k, F.hairY + 1, strand(32 - k, F.hairY + 1));
-    const edge = row(F.hairY + 2); if (edge) for (let y = F.hairY + 1; y <= F.hairY + 3; y++) { const e = row(y); if (e) for (const x of [e[0] + 1, e[1] - 1]) on(x, y, 1); }
-  }
-  if (look.hair === 'mohawk') {
-    for (let y = 0; y <= F.hairY; y++) { const s = row(y); if (s) for (let x = s[0]; x <= s[1]; x++) if (lv[at(x, y)] > 2) set(x, y, dark(2)); }
-    const top = (row(0) ? 0 : row(1) ? 1 : row(2) ? 2 : 3) - 3;
-    for (let y = Math.max(0, top); y <= F.hairY - 1; y++) { for (const k of [0, 1]) both(k, y, y % 3 ? 5 : 4); both(2, y, 1); }
-  }
-  if (look.hair === 'bob') {
-    // hair falls straight from the cap to the jaw, covering the ears and touching the cheek
-    let outer = 0;
-    for (let y = F.hairY - 2; y < 21; y++) {
-      const s = row(y); if (s) outer = Math.max(outer, s[1] - 33 + 1);
-      const inner = y <= F.hairY ? outer : y < F.eyeY ? 4 : 5;
-      for (let k = inner; k <= outer; k++) both(k, y, k === outer ? 0 : (y + k) % 4 === 0 ? 3 : 1);
-    }
-  }
+  HAIR[look.hair].forEach((row,y)=>paint(25,y,row));
 
-  /* ---------------------------------------------------------------- face */
-  const eye = F.eyeY;
-  if (look.brow !== 'none') {
-    const by = look.brow === 'raised' ? F.browY - 1 : F.browY;
-    for (const k of [1, 2, 3, 4]) both(k, look.brow === 'angry' ? by + (k <= 2 ? 1 : 0) : by, dark(sex === 'm' ? 5 : 4));
+  const eye = 11;
+  // Align the gaze with the optical implants.
+  paint(28,eye,'1402  2041');
+  if (look.brow==='angry') {
+    paint(28,eye-2,'110    011');
+    paint(28,eye-1,'  10  01');
+  } else if (look.brow==='raised') {
+    paint(28,eye-3,' 111');
+    paint(28,eye-2,'1     1111');
+  } else if (look.brow==='flat') paint(28,eye-2,'1111  1111');
+  const mouth = sex==='m' ? 16 : 17;
+  if (look.mouth==='grim') paint(30,mouth,'100001');
+  if (look.mouth==='line') paint(31,mouth,'1001');
+  if (look.mouth==='smirk') {
+    paint(31,mouth,'1111');
+    set(35,mouth-1,1);
   }
-  // eyes: a level gaze, dark socket around the pupil
-  for (const k of [1, 2, 3]) both(k, eye, k === 2 ? 0 : dark(3));
-  // nose: a shadow under the bridge
-  both(0, F.noseY, dark(2));
-  // mouth: always a dark line, the one feature that must survive the tube
-  const my = F.mouthY;
-  for (const k of [0, 1]) both(k, my, 1);
-  if (look.mouth === 'grim') { both(2, my, 1); both(0, my + 1, dark(1)); }
-  else if (look.mouth === 'smirk') { set(30, my, 1); set(35, my, 1); set(36, my - 1, dark(3)); }
-  else if (look.mouth === 'lips') { both(0, my - 1, dark(2)); both(0, my + 1, dark(2)); both(2, my, dark(3)); }
-  else both(0, my + 1, dark(1));
-  if (look.scar) for (let i = 0; i < 7; i++) on(36 - Math.floor(i / 3), eye - 3 + i, dark(3));
+  if (look.mouth==='lips') {
+    paint(30,mouth,'211112');
+    paint(32,mouth+1,'32');
+  }
+  if (look.scar) {
+    for (let i=0; i<7; i++) if (i!==3) set(37-Math.floor(i/3),eye-3+i,i<3 ? 1 : 3);
+  }
 
   /* ---------------------------------------------------------------- cyborg mods */
   const glow: Hue[] = [0, 0, 2, 1];
@@ -132,7 +160,7 @@ export function buildDoll(look: AgentLook, focus?: ModPart) {
         if (len >= 4) {
           if (v === 1) { if (y % 9 === 4 && len >= 5) { set(x + 1, y, 5); set(e - 1, y, 5); } }
           else if (part === 'chest') { if (y % 2 === 0 && y > 26 && y < 56) { set(x + Math.floor(len * 0.25), y, 5, glow[v]); set(e - Math.floor(len * 0.25), y, 5, glow[v]); } }
-          else if (y % 2 === 0 && (part !== 'legs' || y >= F.legY + 10)) set(x + Math.floor(len / 2), y, 5, glow[v]);
+          else if (y % 2 === 0 && (part !== 'legs' || y >= FRAME[sex].legY + 10)) set(x + Math.floor(len / 2), y, 5, glow[v]);
         }
         x = e + 1;
       }
@@ -144,13 +172,13 @@ export function buildDoll(look: AgentLook, focus?: ModPart) {
     for (let k = 0; k <= 5; k++) { both(k, eye, 2, hue); both(k, eye + 1, 0); }
     for (const k of [1, 2]) both(k, eye, 5, hue);
   }
-  if (mods.brain) { const hue = glow[mods.brain]; for (let k = 0; k < 5; k += 2) both(k, F.hairY - 2, 5, hue); if (mods.brain > 1) both(0, F.hairY - 3, 5, hue); }
+  if (mods.brain) { const hue = glow[mods.brain]; for (let k = 0; k < 5; k += 2) both(k, HAIRLINE - 2, 5, hue); if (mods.brain > 1) both(0, HAIRLINE - 3, 5, hue); }
   if (mods.heart) { for (let y = 30; y <= 35; y++) for (let x = 35; x <= 40; x++) set(x, y, x === 35 || x === 40 || y === 30 || y === 35 ? 0 : 2); const hue = glow[Math.max(2, mods.heart)]; for (const [x, y] of [[37, 32], [38, 32], [37, 33], [38, 33]]) set(x, y, mods.heart === 1 ? 4 : 5, mods.heart === 1 ? 0 : hue); }
 
   if (focus) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = at(x, y); if (lv[i] < 0) continue;
     const hit = focus === 'eyes' ? y >= eye - 1 && y <= eye + 1 && x >= 28 && x <= 37
-      : focus === 'brain' ? y <= F.hairY + 1
+      : focus === 'brain' ? y <= HAIRLINE + 1
       : focus === 'heart' ? y >= 29 && y <= 36 && x >= 34 && x <= 41
       : partAt(sex, x, y) === focus;
     if (hit) hu[i] = hu[i] || 2;

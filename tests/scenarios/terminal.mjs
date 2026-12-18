@@ -24,7 +24,7 @@ export default async ({ page, ev, shot, expect, log }) => {
   await page.keyboard.type('logout'); await page.keyboard.press('Enter'); await wait();
   expect(await ev(() => window.__wetwire.fileInfo(1).cash) === 77777, 'logging out stores the file');
   await ev(() => window.__wetwire.openFile(0));
-  expect(await ev(() => window.__wetwire.SAVE.cash) === 3000, 'file 1 is untouched by file 2');
+  expect(await ev(() => window.__wetwire.SAVE.cash) === 5000, 'file 1 is untouched by file 2');
   await ev(() => window.__wetwire.showTerminal('contracts')); await wait();
   // typed commands, including letters the game itself binds to keys
   await page.keyboard.type('system'); await page.keyboard.press('Enter'); await wait();
@@ -37,11 +37,16 @@ export default async ({ page, ev, shot, expect, log }) => {
   expect(await ev(() => window.__wetwire.termUI.armSel) === 1, 'typing an agent name selects them');
   // pick a contract with the keyboard, then deploy through the bar
   await page.keyboard.press('1'); await wait();
+  expect((await text()).includes('SELECT CONTRACT'), 'the plate offers the contract first');
+  expect(!/launcher/i.test(await text()), 'compound intel does not promise a launcher');
   await page.keyboard.press('Enter'); await wait();
   expect(await ev(() => window.__wetwire.planDef && window.__wetwire.planDef.id) === 'compound', 'enter selects the contract');
   expect(await ev(() => window.__wetwire.termUI.page) === 'squad', 'then goes to the squad');
+  expect((await text()).includes('DEPLOY'), 'then the plate offers deploy');
   await page.keyboard.type('deploy'); await page.keyboard.press('Enter'); await wait(400);
   expect(await ev(() => window.__wetwire.state) === 'play', 'deploy starts the mission');
+  expect(await page.isVisible('#lesson') && await ev(()=>window.__wetwire.missionT===0),'first deployment opens the tutorial paused');
+  expect(await ev(() => !window.__wetwire.pickups.some(p => p.id === 'launcher')), 'no launcher spawns at the compound');
   expect(await ev(() => document.querySelector('#termS').hidden), 'terminal hides during the mission');
   // end the mission: the debrief locks the menu until continue
   await ev(() => { const w = window.__wetwire; w.endMission('abort'); });
@@ -57,7 +62,7 @@ export default async ({ page, ev, shot, expect, log }) => {
   // worst case: a full roster with every weapon and long text still fits a small window
   await ev(() => { const w = window.__wetwire, S = w.SAVE; S.cash = 99999999; S.avail = Object.keys(w.WEAPONS); for (const m of w.MISSIONS) S.done[m.id] = true; while (S.agents.length < 8) { const a = JSON.parse(JSON.stringify(S.agents[0])); a.name = 'REPLACEMENT' + S.agents.length; delete a.look; S.agents.push(a); } });
   await page.setViewportSize({ width: 960, height: 600 }); await wait(400);
-  for (const p of ['contracts', 'territory', 'squad', 'research', 'system']) { await ev((q) => window.__wetwire.openPage(q), p); await wait(250); await shot('small-' + p); }
+  for (const p of ['contracts', 'squad', 'research', 'system']) { await ev((q) => window.__wetwire.openPage(q), p); await wait(250); await shot('small-' + p); }
   const dims = await ev(() => { const t = window.__wetwire.term, c = document.querySelector('#crt').getBoundingClientRect(), g = document.querySelector('#glass').getBoundingClientRect(); return { cols: t.cols, rows: t.rows, font: t.font, fitsW: c.width <= g.width + 1, fitsH: c.height <= g.height + 1 }; });
   log(JSON.stringify(dims));
   expect(dims.fitsW && dims.fitsH, 'terminal fits a small window, got ' + JSON.stringify(dims));

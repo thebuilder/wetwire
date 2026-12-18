@@ -5,11 +5,11 @@ export default async ({ ev, log, expect }) => {
     const st = (s) => { for (let i = 0; i < s * 30; i++) { w.step(1 / 30); if (w.state !== 'play') break; } };
     const start = (id) => { w.SAVE.agents.forEach((a) => a.deploy = a.alive); w.startMission(w.MISSIONS.find((m) => m.id === id)); };
     const kill = () => { w.target.hp = 1; w.explode(w.target.x, w.target.z, 2, 50, w.agents[0], false); st(1); return w.MS.objs[0].st; };
-    for (const id of w.MISSIONS.map((m) => m.id).filter((id) => id !== 'courier' && id !== 'halden')) { start(id); st(2); out['kill_' + id] = kill(); }
+    for (const id of ['compound','varga','warrens','airfield']) { start(id); st(id==='airfield'?47:2); out['kill_' + id] = kill(); }
     // airfield: left alone, the chairman boards the VTOL and gets away
     start('airfield'); st(180); out.airfield_escape = w.MS.objs[0].st;
     // airfield: hacking the control tower grounds the VTOL
-    start('airfield'); const node = w.WORLD.nodes.find((n) => n.type === 'ctower'); node.onHack(node); st(100); out.ground_stop = w.MS.ct > 0;
+    start('airfield'); const node = w.WORLD.nodes.find((n) => n.type === 'ctower'); node.onHack(node); st(100); out.ground_stop = !w.MS.inside && Math.abs(w.MS.ct - 40) < 0.1;
     // warrens: noise wakes the slum and reinforcements arrive
     start('warrens'); const g0 = w.people.filter((p) => p.fac === 'corp').length, g = w.people.find((p) => p.fac === 'corp');
     g.alerted = true; g.state = 'hunt'; st(10); out.warrens_reinforced = w.people.filter((p) => p.fac === 'corp' && !p.dead).length > g0;

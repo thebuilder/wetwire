@@ -1,0 +1,130 @@
+// Exercise persistence between actual mission scripts, in addition to the seeded
+// playthroughs. Here we can force rare transitions such as losing a carrier.
+export default async ({ev, page, expect, shot}) => {
+  const result=await ev(()=>{
+    const w=window.__wetwire;
+    w.setFastEnd(true);
+    const start=id=>{
+      w.SAVE.agents.forEach(a=>a.deploy=a.alive);
+      w.startMission(w.MISSIONS.find(m=>m.id===id));
+    };
+    const step=t=>{for(let i=0;i<30*t && w.state==='play';i++) w.step(1/30);};
+    const at=(a,x,z)=>Object.assign(a,{x,z,path:null});
+    const result={};
+    const save=structuredClone(w.SAVE);
+    start('deadair');
+    result.pair=w.agents.length;
+    w.MS.lockdown=true;
+    w.endMission('win');
+    result.loud=!w.SAVE.ops.tap;
+    start('deadair');
+    w.endMission('win');
+    w.openFile(0);
+    start('airfield');
+    result.tap=w.WORLD.uplinks.some(u=>u.label==='TAP 7') && w.WORLD.cams.every(c=>c.off>0);
+    result.inside=!!w.MS.inside && !w.people.some(p=>p.kind==='chairman');
+    w.endMission('abort');
+
+    w.SAVE=structuredClone(save);
+    start('courier');
+    w.endMission('win');
+    start('bridge');
+    result.help=w.people.filter(p=>p.fac==='follower').length;
+    const west=w.WORLD.nodes.find(n=>n.label==='WEST BRIDGE');
+    const cell=41*w.GW+22;
+    west.onHack();
+    result.closed=!w.walk[cell];
+    step(19);
+    result.reopened=!!w.walk[cell];
+    w.endMission('abort');
+
+    w.SAVE=structuredClone(save);
+    start('archive');
+    const v=w.MS.delivery;
+    w.agents.forEach((a,i)=>at(a,v.x+2+i*.5,v.z));
+    w.toggleCar();
+    w.cmdMove(23,84,false);
+    step(6);
+    result.van=[v.driver,v.z,w.WORLD.gates[0].open];
+    w.endMission('abort');
+
+    start('halden');
+    w.endMission('win');
+    start('archive');
+    result.pass=w.WORLD.gates[0].open;
+    const [a,b,c]=w.agents;
+    at(a,48,25); at(b,80,25);
+    step(.1);
+    result.carried=!!a.cargo && !!b.cargo && w.MS.objs[0].st==='done';
+    a.dead=true; step(.1);
+    result.dropped=w.MS.objs[0].st==='open';
+    at(c,48,25); step(.1);
+    result.recovered=c.cargo===w.MS.cases[0] && w.MS.objs[0].st==='done';
+    w.endMission('win');
+    result.extra=w.MS.end.rows.some(([label,amount])=>label==='Side vault'&&amount===2000);
+    w.openFile(0);
+    start('cryo');
+    at(w.agents[0],48,26);
+    step(2.2);
+    result.fast=w.MS.rescued.includes('MOTH');
+    w.MS.purge=.1;
+    step(.25);
+    result.purged=w.MS.clock.dead && w.MS.objs[1].text==='Return to the exit' && w.MS.objs[0].st==='done';
+    w.endMission('win');
+    start('cryo');
+    at(w.agents[0],48,26);
+    step(2.2);
+    w.endMission('win');
+    w.openFile(0);
+    result.reserve=w.SAVE.reserve?.map(a=>a.name);
+    start('cryo');
+    at(w.agents[0],48,26);
+    at(w.agents[1],80,26);
+    step(2.2);
+    result.pursuit=w.MS.rescued.length===2 && w.people.filter(p=>p.thermal && p.z>78).length===4;
+    w.endMission('abort');
+    w.openFile(0);
+    w.showTerminal('squad');
+    return result;
+  });
+  const click=async key=>{
+    await page.waitForTimeout(220);
+    expect(await ev(k=>window.__wetwire.term.click(k),key),'click '+key);
+  };
+  expect(result.pair===2 && result.loud && result.tap && result.inside,'only clean relay grants TAP 7');
+  expect(result.help===2 && result.closed && result.reopened,'crew arrives and lift spans reopen');
+  expect(result.van[0]==='player' && result.van[1]<89 && result.van[2]===1,'delivery van opens service entrance '+JSON.stringify(result.van));
+  expect(result.pass && result.carried && result.dropped && result.recovered,'case recovery after carrier loss');
+  expect(result.pursuit,'a second rescue draws two extra hunters');
+  expect(result.purged,'one rescue keeps the exit open after the purge');
+  expect(result.extra && result.fast && result.reserve?.join()==='MOTH','rewards survive reload and repeats '+JSON.stringify(result));
+  await click('recruit');
+  await page.waitForTimeout(250);
+  expect(await ev(()=>window.__wetwire.termUI.candidate?.name==='MOTH'),'rescued operative is available');
+  await shot('recruit');
+  await ev(()=>{
+    const w=window.__wetwire;
+    w.SAVE.done={compound:true};
+    w.termUI.conSel=w.MISSIONS.find(m=>m.id==='varga');
+    w.showTerminal('contracts');
+  });
+  await page.waitForTimeout(250);
+  expect(await ev(()=>/complete\s+0415\s*\+\s*0416/i.test(window.__wetwire.term.screenText().join(''))),'Varga lists both requirements');
+  await ev(()=>{
+    const w=window.__wetwire;
+    w.SAVE.done.halden=true;
+    w.showTerminal('contracts');
+  });
+  await page.waitForTimeout(250);
+  expect(await ev(()=>/complete\s+0415/i.test(window.__wetwire.term.screenText().join(''))),'Varga still needs Courier');
+  await ev(()=>{
+    const w=window.__wetwire;
+    w.SAVE.done={compound:true,courier:true};
+    w.showTerminal('contracts');
+  });
+  await page.waitForTimeout(250);
+  expect(await ev(()=>/complete\s+0416/i.test(window.__wetwire.term.screenText().join(''))),'Varga still needs Halden');
+  await ev(()=>{window.__wetwire.SAVE.done.halden=true;});
+  await click('pick');
+  expect(await ev(()=>window.__wetwire.planDef?.id==='varga'),'both missions open Varga');
+};

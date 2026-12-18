@@ -1,0 +1,56 @@
+// Phones through a touch device. Upright, the whole game lies on its side; the terminal and the mission HUD fit and can be pressed either way.
+export default async ({ page, log, expect }) => {
+  const base = page.url(), browser = page.context().browser();
+  for (const [name, width, height] of [['portrait', 390, 760], ['landscape', 844, 340]]) {
+    const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), p = await ctx.newPage();
+    await p.goto(base); await p.waitForFunction(() => window.__wetwire);
+    const ev = (f, a) => p.evaluate(f, a), shot = (s) => p.screenshot({ path: 'tests/shots/phone-' + name + '-' + s + '.png' });
+    await p.waitForTimeout(600);
+    await ev(() => { const w = window.__wetwire; w.openFile(0); w.showTerminal('contracts'); }); await p.waitForTimeout(500); await shot('contracts');
+    const tap = async (id) => { const at = await ev((q) => window.__wetwire.term.where(q), id); expect(at, name + ': ' + id + ' is on screen'); expect(at[0] >= 0 && at[1] >= 0 && at[0] <= width && at[1] <= height, name + ': ' + id + ' fits, at ' + at); await p.touchscreen.tap(at[0], at[1]); await p.waitForTimeout(250); };
+    await tap('pick');
+    expect(await ev(() => window.__wetwire.termUI.page) === 'squad', name + ': tapping select contract opens the squad');
+    await p.waitForTimeout(300); await shot('squad');
+    await ev(() => window.__wetwire.openPage('system')); await p.waitForTimeout(200);
+    await tap('page-contracts');
+    expect(await ev(() => window.__wetwire.termUI.page) === 'contracts', name + ': tapping a tab opens it');
+    await tap('page-squad');
+    await ev(() => { const w = window.__wetwire; w.SAVE.agents.forEach((a) => a.deploy = a.alive); w.seed(1); w.startMission(w.MISSIONS[0]); }); await p.waitForTimeout(1200);
+    await p.evaluate(() => document.querySelector('#tipX') && document.querySelector('#tipX').click()); await p.waitForTimeout(200); await shot('mission');
+    const fit = await ev(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), W = innerWidth, H = innerHeight;
+      const on = ['#squadP', '#contractP', '#actions', '#scanW'], out = {}, clash = [];
+      for (const s of on) { const b = r(s); out[s] = [b.left, b.top, b.right, b.bottom].map(Math.round); if (b.left < 0 || b.top < 0 || b.right > W || b.bottom > H) clash.push(s + ' leaves the screen'); }
+      for (let i = 0; i < on.length; i++) for (let j = i + 1; j < on.length; j++) { const a = r(on[i]), b = r(on[j]); if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) clash.push(on[i] + ' overlaps ' + on[j]); }
+      const small = [...document.querySelectorAll('#actions button, #weps button')].filter((b) => b.offsetParent && b.getBoundingClientRect().height < 30).map((b) => b.id);
+      return { out, clash, small, term: window.__wetwire.term.cols + 'x' + window.__wetwire.term.rows + ' font ' + window.__wetwire.term.font }; });
+    log(name + ' ' + JSON.stringify(fit));
+    expect(!fit.clash.length, name + ': ' + fit.clash.join(', '));
+    expect(!fit.small.length, name + ': too small to press: ' + fit.small);
+    const before = await ev(() => { const w = window.__wetwire; return w.selected.size; });
+    const t = await ev(() => { const b = document.querySelector('#squad .agent:nth-child(2)').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; });
+    await p.touchscreen.tap(t[0], t[1]); await p.waitForTimeout(150);
+    expect(await ev(() => { const w = window.__wetwire; return w.selected.size === 1 && w.selected.has(w.agents[1]); }), name + ': tapping a tile selects the agent, was ' + before);
+    await ev(() => { const w = window.__wetwire; w.agents[0].reloadT = 9; w.agents[2].hp = w.agents[2].maxHp * 0.2; });
+    await p.waitForTimeout(400); await shot('selected');
+    const chip = await ev(() => ({ view: document.querySelector('.view').getBoundingClientRect().width, h: document.querySelector('.agent').offsetHeight, em: document.querySelector('.agent em').textContent }));
+    expect(chip.view === 0 && chip.h >= 30 && chip.h <= 36, name + ': agents are a slim strip with no live view, ' + JSON.stringify(chip));
+    expect(chip.em === 'RELOADING', name + ': a chip still shows status, ' + JSON.stringify(chip));
+    const beside = await ev(() => { const a = document.querySelector('#squad').getBoundingClientRect(), b = document.querySelector('#weps').getBoundingClientRect(), at = innerHeight > innerWidth ? [b.left + 8, a.bottom - 8] : [a.right - 8, b.top + 8]; return document.elementFromPoint(at[0], at[1]).id; });
+    expect(beside === 'gl', name + ': a tap beside the slots reaches the world, hit ' + beside);
+    // a tap on the world lands where it looks, turned or not
+    const spot = await ev(() => { const w = window.__wetwire, a = w.agents[3], o = [0, 0, 0]; a.x += 7; a.path = null; w.camT.x = a.x; w.camT.z = a.z; w.renderFrame(); w.toScreen(a.x, w.groundY(a.x, a.z) + 0.9, a.z, o); const k = window.__wetwire.pixelDPR ? w.pixelDPR() : Math.min(devicePixelRatio, 2), x = o[0] / k, y = o[1] / k, turned = innerHeight > innerWidth; return turned ? [innerWidth - y, x] : [x, y]; });
+    await p.touchscreen.tap(spot[0], spot[1]); await p.waitForTimeout(150);
+    expect(await ev(() => { const w = window.__wetwire; return w.selected.has(w.agents[3]); }), name + ': tapping an agent in the world selects them, at ' + spot);
+    await ev(() => {
+      const w=window.__wetwire;
+      w.seed(1); w.startMission(w.MISSIONS.find(m=>m.id==='courier')); w.setPause(true); w.hudTick();
+    });
+    await p.tap('#bHack'); await p.tap('#wireLink');
+    await ev(()=>{ const w=window.__wetwire; for(let i=0;i<1050;i++) w.step(1/30); w.hudTick(); });
+    await p.tap('[data-wire="grid"]');
+    await p.waitForTimeout(500); await shot('wetwire');
+    await p.tap('#wireExecute');
+    expect(await ev(()=>window.__wetwire.hackJob?.n.type==='grid'),name + ': touch can start a grid cut');
+    await ctx.close();
+  }
+};

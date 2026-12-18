@@ -45,7 +45,7 @@ const AX0 = 66, AX1 = 160, CX = 113, CZ = 113;
 let arena = { layout: 'open', light: 'lit' };
 function genArena() {
   const ext = 300;
-  G.quad([-ext, 0, 226 + ext], [226 + ext, 0, 226 + ext], [226 + ext, 0, -ext], [-ext, 0, -ext], [0, 1, 0], [0.42, 0.42, 0.44], [K.DIRT, 0, 0, 0]);
+  G.quad([AX0 - ext, 0, AX1 + ext], [AX1 + ext, 0, AX1 + ext], [AX1 + ext, 0, AX0 - ext], [AX0 - ext, 0, AX0 - ext], [0, 1, 0], [0.42, 0.42, 0.44], [K.DIRT, 0, 0, 0]);
   const wall = (x0: number, z0: number, x1: number, z1: number, h: number) => { solid(x0, 0, z0, x1, h, z1, [0.2, 0.21, 0.24], [K.BASIC, 0, 0, 0]); blockCells(x0, z0, x1, z1, false); };
   if (arena.layout === 'cover') {
     // scattered walls, about shoulder high: breaks up lines of fire without funnelling anybody
@@ -118,7 +118,7 @@ const liveEnemies = () => people.filter((p) => !p.dead && p.fac !== 'player' && 
 const enemiesLeft = () => liveEnemies().length + turrets.filter((t) => !t.dead).length;
 
 /* ---------------------------------------------------------------- the squad bot */
-function weaponValue(a: any, id: string | null, dist: number) {
+export function weaponValue(a: any, id: string | null, dist: number) {
   if (!id) return -1;
   const w = WEAPONS[id] as any;
   if (w.kind === 'jack') return -1;
@@ -326,4 +326,14 @@ export function closeCombatSim() {
   $('#simTool').hidden = true;
   if (open) leave();
 }
-export const combatApi = { SQUADS, ENEMIES, runBatch, findLimit, runMatrix, squadValue, openCombatSim, closeCombatSim };
+/** Stands characters in a row for checking poses and animation. Each entry is passed straight to mkPerson. */
+export function lineup(list: any[]) {
+  enter();
+  loadArena({ layout: 'open', light: 'lit' } as FightCfg);
+  clearMission();
+  setMS({ def: null, objs: [{ id: 'kill', st: 'open' }], captured: [], ledger: [], alarm: 0 });
+  $('#termS').hidden = true; $('#hud').hidden = true;
+  camT.set(CX, 0, CZ);
+  return list.map((o, i) => mkPerson({ kind: 'civ', state: 'idle', x: CX + (i - (list.length - 1) / 2) * 2.2, z: CZ, yaw: 0, ...o }));
+}
+export const combatApi = { lineup, leave, SQUADS, ENEMIES, runBatch, findLimit, runMatrix, squadValue, openCombatSim, closeCombatSim };

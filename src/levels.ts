@@ -1,6 +1,7 @@
+import { pierBlock, quayCrane, quayLights } from './harbour';
 import { K, TAU, clamp, lerp, pick, rng, rr } from './core';
-import { AB, DARK, G, GW, NEONS, WORLD, addBarrel, blockCells, cellOk } from './world_head';
-import { CONT_COLS, addLight, bench, cbox, floodTall, genBuilding, genCampusLab, genCorp, genDorm, genField, genGreen, genMarket, genPark, genParking, genPlaza, genYard, lampPost, lawn, path, solid } from './city_fns';
+import { AB, DARK, G, NEONS, WORLD, addBarrel, blockCells, cellOk } from './world_head';
+import { CONT_COLS, WATER_Y, addLight, bench, cbox, floodTall, genBuilding, genCampusLab, genCorp, genDorm, genField, genGreen, genMarket, genPark, genParking, genPlaza, genYard, lampPost, lawn, path, solid } from './city_fns';
 import { fenceRun, flowerBed, genCompound, hedge, leafTree, tree } from './world_build';
 import { CTX, C_ROAD, C_VOID, FEATURES, FILLERS, LE, LEVEL, RN, ZONES, coverRects, defineLevel, lci } from './layout';
 
@@ -95,15 +96,20 @@ function genFactory(x0, z0, x1, z1, zn) {
   });
   // tanks and a pipe rack back to the hall
   const tz = z1 - 12, tx0 = hx1 + 4;
+  let lastTank = 0;
   for (let tx = tx0; tx + 4 < x1 - 2; tx += 9) {
     G.prism(tx + 3.5, tz, 0, 7, 7, 7, 7, 7, 12, [0.34, 0.35, 0.33], AB);
     G.prism(tx + 3.5, tz, 7, 8.2, 7, 7, 3, 3, 12, [0.3, 0.31, 0.29], AB);
     G.box(tx + 0.3, 3, tz - 0.4, tx + 0.5, 7, tz + 0.4, [0.9, 0.62, 0.15], AB);
     blockCells(tx, tz - 3.5, tx + 7, tz + 3.5); WORLD.edges.push([tx, 0, tz - 3.5, tx + 7, 8.2, tz + 3.5]);
+    lastTank = tx + 3.5;
   }
   drumCluster(hx1 + 2.5, tz + 5.5, 4); drumCluster(x1 - 5, tz + 5.5, 3);
-  G.box(hx1, 5.2, tz - 0.3, x1 - 3, 5.7, tz + 0.3, [0.42, 0.3, 0.16], AB); G.box(hx1, 4.4, tz + 0.6, x1 - 3, 4.8, tz + 1, [0.28, 0.3, 0.32], AB);
-  for (let x = hx1 + 2; x < x1 - 3; x += 6) { G.box(x - 0.12, 0.15, tz - 0.12, x + 0.12, 5.2, tz + 0.12, DARK, AB); blockCells(x - 0.2, tz - 0.2, x + 0.2, tz + 0.2, true); }
+  if (lastTank) {
+    // both pipes end inside the last tank, with a post in each gap between the tanks
+    G.box(hx1, 5.2, tz - 0.3, lastTank, 5.7, tz + 0.3, [0.42, 0.3, 0.16], AB); G.box(hx1, 4.4, tz + 0.6, lastTank, 4.8, tz + 1, [0.28, 0.3, 0.32], AB);
+    for (let x = tx0 - 1; x < lastTank; x += 9) { G.box(x - 0.12, 0.15, tz - 0.12, x + 0.12, 5.2, tz + 0.12, DARK, AB); G.box(x - 0.12, 4.28, tz + 0.12, x + 0.12, 4.4, tz + 1.1, DARK, AB); blockCells(x - 0.2, tz - 0.2, x + 0.2, tz + 0.2, true); }
+  }
   // perimeter fence with a gate gap facing each street
   const gap = (a0, a1, open) => open ? [[a0, (a0 + a1) / 2 - 5], [(a0 + a1) / 2 + 5, a1]] : [[a0, a1]];
   const op = zn.open || {};
@@ -121,6 +127,7 @@ function straddle(x, z, ax) {
   for (const [px, pz] of P) { G.box(px - 0.18, 0.15, pz - 0.18, px + 0.18, H, pz + 0.18, c, AB); blockCells(px - 0.25, pz - 0.25, px + 0.25, pz + 0.25); }
   if (ax === 'x') { G.box(x - L - 0.2, H, z - Wd - 0.3, x + L + 0.2, H + 0.6, z - Wd + 0.3, c, AB); G.box(x - L - 0.2, H, z + Wd - 0.3, x + L + 0.2, H + 0.6, z + Wd + 0.3, c, AB); G.box(x + L - 1.2, H + 0.6, z - Wd, x + L + 0.2, H + 1.8, z + Wd, [0.2, 0.2, 0.22], AB); }
   else { G.box(x - Wd - 0.3, H, z - L - 0.2, x - Wd + 0.3, H + 0.6, z + L + 0.2, c, AB); G.box(x + Wd - 0.3, H, z - L - 0.2, x + Wd + 0.3, H + 0.6, z + L + 0.2, c, AB); G.box(x - Wd, H + 0.6, z + L - 1.2, x + Wd, H + 1.8, z + L + 0.2, [0.2, 0.2, 0.22], AB); }
+  if (ax === 'x') G.box(x - 0.2, H, z - Wd, x + 0.2, H + 0.6, z + Wd, c, AB); else G.box(x - Wd, H, z - 0.2, x + Wd, H + 0.6, z + 0.2, c, AB);
   G.box(x - 0.2, H + 0.6, z - 0.2, x + 0.2, H + 0.9, z + 0.2, [1, 0.62, 0.18], [K.NEON, 2.5, rng(), 0]);
   WORLD.edges.push([x - (ax === 'x' ? L : Wd), 0, z - (ax === 'x' ? Wd : L), x + (ax === 'x' ? L : Wd), H + 0.6, z + (ax === 'x' ? Wd : L)]);
 }
@@ -149,34 +156,105 @@ function genTerminal(x0, z0, x1, z1, zn) {
 }
 
 /* ---------------------------------------------------------------- harbour pieces */
-function quayCrane(x, z, ax, dir) {
-  // ax: axis the boom runs along; dir: +1/-1, which way the water is. (x,z) is the landside leg line.
-  const col = [0.7, 0.45, 0.08], u = ax === 'x' ? x : z, v = ax === 'x' ? z : x, s = dir;
-  for (const du of [0, 11]) for (const dv of [-3, 3]) { const p = opt(ax, u + du * s, v + dv); G.box(p[0] - 0.35, 0, p[1] - 0.35, p[0] + 0.35, 24, p[1] + 0.35, col, AB); blockCells(p[0] - 0.4, p[1] - 0.4, p[0] + 0.4, p[1] + 0.4); }
-  obox(ax, u - 7 * s, 24, v - 1, u + 26 * s, 25.4, v + 1, col, AB);
-  obox(ax, u - 0.5 * s, 25.4, v - 1.6, u + 3.5 * s, 28, v + 1.6, [0.2, 0.2, 0.22], AB);
-  obox(ax, u + 0.2 * s, 26.2, v + 1.6, u + 3 * s, 27.4, v + 1.62, [1, 0.8, 0.4], [K.LAMP, 2, 0, 0]);
-  obox(ax, u + 25.6 * s, 25.4, v - 0.25, u + 26 * s, 25.8, v + 0.25, [1, 0.1, 0.08], [K.NEON, 3, 0.4, 0]);
-  obox(ax, u + 15 * s, 9, v - 0.1, u + 15.1 * s, 24, v + 0.1, DARK, AB); obox(ax, u + 13.5 * s, 7, v - 1.3, u + 16.6 * s, 9, v + 1.3, CONT_COLS[0], AB);
-  const L = opt(ax, u + 1.5 * s, v); addLight(L[0], 22, L[1], 26, [1.3, 0.9, 0.45], 'flood');
-  const a = opt(ax, u - 7 * s, v - 1), b = opt(ax, u + 26 * s, v + 1);
-  WORLD.edges.push([Math.min(a[0], b[0]), 24, Math.min(a[1], b[1]), Math.max(a[0], b[0]), 25.4, Math.max(a[1], b[1])]);
-}
-function ship(x0, z0, x1, z1, col) {
+function ship(x0, z0, x1, z1, col, loading=false) {
   const ax = x1 - x0 > z1 - z0 ? 'x' : 'z', u0 = ax === 'x' ? x0 : z0, u1 = ax === 'x' ? x1 : z1, v0 = ax === 'x' ? z0 : x0, v1 = ax === 'x' ? z1 : x1;
-  solid(x0, -1, z0, x1, 4.5, z1, col, AB);
+  solid(x0, WATER_Y - 1, z0, x1, 4.5, z1, col, AB);
   obox(ax, u0 + 2, 4.5, v0 + 1, u1 - 2, 4.7, v1 - 1, [0.2, 0.18, 0.16], AB);
-  obox(ax, u1 - 14, 4.7, v0 + 3, u1 - 4, 12, v1 - 3, [0.75, 0.74, 0.7], [K.BLDG, 0, 0.55, 0]);
-  const b = opt(ax, u1 - 9, (v0 + v1) / 2); addLight(b[0], 10, b[1], 16, [1.1, 1, 0.8], 'flood');
-  for (let u = u0 + 6; u < u1 - 18; u += 6.4) for (let v = v0 + 2.5; v < v1 - 5; v += 2.6) if (rng() < 0.8) obox(ax, u, 4.7, v, u + 6, 4.7 + 2.6 * (1 + Math.floor(rng() * 2)), v + 2.4, pick(CONT_COLS), AB);
+  // Offset bridge wings, navigation windows and a mast behind the cargo bays.
+  const steel=[.18,.24,.31], navy=[.07,.095,.15], mid=(v0+v1)/2;
+  obox(ax,u1-13,4.7,v0+4,u1-5,8,v1-4,steel,AB);
+  obox(ax,u1-13.6,8,v0+2.6,u1-5,8.35,v1-2.6,navy,AB);
+  obox(ax,u1-12,8.35,v0+3,u1-6,10.6,v1-3,steel,AB);
+  for(let v=v0+3.45;v<v1-4;v+=1.38)
+    obox(ax,u1-12.05,9.12,v,u1-5.95,10.2,v+1.12,[.08,.58,.86],[K.LAMP,.43,0,0]);
+  for(let u=u1-11.7;u<u1-7;u+=1.45)
+    obox(ax,u,9.12,v0+2.93,u+1.23,10.2,v1-2.93,[.08,.58,.86],[K.LAMP,.48,0,0]);
+  obox(ax,u1-12.5,10.6,v0+2.7,u1-5.6,10.91,v1-2.7,navy,AB);
+  obox(ax,u1-9,10.91,mid-.12,u1-8.76,16,mid+.12,steel,AB);
+  obox(ax,u1-9.16,14,mid-2,u1-8.62,14.24,mid+2,steel,AB);
+  obox(ax,u1-9.06,16,mid-.2,u1-8.7,16.3,mid+.2,[1,.02,.08],[K.LAMP,1.8,0,0]);
+  const b = opt(ax, u1 - 9, mid); addLight(b[0], 11, b[1], 16, [.04,1.2,2.1], 'flood');
+  for(let u=u0+6;u<u1-19;u+=6.4) for(let v=v0+2.5;v<v1-5;v+=2.6) {
+    if(loading && u>=35 && u<70 && v<91) continue;
+    if(rng()>=.8) continue;
+    const count=1+Math.floor(rng()*2);
+    for(let i=0;i<count;i++) {
+      const y=4.7+i*2.6;
+      obox(ax,u,y,v,u+6,y+2.6,v+2.4,pick(CONT_COLS),AB);
+      obox(ax,u-.025,y+2.45,v-.025,u+6.025,y+2.61,v+2.425,steel,AB);
+      for(const dv of [.24,.92,1.48,2.16]) obox(ax,u+6,y+.13,v+dv,u+6.07,y+2.44,v+dv+.065,steel,AB);
+      obox(ax,u+.38,y+1.51,v+2.4,u+1.31,y+2.13,v+2.45,[.65,.57,.45],AB);
+    }
+  }
 }
+FEATURES.quayside = () => {
+  quayLights();
+  // Sodium work lights, cold lamps at the checkpoints and a striped landing apron.
+  for (const [x,z,r] of [[190,131,18],[192,109,16],[192,155,12],[162,185,15],[151,199,12],[182,65,16]]) {
+    addLight(x,5,z,r,[4.9,.61,.09],'flood');
+  }
+  for (const [x,z] of [[185,146],[175,132],[179,104],[152,181],[144,194],[194,79]]) addLight(x,4,z,14,[.03,1.24,4.7],'flood');
+  for (const z of [40,134]) {
+    const x = 193.6;
+    G.box(x-.1,0,z-.1,x+.1,5.6,z+.1,DARK,AB);
+    G.box(x-.3,4,z-.28,x+.3,5.7,z+.28,[.08,.1,.14],AB);
+    for(let i=0;i<3;i++) G.box(x-.31,4.2+i*.5,z+.28,x+.31,4.45+i*.5,z+.31,[.12,.95,.8],[K.LAMP,1.6,0,0]);
+  }
+  for (const [x,z] of [[179,104],[150,196]]) {
+    for(let i=-3;i<=3;i++) for(const side of [-1,1]) {
+      G.box(x+i*.9-.28,.155,z+side*2-.25,x+i*.9+.28,.17,z+side*2+.25,[.95,.58,.12],AB);
+    }
+  }
+  // Shielded navigation lights on the working side of each freighter.
+  for(let i=0;i<13;i++) {
+    const x=162+i*6, z=39+i*9.5;
+    G.box(x,3.45,205.92,x+4.4,3.66,206.04,[1,.012,.16],[K.LAMP,1,0,0]);
+    G.box(213.92,3.46,z,214.02,3.72,z+6,[.02,.68,1],[K.LAMP,1.3,0,0]);
+    if (i%2===0) {
+      addLight(x+1.8,4,205,12,[4.3,.02,.56],'sign');
+      addLight(213,4,z+3,14,[.06,1.58,4.3],'sign');
+    }
+  }
+  // Moored harbour tug west of Pier 4. All hull geometry sits over sea cells.
+  const steel = [.14,.22,.26], cream = [.36,.38,.45], orange = [.86,.29,.06];
+  const lamp = [K.LAMP,.52,0,0];
+  G.box(134,-.6,198,141,1.15,214,steel,AB);
+  G.box(134.7,-.6,196.6,140.3,1.15,198,steel,AB);
+  G.box(134,1.15,198,141,1.42,214,orange,AB);
+  G.box(134.3,1.42,198.2,140.7,1.5,213.8,DARK,AB);
+  G.box(135.3,1.5,201,139.7,4.7,206,cream,AB);
+  G.box(135,4.7,200.7,140,5,206.3,orange,AB);
+  for(const z of [202,204]) G.box(135.5,5,z,139.5,5.08,z+.13,steel,AB);
+  for(const x of [134.2,140.8]) {
+    for(let z=198;z<=212;z+=2) G.box(x-.04,1.42,z,x+.04,2.23,z+.09,steel,AB);
+    G.box(x-.05,2.2,198,x+.05,2.31,212.1,steel,AB);
+  }
+  for (let i=0;i<3;i++) {
+    G.box(135.65+i*1.3,3.2,206,136.75+i*1.3,4.42,206.04,[1,.26,.08],lamp);
+    G.box(139.7,3.2,201.4+i*1.5,139.74,4.42,202.65+i*1.5,[1,.26,.08],lamp);
+  }
+  for (const x of [135.8,139.2]) {
+    G.box(x-.4,1.5,206.5,x+.4,4.8,207.5,steel,AB);
+    G.box(x-.4,4.8,206.5,x+.4,5.25,207.5,cream,AB);
+    G.box(x-.4,5.25,206.5,x+.4,5.6,207.5,DARK,AB);
+    for(let i=0;i<3;i++) G.box(x-.55,1.5,209+i*1.15,x+.55,2.1,210+i*1.15,orange,AB);
+  }
+  for (const x of [134,141]) for (let z=199;z<214;z+=2.6)
+    G.box(x-.32,.45,z,x+.32,1.65,z+.85,DARK,AB);
+  G.box(137.4,5,203,137.6,8,203.2,cream,AB);
+  G.box(137.25,8,202.85,137.75,8.35,203.35,[1,.12,.08],lamp);
+  addLight(139,4,207,10,[5.2,.83,.09],'flood');
+  // Auxiliary switch on the landward leg of the southern crane.
+  WORLD.nodes.push({ type: 'junction', x: 178.8, z: 149, y: 2, label: 'SOUTH RELAY', level:'civil' });
+  G.box(178.25,1.2,149.35,179.35,2.25,149.55,[.1,1,.84],[K.LAMP,1.6,0,0]);
+};
 FEATURES.water = (f) => {
-  const WA = [K.WATER, 0, 0, 0], y = 0.04, a0 = -LE, a1 = GW + LE;
+  const WA = [K.WATER, 0, 0, 0], y = WATER_Y, a0 = -LE, ax = LEVEL.bounds[2] + LE, az = LEVEL.bounds[3] + LE;
   coverRects((i) => CTX[i] === C_VOID, 80, 80, (x0, z0, x1, z1) => G.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], [0, 1, 0], [1, 1, 1], WA));
   // the sea carries on beyond the raster
   for (const v of LEVEL.voids || []) {
-    const F = 500, r = [v[0] < a0 ? -F : v[0], v[1] < a0 ? -F : v[1], v[2] > a1 ? a1 + F : v[2], v[3] > a1 ? a1 + F : v[3]];
-    for (const c of [[r[0], r[1], r[2], a0], [r[0], a1, r[2], r[3]], [r[0], Math.max(r[1], a0), a0, Math.min(r[3], a1)], [a1, Math.max(r[1], a0), r[2], Math.min(r[3], a1)]]) {
+    const F = 500, r = [v[0] < a0 ? -F : v[0], v[1] < a0 ? -F : v[1], v[2] > ax ? ax + F : v[2], v[3] > az ? az + F : v[3]];
+    for (const c of [[r[0], r[1], r[2], a0], [r[0], az, r[2], r[3]], [r[0], Math.max(r[1], a0), a0, Math.min(r[3], az)], [ax, Math.max(r[1], a0), r[2], Math.min(r[3], az)]]) {
       const q = [Math.max(c[0], r[0]), Math.max(c[1], r[1]), Math.min(c[2], r[2]), Math.min(c[3], r[3])];
       if (q[2] - q[0] > 0.1 && q[3] - q[1] > 0.1) G.quad([q[0], y, q[3]], [q[2], y, q[3]], [q[2], y, q[1]], [q[0], y, q[1]], [0, 1, 0], [1, 1, 1], WA);
     }
@@ -184,7 +262,7 @@ FEATURES.water = (f) => {
   // quay lips, bollards, and rails where a road runs out over the water
   const isV = (x, z) => { const i = lci(x + 0.5, z + 0.5); return i >= 0 && CTX[i] === C_VOID; };
   let k = 0;
-  for (let z = -LE; z < GW + LE; z++) for (let x = -LE; x < GW + LE; x++) {
+  for (let z = -LE; z < az; z++) for (let x = -LE; x < ax; x++) {
     const i = lci(x + 0.5, z + 0.5); if (CTX[i] === C_VOID) continue;
     const road = CTX[i] === C_ROAD;
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -196,15 +274,16 @@ FEATURES.water = (f) => {
     }
   }
 };
-FEATURES.crane = (f) => quayCrane(f.x, f.z, f.ax, f.dir);
+FEATURES.crane = (f) => quayCrane(f.x, f.z, f.ax, f.dir, f.back);
 /* fuel drums (small, in clusters) and fuel tanks (big) that explode when shot */
 FEATURES.drums = (f) => { for (const p of f.pts) { if (f.big) addBarrel(p[0], p[1], true); else drumCluster(p[0], p[1], f.n || 3); } };
-export function drumCluster(x, z, n) { for (let i = 0; i < n; i++) { const a = i * 2.1 + rng(), d = i ? 0.95 : 0; const bx = x + Math.sin(a) * d, bz = z + Math.cos(a) * d; if (cellOk(bx, bz)) addBarrel(bx, bz, false); } }
-FEATURES.ship = (f) => ship(f.rect[0], f.rect[1], f.rect[2], f.rect[3], f.col || [0.32, 0.08, 0.07]);
+/* with a lot, drums just have to fit on it: reading the walk grid would tie a filler lot to its neighbours */
+export function drumCluster(x, z, n, lot?: number[]) { for (let i = 0; i < n; i++) { const a = i * 2.1 + rng(), d = i ? 0.95 : 0, bx = x + Math.sin(a) * d, bz = z + Math.cos(a) * d; if (lot ? bx - 0.42 >= lot[0] && bz - 0.42 >= lot[1] && bx + 0.42 <= lot[2] && bz + 0.42 <= lot[3] : cellOk(bx, bz)) addBarrel(bx, bz, false); } }
+FEATURES.ship = (f) => ship(f.rect[0], f.rect[1], f.rect[2], f.rect[3], f.col || [0.32, 0.08, 0.07], f.loading);
 
 /* ---------------------------------------------------------------- elevated monorail above a street */
 FEATURES.monorail = (f) => {
-  const tx = f.x, z0 = -LE - 60, z1 = GW + LE + 60;
+  const tx = f.x, z0 = -LE - 60, z1 = LEVEL.bounds[3] + LE + 60;
   G.box(tx - 1.2, 8.2, z0, tx + 1.2, 8.8, z1, [0.14, 0.14, 0.16], AB);
   G.box(tx - 1.25, 8.8, z0, tx - 1.1, 9.0, z1, [0.3, 1, 0.85], [K.NEON, 1.2, 0.4, 0]);
   G.box(tx + 1.1, 8.8, z0, tx + 1.25, 9.0, z1, [0.3, 1, 0.85], [K.NEON, 1.2, 0.4, 0]);
@@ -266,7 +345,7 @@ ZONES.terminal = genTerminal;
 /* ---------------------------------------------------------------- fillers */
 FILLERS.downtown = (x0, z0, x1, z1, o) => {
   const w = x1 - x0, d = z1 - z0;
-  if (w < 4 || d < 4) { if (o.inside && w * d >= 4 && rng() < 0.3) { if (rng() < 0.3 && w >= 2.5 && d >= 2.5) drumCluster((x0 + x1) / 2, (z0 + z1) / 2, 2); else dumpster((x0 + x1) / 2, (z0 + z1) / 2, w > d); } return; }
+  if (w < 4 || d < 4) { if (o.inside && w * d >= 4 && rng() < 0.3) { if (rng() < 0.3 && w >= 2.5 && d >= 2.5) drumCluster((x0 + x1) / 2, (z0 + z1) / 2, 2, [x0, z0, x1, z1]); else dumpster((x0 + x1) / 2, (z0 + z1) / 2, w > d); } return; }
   const core = 1 - clamp(o.dist / 150, 0, 1);
   let h = rng() < 0.4 ? rr(6, 11) : rr(10, 16 + 36 * core * core);
   if (w * d < 50) h = Math.min(h, rr(5, 9));
@@ -275,8 +354,9 @@ FILLERS.downtown = (x0, z0, x1, z1, o) => {
   genBuilding(x0, z0, x1, z1, b[0], b[1], b[2], b[3], !o.inside, Math.round(h));
 };
 FILLERS.docks = (x0, z0, x1, z1, o) => {
+  if (pierBlock(x0,z0,x1,z1)) return;
   const w = x1 - x0, d = z1 - z0;
-  if (w < 5 || d < 5) { if (o.inside && w >= 3 && d >= 3 && rng() < 0.3) { drumCluster((x0 + x1) / 2, (z0 + z1) / 2, 3); return; } if (o.inside && w * d >= 3) for (let i = 0; i < Math.min(3, w * d / 8); i++) crate(rr(x0 + 0.8, x1 - 0.8), rr(z0 + 0.8, z1 - 0.8)); return; }
+  if (w < 5 || d < 5) { if (o.inside && w >= 3 && d >= 3 && rng() < 0.3) { drumCluster((x0 + x1) / 2, (z0 + z1) / 2, 3, [x0, z0, x1, z1]); return; } if (o.inside && w * d >= 3) for (let i = 0; i < Math.min(3, w * d / 8); i++) crate(rr(x0 + 0.8, x1 - 0.8), rr(z0 + 0.8, z1 - 0.8)); return; }
   if (w >= 16 && d >= 14 && rng() < 0.3) { genYard(x0, z0, x1, z1); return; }
   genWarehouse(x0 + 0.5, z0 + 0.5, x1 - 0.5, z1 - 0.5, o, !o.inside ? Math.round(rr(7, 12)) : 0);
 };
@@ -284,7 +364,7 @@ FILLERS.campus = (x0, z0, x1, z1, o) => {
   const w = x1 - x0, d = z1 - z0;
   lawn(x0, z0, x1, z1);
   if (w < 6 || d < 6) { if (w * d > 16 && rng() < 0.5) tree((x0 + x1) / 2, (z0 + z1) / 2, rr(0.6, 0.9)); return; }
-  if (o.inside && w >= 19 && d >= 19 && rng() < 0.7) { genCampusLab(x0 - 2, z0 - 2, x1 + 2, z1 + 2); return; }
+  if (o.inside && w >= 19 && d >= 19 && rng() < 0.7) { G.tag = 'lab'; genCampusLab(x0 - 2, z0 - 2, x1 + 2, z1 + 2); return; }
   if (w >= 10 && d >= 10 && rng() < 0.55) {
     const b = facadeB(x0 + 2, z0 + 2, x1 - 2, z1 - 2, o);
     genBuilding(x0 + 2, z0 + 2, x1 - 2, z1 - 2, b[0], b[1], b[2], b[3], !o.inside, Math.round(rng() < 0.25 ? rr(16, 24) : rr(6, 11)));
@@ -310,7 +390,8 @@ FILLERS.campus = (x0, z0, x1, z1, o) => {
    spots: named points the missions use (start, limo, van, halden). */
 const ring = (cx, cz, r, n) => Array.from({ length: n + 1 }, (_, i) => { const a = i / n * TAU; return [cx + Math.cos(a) * r, cz + Math.sin(a) * r]; });
 
-defineLevel('compound', { kind: 'compound', name: 'Kessel outskirts', bounds: [0, 0, 226, 226], custom: () => genCompound() });
+defineLevel('compound', { kind: 'compound', name: 'Kessel outskirts', bounds: [0, 0, 226, 226], custom: (L) => genCompound(L.bounds),
+  landmarks: { mast: [88, 64], hq: [113, 64], generator: [73.5, 61], motorpool: [147, 64], northgate: [113, 50], southgate: [113, 150] } });
 
 defineLevel('downtown', {
   kind: 'city', name: 'Sector 9', style: 'downtown', fill: 'downtown', seed: 41017, bounds: [0, 0, 226, 226], lotMax: 20, core: [120, 100],
@@ -365,13 +446,15 @@ defineLevel('docks', {
     { type: 'factory', rect: [8, 50, 90, 80], open: { n: true, s: true, e: true } },
   ],
   features: [
-    { type: 'water' },
-    { type: 'crane', x: 194, z: 66, ax: 'x', dir: 1 }, { type: 'crane', x: 194, z: 104, ax: 'x', dir: 1 }, { type: 'crane', x: 194, z: 142, ax: 'x', dir: 1 },
-    { type: 'crane', x: 178, z: 193, ax: 'z', dir: 1 },
+    { type: 'water' }, { type: 'quayside' },
+    { type: 'crane', x: 195.2, z: 66, ax: 'x', dir: 1, back: 16.4 }, { type: 'crane', x: 195.2, z: 104, ax: 'x', dir: 1, back: 16.4 }, { type: 'crane', x: 195.2, z: 146, ax: 'x', dir: 1, back: 16.4 },
+    { type: 'crane', x: 180, z: 193, ax: 'z', dir: 1, back: 7 },
     { type: 'ship', rect: [214, 30, 236, 170], col: [0.32, 0.08, 0.07] },
     { type: 'ship', rect: [160, 206, 250, 224], col: [0.1, 0.16, 0.24] },
   ],
-  spots: { start: [40, 127], van: [187, 40] },
+  spots: { start: [150, 196], van: [187, 40] },
+  circuit: [[187,40],[100,40],[100,134],[187,134]],
+  uplinks: [{ x: 179, z: 141, label: 'QUAY RD', r: 42 }],
   traffic: 14, civs: 70,
 });
 

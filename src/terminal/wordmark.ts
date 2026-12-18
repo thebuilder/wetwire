@@ -8,7 +8,7 @@ type Pt = [number, number];
 const STROKE = 6, GAP = 7, MX = 42, TOP = 7, LETTER_H = 37, W = 356, H = 76;
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* The intro timeline, in seconds. */
-const WIRES_AT = 1.35, FLASH_AT = 2.85;
+const FLASH_AT = 2.85;
 export const INTRO_END = 3.5;
 /* When each letter starts tracing and how long it takes: WET from the left, WIRE from the right, meeting in the middle. */
 const LETTER_T: [number, number][] = [[1.7, 0.42], [1.98, 0.4], [2.26, 0.4], [2.34, 0.42], [2.2, 0.2], [1.92, 0.4], [1.68, 0.42]];
@@ -22,6 +22,8 @@ const GLYPHS: Record<string, { w: number; lines: Pt[][]; pads?: Pt[] }> = {
   R: { w: 26, lines: [[[0, 31], [0, 0], [18, 0], [24, 6], [24, 10], [18, 16], [0, 16]], [[11, 16], [24, 31]]] },
 };
 const WORD: [string, number][] = [['W', 0], ['E', 0], ['T', 0], ['W', 1], ['I', 1], ['R', 1], ['E', 1]];
+// Letters on the lower bus start at the foot of their first stroke.
+const contacts: { x: number; y: number; dir: number; hue: number; at: number }[] = [];
 
 const mask = new Int8Array(W * H).fill(-1);
 /* When each pixel gets traced, and where the current is at any moment, for the intro's sparks. */
@@ -41,7 +43,12 @@ const totalW = WORD.reduce((n, [c]) => n + GLYPHS[c].w + STROKE + GAP, -GAP);
   WORD.forEach(([c, hue], n) => {
     const g = GLYPHS[c], [start, dur] = LETTER_T[n];
     const pts: Pt[] = [];
-    for (const L of g.lines) for (let i = 1; i < L.length; i++) line(L[i - 1], L[i], (x, y) => pts.push([x, y]));
+    for (const stroke of g.lines) {
+      const L = (n === 1 || c === 'I') && stroke === g.lines[0] ? [...stroke].reverse() : stroke;
+      for (let i = 1; i < L.length; i++) line(L[i - 1], L[i], (x, y) => pts.push([x, y]));
+    }
+    const [x0, y0] = pts[0], dir = y0 === 0 ? 1 : -1;
+    contacts.push({ x: cx+x0+STROKE/2, y: TOP+y0+(dir > 0 ? -1 : STROKE), dir, hue, at: start });
     pts.forEach(([x, y], i) => {
       const when = start + (i / pts.length) * dur;
       stamp(cx + x, TOP + y, STROKE, hue, when);
@@ -75,11 +82,13 @@ const drips: { x: number; y: number; hue: number; period: number; phase: number;
 }
 
 /* Wires leaving the word on both sides, each ending in a pad. Pulses travel out along them. */
-const traces: { pts: Pt[]; hue: number; period: number; phase: number }[] = [];
+const tracesForWord: { pts: Pt[]; hue: number; period: number; phase: number }[] = [];
 function addTrace(hue: number, period: number, phase: number, ...L: Pt[]) {
   const pts: Pt[] = [];
+  // Glyph advance widths include a small bearing outside the painted stroke.
+  while (L[0][0] >= 0 && L[0][0] < W && mask[idx(...L[0])] !== hue) L[0][0] += hue === 0 ? 1 : -1;
   for (let i = 1; i < L.length; i++) line(L[i - 1], L[i], (x, y) => { const l = pts[pts.length - 1]; if (!l || l[0] !== x || l[1] !== y) pts.push([x, y]); });
-  traces.push({ pts, hue, period, phase });
+  tracesForWord.push({ pts, hue, period, phase });
 }
 {
   const left = Math.round((W - totalW) / 2), right = left + totalW;
@@ -89,7 +98,9 @@ function addTrace(hue: number, period: number, phase: number, ...L: Pt[]) {
   addTrace(1, 3.8, 0.8, [right - 1, TOP + 34], [right + 16, TOP + 34], [right + 24, TOP + 26], [right + 36, TOP + 26]);
 }
 
-const WIRE_ENDS: Pt[] = traces.map((w) => w.pts[w.pts.length - 1]);
+// The side wires carry the signal back out once the stroke reaches them.
+const SIDE_TIME = .24;
+const sideStarts = tracesForWord.map(({pts}) => reveal[idx(...pts[0])]);
 
 const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
 const ctx = canvas.getContext('2d')!, image = ctx.createImageData(W, H), buf = new Float32Array(W * H * 3);
@@ -161,18 +172,18 @@ export function wordmarkBitmap(now: number, intro = 1e9) {
       add(d.x, fall, d.hue, 0.8 * (1 - f * 0.7));
     }
   }
-  for (const w of traces) {
+  for (const [k,w] of tracesForWord.entries()) {
     const n = w.pts.length, head = ((t / w.period + w.phase) % 1) * (n + 18);
-    // in the intro current comes in from the pad, so these wires light from their far end towards the word
-    const wired = it - WIRES_AT;
+    const wired = it - sideStarts[k];
     if (wired < 0) continue;
-    const reach = settled ? n : n - (wired / 0.35) * n;
+    const reach = wired / SIDE_TIME * n;
     w.pts.forEach(([x, y], i) => {
-      if (i < reach && !settled) return;
-      const back = head - i, lead = settled ? 0 : Math.exp(-(i - reach) / 8);
+      if (i > reach) return;
+      const back = head - i, lead = settled ? 0 : Math.exp(-(reach - i) / 8);
       add(x, y, w.hue, 0.2 + lead + (settled && back >= 0 && back < 9 ? (1 - back / 9) * 0.8 : 0));
     });
-    const [ex, ey] = w.pts[n - 1], lit = (settled && head > n && head < n + 9) || (!settled && wired < 0.25);
+    if (reach < n) continue;
+    const [ex, ey] = w.pts[n - 1], lit = (settled && head > n && head < n + 9) || (!settled && wired < SIDE_TIME+.12);
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) add(ex + i, ey + j, w.hue, lit ? 1 : i || j ? 0.42 : 0.1);
   }
   const o = image.data;
@@ -188,8 +199,11 @@ export function wordmarkBitmap(now: number, intro = 1e9) {
 /** Where the wordmark sits, so the board can route around it and feed its wires. */
 export interface MarkPlace { screenW: number; screenH: number; markX: number; markY: number; scale: number }
 interface Trace { pts: Pt[]; start: number; speed: number; hue: number; via: boolean; pulse: number }
-interface Board { w: number; h: number; ox: number; oy: number; traces: Trace[]; chips: { x: number; y: number; w: number; h: number; t: number; hue: number }[]; canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; image: ImageData }
+interface Board { w: number; h: number; ox: number; oy: number; traces: Trace[]; chips: { x: number; y: number; w: number; h: number; t: number; hue: number; dir: number }[]; canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; image: ImageData }
+const CHIP_TIME = .22;
 const DIRS: Pt[] = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+const PITCH = 4;
+const pinX = (x: number, index: number) => x + PITCH / 2 + index * PITCH;
 let board: Board | null = null, boardKey = '';
 
 function makeBoard(P: MarkPlace): Board {
@@ -204,48 +218,86 @@ function makeBoard(P: MarkPlace): Board {
   const hueAt = (x: number) => (x < w / 2 ? 0 : 1);
   const raster = (L: Pt[]) => { const pts: Pt[] = []; for (let i = 1; i < L.length; i++) line(L[i - 1], L[i], (x, y) => { const l = pts[pts.length - 1]; if (!l || l[0] !== x || l[1] !== y) pts.push([x, y]); }); return pts; };
   const traces: Trace[] = [];
-  // feeders first: they carry the current in from the screen edges to the word's own wire pads
-  for (const wire of WIRE_ENDS) {
-    const px = ox + wire[0], py = oy + wire[1], left = wire[0] < W / 2, edge = left ? 0 : w - 1, bend = py + (py < oy + H / 2 ? -1 : 1) * Math.round(6 + rnd() * 12), mid = left ? px - Math.abs(bend - py) : px + Math.abs(bend - py);
-    const pts = raster([[edge, bend], [mid, bend], [px, py]]);
-    for (const [x, y] of pts) claim(x, y);
-    traces.push({ pts, start: 0.15, speed: pts.length / (WIRES_AT - 0.15), hue: left ? 0 : 1, via: false, pulse: 0.5 + rnd() });
+  // The side pads are outputs. Reserve their paths before routing the background.
+  for (const [k,wire] of tracesForWord.entries()) {
+    const [ex,ey] = wire.pts[wire.pts.length-1], px = ox+ex, py = oy+ey;
+    const left = ex < W/2, edge = left ? 0 : w-1;
+    const turn = Math.min(Math.round(6+rnd()*12), Math.abs(px-edge));
+    const bend = py + (ey < TOP+LETTER_H/2 ? -turn : turn);
+    const pts = raster([[px,py],[px+(left ? -turn : turn),bend],[edge,bend]]);
+    for (const [x,y] of pts) claim(x,y);
+    traces.push({pts,start:sideStarts[k]+SIDE_TIME,speed:Math.max(100,pts.length/.3),hue:wire.hue,via:false,pulse:.6});
   }
-  // a few chips for the traces to run up against
+
+  // Every output runs from a real pin to the first painted pixel of a stroke.
+  // Entry, chip and output share timestamps so the current never jumps a gap.
   const chips: Board['chips'] = [];
-  for (let n = 0, tries = 0; n < 5 && tries < 60; tries++) {
-    const cw = 22 + Math.floor(rnd() * 22), ch = 12 + Math.floor(rnd() * 10), x = 12 + Math.floor(rnd() * Math.max(1, w - cw - 24)), y = 8 + Math.floor(rnd() * Math.max(1, h - ch - 16));
-    let ok = true;
-    for (let j = -5; j < ch + 5 && ok; j++) for (let i = -5; i < cw + 5; i++) if (!free(x + i, y + j)) { ok = false; break; }
-    if (!ok) continue;
-    for (let j = -2; j < ch + 2; j++) for (let i = -2; i < cw + 2; i++) claim(x + i, y + j, 0);
-    chips.push({ x, y, w: cw, h: ch, t: 0.4 + rnd() * 0.9, hue: hueAt(x) }); n++;
+  function feed(letters: number[], offset: number, pins: number, depth: number, start: number) {
+    const targets = letters.map(i=>contacts[i]);
+    const {dir,hue} = targets[0], edge = dir > 0 ? 0 : h-1;
+    const endY = oy+targets[0].y, room = Math.abs(endY-edge);
+    const cw = pins*PITCH+1, ch = Math.min(17,Math.floor(room*.28));
+    const centre = ox+Math.round((targets[0].x+targets[targets.length-1].x)/2)+offset;
+    const x = centre-(cw-1)/2, entry = edge+dir*Math.floor(room*depth);
+    const exit = entry+dir*(ch-1), y = Math.min(entry,exit);
+    const t = start+.48, release = t+CHIP_TIME;
+    chips.push({x,y,w:cw,h:ch,t,hue,dir});
+    for (let j=-4; j<ch+4; j++) for (let i=-3; i<cw+3; i++) claim(x+i,y+j,0);
+    function signal(path: Pt[], from: number, to: number) {
+      const pts = raster(path);
+      for (const [px,py] of pts) claim(px,py);
+      traces.push({pts,start:from,speed:pts.length/(to-from),hue,via:false,pulse:.6});
+    }
+    const turn = Math.min(28,Math.max(0, Math.abs(edge-entry)-10));
+    const shift = (hue ? 1 : -1)*turn;
+    for (let i=-2; i<=2; i++) {
+      const px = pinX(x,Math.floor(pins/2)+i);
+      signal([[px+shift,edge],[px+shift,entry-dir*(turn+5)],[px,entry-dir*5],[px,entry-dir*2]],start,t);
+    }
+    targets.forEach((contact,i)=>{
+      const pin = targets.length===1 ? Math.floor(pins/2) : i ? pins-2 : 1;
+      const px = pinX(x,pin), dest = ox+contact.x;
+      // Straight at both ends, with chamfered bends on long lateral runs.
+      const distance = Math.abs(dest-px), side = Math.sign(dest-px);
+      const bend = Math.min(Math.floor(distance/2), Math.floor((Math.abs(endY-exit)-8)/2));
+      const mid = exit+dir*Math.floor(Math.abs(endY-exit)/2);
+      signal([[px,exit+dir*2],[px,mid-dir*bend],[px+side*bend,mid],
+        [dest-side*bend,mid],[dest,mid+dir*bend],[dest,endY]],release,contact.at);
+    });
   }
+  feed([0,2], -7, 9, .34, .08);
+  feed([3], 18, 7, .23, .42);
+  feed([6], 10, 9, .37, .1);
+  feed([1], -34, 7, .32, .25);
+  feed([4,5], 22, 9, .4, .26);
   // then bundles of parallel traces, routed inwards at 45 degree turns until they run out of room
   const want = Math.min(46, Math.round((w * h) / 2600));
   for (let b = 0; b < want; b++) {
     const side = Math.floor(rnd() * 4), wide = 1 + Math.floor(rnd() * 3.6);
     let d = side === 0 ? 0 : side === 1 ? 4 : side === 2 ? 2 : 6;
     let sx = side === 0 ? 0 : side === 1 ? w - 1 : Math.floor(rnd() * w), sy = side === 2 ? 0 : side === 3 ? h - 1 : Math.floor(rnd() * h);
-    sx -= sx % 4; sy -= sy % 4;
+    if (side < 2) sy -= sy % PITCH; else sx -= sx % PITCH;
     const turns: [number, number][] = []; let segs = 2 + Math.floor(rnd() * 4);
     while (segs--) { turns.push([8 + Math.floor(rnd() * 44), rnd() < 0.5 ? 1 : -1]); }
     const start = 0.05 + rnd() * 1.15, speed = 110 + rnd() * 170;
     for (let c = 0; c < wide; c++) {
       const perp = DIRS[(d + 2) % 8];
-      let x = sx + perp[0] * c * 4, y = sy + perp[1] * c * 4, dir = d;
+      let x = sx + perp[0] * c * PITCH, y = sy + perp[1] * c * PITCH, dir = d;
       const pts: Pt[] = []; let stop = false;
       for (const [len, turn] of turns) {
         const v = DIRS[dir];
         for (let i = 0; i < len; i++) {
-          if (pts.length && !free(x, y)) { stop = true; break; }
+          if (!free(x, y)) { stop = true; break; }
           pts.push([x, y]); x += v[0]; y += v[1];
         }
         if (stop) break;
         dir = (dir + turn + 8) % 8;
       }
-      if (pts.length < 14) continue;
+      // Leave space around the terminal pad, including at a blocked turn.
+      if (pts.length < 17) continue;
+      pts.length -= 3;
       for (const [px, py] of pts) claim(px, py, 1);
+      claim(...pts[pts.length-1]);
       traces.push({ pts, start: start + c * 0.03, speed, hue: hueAt(pts[0][0]), via: true, pulse: rnd() });
     }
   }
@@ -287,7 +339,7 @@ export function circuitBitmap(now: number, intro: number, P: MarkPlace, fade = 1
     if (live && reach < n && Math.random() < 0.32) spawn(tr.pts[reach][0], tr.pts[reach][1], tr.hue, 1, 46);
     if (tr.via && reach >= n) {
       const [ex, ey] = tr.pts[n - 1], age = (head - n) / tr.speed, pop = Math.exp(-age / 0.15);
-      for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (Math.max(Math.abs(i), Math.abs(j)) === 2 || (!i && !j)) put(ex + i, ey + j, tr.hue, base * 1.5 + pop);
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (i || j) put(ex + i, ey + j, tr.hue, base * 1.5 + pop);
     }
     // once settled, a slow pulse wanders along some of the traces
     if (!live && it > INTRO_END && tr.pulse < 0.32) {
@@ -298,7 +350,21 @@ export function circuitBitmap(now: number, intro: number, P: MarkPlace, fade = 1
   for (const c of B.chips) {
     if (it < c.t) continue;
     const age = it - c.t, v = base * 1.1 + Math.exp(-age / 0.18) * 0.8;
-    for (let i = 0; i < c.w; i++) { put(c.x + i, c.y, c.hue, v); put(c.x + i, c.y + c.h - 1, c.hue, v); if (i % 4 === 1) { put(c.x + i, c.y - 2, c.hue, v); put(c.x + i, c.y - 1, c.hue, v); put(c.x + i, c.y + c.h, c.hue, v); put(c.x + i, c.y + c.h + 1, c.hue, v); } }
+    // The scan crosses the silicon in the time between input and output.
+    const scan = age / CHIP_TIME * (c.h-1);
+    for (let j = 1; j < c.h-1; j++) {
+      const trail = scan - (c.dir > 0 ? j : c.h-1-j);
+      if (trail < 0 || trail > 7) continue;
+      for (let i=2; i<c.w-2; i++) {
+        put(c.x+i,c.y+j,c.hue,.75*Math.exp(-trail/2));
+        if (trail<1) put(c.x+i,c.y+j,2,.56);
+      }
+    }
+    for (let i = 0; i < c.w; i++) { put(c.x+i,c.y,c.hue,v); put(c.x+i,c.y+c.h-1,c.hue,v); }
+    for (let i = 0; i < (c.w-1)/PITCH; i++) {
+      const x = pinX(c.x,i);
+      for (const offset of [1,2]) { put(x,c.y-offset,c.hue,v); put(x,c.y+c.h-1+offset,c.hue,v); }
+    }
     for (let j = 0; j < c.h; j++) { put(c.x, c.y + j, c.hue, v); put(c.x + c.w - 1, c.y + j, c.hue, v); }
   }
   if (!REDUCED) {

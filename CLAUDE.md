@@ -1,7 +1,7 @@
 # Wetwire
 
 A modern take on Syndicate (1993) in the browser: pixel-art 3D city (Three.js r149, WebGL2), real-time
-squad tactics, a hacking network layer, territory and taxes. The 1993 game is the reference for feel;
+squad tactics, a hacking network layer and a research tree. The 1993 game is the reference for feel;
 when in doubt, ask "how did Syndicate do it?" before inventing a new system.
 
 The plan for growing this into a six hour game (story, contracts, progression, difficulty, order of work) is in `docs/GAME_PLAN.md`.
@@ -13,6 +13,11 @@ The plan for growing this into a six hour game (story, contracts, progression, d
 - `npm run typecheck`: `tsc --noEmit`. Keep it at zero errors.
 - `npm run combat`: combat simulator from the shell, every squad preset against every enemy mix. In the game, type `sim` at the terminal. It runs real fights through `step()`, so check it after changing weapons, armour or enemy AI.
 - `npm test`: typecheck, build, then headless smoke tests. `node tests/run.mjs squad traffic` runs only those scenarios. Screenshots go to `tests/shots/`; look at them after UI or rendering changes.
+- `node tests/play.mjs [ids] [--seeds 5] [--plans win,vandal] [--squad act1] [--film id]`: the mission bot plays contracts to the end, one gate line per contract, records in `tests/out/`. Build first.
+- `node tests/tour.mjs [levels] [--near x,z] [--geometry]`: contact sheets of every landmark from four yaws, in `tests/shots/tour/`. Build first.
+- `node tests/tour.mjs --lint [levels]`: the floater lint alone (`tests/floaters.mjs`), what hangs in the air with nothing under it. Advisory.
+- `node scripts/snapshot.mjs <id>`: a tar of the sources outside the repo, a rollback point for uncommitted work.
+- `node scripts/tree.mjs new|diff <id>`: a copy of the repo to work in for parallel builders, handed back as a patch.
 
 ## How the code fits together
 
@@ -37,15 +42,17 @@ The plan for growing this into a six hour game (story, contracts, progression, d
 | `setup.ts` | mission state and setup, spawning, driving |
 | `sim.ts` | agents, NPC AI, police, combat, hacking, vehicles |
 | `chaos.ts` | fire, explosive barrels, panic; the scanner |
-| `missions.ts` | per-mission scripts (`SCRIPTS[id]`), territory and taxes, intel |
+| `missions.ts` | per-mission scripts (`SCRIPTS[id]`), intel |
 | `icons.ts` | generated weapon icon images; never edit by hand |
 | `flow.ts`, `commands.ts`, `input.ts` | mission flow and debrief data, squad orders, mouse and keyboard |
 | `hud.ts`, `tactical.ts` | mission HUD, lab panel; tactical pause, field tips, vision cones |
-| `pages.ts` | the company terminal: title, file select, login, contracts, territory, squad, research, system, debrief, typed commands |
-| `maps.ts` | contract and territory maps, drawn as vectors into a bitmap with colours in the CRT's channels |
+| `agentview.ts` | the live camera on each agent in the squad panel, drawn onto the game canvas through holes in the HUD |
+| `pages.ts` | the company terminal: title, file select, login, contracts, squad, research, system, debrief, typed commands |
+| `maps.ts` | contract briefing maps, drawn as vectors into a bitmap with colours in the CRT's channels |
 | `present.ts` | per-frame instance upload and the 2D overlay |
 | `main.ts` | frame loop, startup, `window.__wetwire` |
 | `combatsim.ts` | the combat simulator: arena, squad bot, batch runner and its tool page |
+| `missionbot.ts` | the mission harness behind `tests/play.mjs`, reached through `__wetwire.bot`: plans, contract runs, ledger squads |
 | `terminal/term.ts` | immediate-mode character grid and WebGL CRT pass. `tick()` runs from the game's frame loop while the terminal is on screen |
 | `terminal/doll.ts` | the agent figure as pixels, built from an `AgentLook` (face, hair, skin, mods) |
 | `terminal/art.ts`, `terminal/logo.ts` | weapon icons to phosphor bitmap; the spinning Kessel logo, shown when logging in |
@@ -67,8 +74,7 @@ node ../bleep-kit/packages/cli/src/index.ts analyze <id> --project audio   # ren
 node ../bleep-kit/packages/cli/src/index.ts export --project audio          # writes audio/export/*.ogg
 ```
 
-Commit the exported `.ogg` files; the build only copies them. Sound made elsewhere goes in `audio/generated/`, which Bleepkit never touches: the theme (`theme.ogg`) is an ElevenLabs track, leveled to about -18 LUFS like the rest of the music, looping 7 to 164s, with its end blended into the opening (`SONGS` in `src/engine.ts`). The owner wants it slow, cold and synth-led, changing through arrangement rather than energy: a short repeating drum loop got grating, and bright, busy drums made it sound like a rock song. A new sound also needs its name in `SFXN`
-in `src/engine.ts`. The owner dislikes bell-like and laser-like timbres in music, and constant beeps.
+Commit the exported `.ogg` files; the build only copies them. Sound made elsewhere goes in `audio/generated/`, which Bleepkit never touches: the theme (`theme.ogg`) is an ElevenLabs track, leveled to about -18 LUFS like the rest of the music, looping 7 to 164s, with its end blended into the opening (`SONGS` in `src/engine.ts`). The owner wants it slow, cold and synth-led, changing through arrangement rather than energy: a short repeating drum loop got grating, and bright, busy drums made it sound like a rock song. Effects are ElevenLabs takes in `audio/generated/` named `<name>_<n>.ogg`; add a name to `SFX_SET` in `src/engine.ts` with its take count and gain, and each play picks a random take. Mission music is `MUSIC_SETS`: layers of one loop that play in sync, with `playSet(name, level)` moving only their volumes. Write the alert layer as a Bleepkit song with the base song's tempo and exact length, holding only what that level adds (`sneak-alert` over `infiltration`), which keeps it on the grid. Combat is a separate, faster song cut to on a beat (`danger`, 150 BPM). The owner wants it to differ clearly from sneak: a sped-up arrangement of the sneak song sounded like the quiet level played faster. Layers cut from ElevenLabs tracks came out too simple and did not align. The owner dislikes bell-like and laser-like timbres in music, and constant beeps.
 
 ## Art
 

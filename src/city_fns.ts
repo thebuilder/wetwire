@@ -1,12 +1,110 @@
 import { K, pick, ri, rng, rr } from './core';
-import { AB, BCOLS, DARK, G, NEONS, WORLD, blockCells } from './world_head';
+import { AB, BCOLS, DARK, G, NEONS, WORLD, barrels, blockCells } from './world_head';
 import { floodPole, tree } from './world_build';
-import { setGround } from './layout';
+import { CTX, C_VOID, groundY, lci, setGround } from './layout';
 
 export let DISTRICT = 'downtown';
 export function setDISTRICT(v: typeof DISTRICT) { return DISTRICT = v; }
-export function addLight(x, y, z, r, c, kind) { const L = { x, y, z, r, c, kind, off: 0 }; WORLD.lights.push(L); return L; }
+export function addLight(x, y, z, r, c, kind, bulb=null) { const L = { x, y, z, r, c, kind, off: 0, bulb }; WORLD.lights.push(L); return L; }
 export function solid(x0, y0, z0, x1, y1, z1, col, aux) { G.box(x0, y0, z0, x1, y1, z1, col, aux); WORLD.edges.push([x0, y0, z0, x1, y1, z1]); WORLD.solids.push([x0, y0, z0, x1, y1, z1]); }
+
+/* ---------------------------------------------------------------- connection kit
+   What hangs or spans reads what it attaches to instead of a literal. An anchor is a box in WORLD.solids or a big fuel tank.
+   Parts draw no rng(), so adding one never re-rolls the rest of a zone. */
+export const WATER_Y = 0.04; // the surface of the sea and the canals
+type V2 = [number, number];
+type V3 = [number, number, number];
+const TANK_H = 6.5, CABLE = [0.5, 0.53, 0.58], PIPE = [0.36, 0.38, 0.41], WOOD = [0.3, 0.22, 0.14];
+let kitStrict: boolean = import.meta.env.DEV;
+export function setKitStrict(v: boolean) { kitStrict = v; }
+/* in dev and under test a connection that meets nothing throws; in the shipped game the piece is left out */
+function kitFault(msg: string) { if (kitStrict) throw new Error(msg); console.warn(msg); }
+const within = (v: number, a: number, b: number, e: number) => v >= Math.min(a, b) - e && v <= Math.max(a, b) + e;
+const isWater = (x: number, z: number) => WORLD.kind === 'city' && CTX[lci(x, z)] === C_VOID;
+/* is this point in an anchor? e matches the floater lint's gap */
+export function solidAt(p: V3, e = 0.12) {
+  for (const s of WORLD.solids) if (within(p[0], s[0], s[3], e) && within(p[1], s[1], s[4], e) && within(p[2], s[2], s[5], e)) return true;
+  return barrels.some((b) => b.big && Math.hypot(p[0] - b.x, p[2] - b.z) <= b.r + e && within(p[1], 0, TANK_H, e));
+}
+/* the top of whatever stands here: the highest anchor, or the ground or water. With `below`, only what is under that height. */
+export function heightAt(x: number, z: number, below = Infinity) {
+  let h = isWater(x, z) ? WATER_Y : groundY(x, z);
+  for (const s of WORLD.solids) if (s[4] > h && s[4] <= below && within(x, s[0], s[3], 0) && within(z, s[2], s[5], 0)) h = s[4];
+  for (const b of barrels) if (b.big && TANK_H > h && TANK_H <= below && Math.hypot(x - b.x, z - b.z) <= b.r) h = TANK_H;
+  return h;
+}
+/* where a post stands: a post in water is a pile, and carries on down */
+const footAt = (x: number, z: number, below?: number) => { const h = heightAt(x, z, below); return h === WATER_Y && isWater(x, z) ? h - 1 : h; };
+/* a thin member others can attach to: an anchor, without a hack-view outline of its own */
+export function anchor(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, col: number[], aux = AB) { G.box(x0, y0, z0, x1, y1, z1, col, aux); WORLD.solids.push([x0, y0, z0, x1, y1, z1]); }
+/* One length of cable, a bar 0.25 m tall: faces are culled, so a single ribbon shows from half the yaws only. The lint reads the first face as the wire and skips the rest. */
+function cableBar(p: V3, q: V3, col: number[]) {
+  const L = Math.hypot(q[0] - p[0], q[2] - p[2]), lx = -(q[2] - p[2]) / L * 0.08, lz = (q[0] - p[0]) / L * 0.08, T = 0.25;
+  const at = (v: V3, s: number, up: number): V3 => [v[0] + lx * s, v[1] + up, v[2] + lz * s], mid: V3 = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + T / 2, (p[2] + q[2]) / 2];
+  G.tag = 'wire'; G.poly([at(p, -1, 0), at(q, -1, 0), at(q, -1, T), at(p, -1, T)], col, AB, mid);
+  G.tag = 'wire+'; G.poly([at(p, 1, 0), at(q, 1, 0), at(q, 1, T), at(p, 1, T)], col, AB, mid);
+  G.poly([at(p, -1, T), at(q, -1, T), at(q, 1, T), at(p, 1, T)], col, AB, mid);
+}
+/* a cable between two anchors; sag in metres at the middle */
+export function cable(a: V3, b: V3, sag = 0, col = CABLE) {
+  if (!solidAt(a) || !solidAt(b)) return kitFault('cable end on nothing: [' + a + '] to [' + b + ']');
+  const tag = G.tag, n = sag ? 6 : 1, pt = (k: number): V3 => { const t = k / n; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]; };
+  if (Math.hypot(b[0] - a[0], b[2] - a[2]) < 0.01) { G.tag = 'wire'; G.box(a[0] - 0.1, Math.min(a[1], b[1]), a[2] - 0.1, a[0] + 0.1, Math.max(a[1], b[1]), a[2] + 0.1, col, AB); }
+  else for (let k = 0; k < n; k++) cableBar(pt(k), pt(k + 1), col);
+  G.tag = tag;
+}
+/* A pipe at height y along x and z, both ends inside anchors, on posts 8 m apart at most and at every free bend, standing on whatever is under them. Returns the posts as [x, foot, z]. */
+export function pipeRun(pts: V2[], y: number, r: number, col = PIPE): V3[] {
+  if (pts.length < 2 || r < 0.1) { kitFault('pipeRun needs two points and r of 0.1 or more'); return []; }
+  if (pts.some((p, i) => i > 0 && p[0] !== pts[i - 1][0] && p[1] !== pts[i - 1][1])) { kitFault('pipeRun runs along x or z: ' + pts.join(' ')); return []; }
+  for (const e of [pts[0], pts[pts.length - 1]]) if (!solidAt([e[0], y, e[1]], 0)) { kitFault('pipeRun end in nothing: [' + e + '] at y ' + y); return []; }
+  const stands: V2[] = [], SPAN = 7.5, C = r + 0.05, COL = col.map((v) => v * 0.75); // SPAN leaves room for the 0.25 m the sampling can miss at each face
+  const collars: number[][] = [], lengths: number[][] = [];
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i], b = pts[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!len) continue;
+    const ux = (b[0] - a[0]) / len, uz = (b[1] - a[1]) / len, last = i + 2 === pts.length, at = (t: number): V2 => [a[0] + ux * t, a[1] + uz * t];
+    const collar = (t: number) => { const [x, z] = at(t), hx = ux ? 0.15 : C, hz = uz ? 0.15 : C; collars.push([x - hx, y - C, z - hz, x + hx, y + C, z + hz]); };
+    if (!i) collar(0);
+    if (last) collar(len);
+    const [p0x, p0z] = at(i ? -r : 0), [p1x, p1z] = at(last ? len : len + r); // past a bend, so the lengths overlap
+    lengths.push([Math.min(p0x, p1x) - (ux ? 0 : r), y - r, Math.min(p0z, p1z) - (uz ? 0 : r), Math.max(p0x, p1x) + (ux ? 0 : r), y + r, Math.max(p0z, p1z) + (uz ? 0 : r)]);
+    const N = Math.ceil(len / 0.25); let s = -1;
+    for (let k = 0; k <= N; k++) {
+      const t = k * len / N, [x, z] = at(t), free = !solidAt([x, y, z], 0);
+      if (free && s < 0) { s = t; if (t > 0) collar(t - 0.12); }
+      if (s < 0 || (free && k < N)) continue;
+      const n = Math.ceil((t - s) / SPAN);
+      for (let j = 1; j < n; j++) stands.push(at(s + (t - s) * j / n));
+      if (!free) collar(t - 0.12); else if (!last) stands.push(at(len));
+      s = -1;
+    }
+  }
+  const posts = stands.map(([x, z]): V3 => [x, footAt(x, z, y - r), z]);
+  for (const c of collars) G.box(c[0], c[1], c[2], c[3], c[4], c[5], COL, AB);
+  for (const l of lengths) { anchor(l[0], l[1], l[2], l[3], l[4], l[5], col); if (y - r < 2.1) blockCells(l[0], l[2], l[3], l[5], true); }
+  for (const [x, foot, z] of posts) { anchor(x - 0.1, foot, z - 0.1, x + 0.1, y, z + 0.1, DARK); blockCells(x - 0.2, z - 0.2, x + 0.2, z + 0.2, true); }
+  return posts;
+}
+/* Poles h metres tall at each [x, z], on whatever is there, with an arm and two wires. At an [x, y, z] both wires land on an anchor with no pole, which is also how a branch leaves a pole. Returns the pole tops. */
+export function powerLine(pts: (V2 | V3)[], h: number, col = CABLE): V3[] {
+  const W = 0.7, plan = (p: V2 | V3): V2 => p.length === 3 ? [p[0], p[2]] : p, tops: V3[] = [];
+  const heads = pts.map((p, i): [V3, V3] => {
+    if (p.length === 3) return [p, p];
+    const [x, z] = p, q = plan(pts[Math.max(i - 1, 0)]), s = plan(pts[Math.min(i + 1, pts.length - 1)]), ax = Math.abs(s[0] - q[0]) < Math.abs(s[1] - q[1]) ? W : 0, az = W - ax;
+    const foot = footAt(x, z), top = Math.max(foot, 0) + h, y = top - 0.2, hx = ax ? W + 0.15 : 0.1, hz = az ? W + 0.15 : 0.1;
+    anchor(x - 0.1, foot, z - 0.1, x + 0.1, top, z + 0.1, WOOD); anchor(x - hx, y, z - hz, x + hx, top, z + hz, WOOD);
+    blockCells(x - 0.2, z - 0.2, x + 0.2, z + 0.2, true);
+    tops.push([x, top, z]);
+    return [[x - ax, y, z - az], [x + ax, y, z + az]];
+  });
+  const far = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[2] - b[2]);
+  for (let i = 0; i + 1 < heads.length; i++) {
+    const [a0, a1] = heads[i], [b0, b1] = heads[i + 1], flip = far(a0, b0) + far(a1, b1) > far(a0, b1) + far(a1, b0), sag = far(a0, b0) * 0.03; // the pairing that does not cross at a corner
+    cable(a0, flip ? b1 : b0, sag, col); cable(a1, flip ? b0 : b1, sag, col);
+  }
+  return tops;
+}
+
 function sbox(sd, a0, a1, o0, o1, y0, y1, col, aux) {
   if (sd.ax === 'x') { const xa = sd.s > 0 ? sd.c + o0 : sd.c - o1, xb = sd.s > 0 ? sd.c + o1 : sd.c - o0; G.box(xa, y0, a0, xb, y1, a1, col, aux); }
   else { const za = sd.s > 0 ? sd.c + o0 : sd.c - o1, zb = sd.s > 0 ? sd.c + o1 : sd.c - o0; G.box(a0, y0, za, a1, y1, zb, col, aux); }
@@ -71,7 +169,7 @@ export function genBuilding(x0, z0, x1, z1, bx0, bz0, bx1, bz1, outer, hOver) {
         }
       }
     }
-    if (rng() < 0.1 && WORLD.cams.length < 14 && h1 > 6) {
+    if (rng() < 0.1 && h1 > 6) {
       const a = rng() < 0.5 ? s.a0 + 0.3 : s.a1 - 0.3, p = sidePt(s, a, 0.35, 4.6);
       sbox(s, a - 0.2, a + 0.2, 0, 0.5, 4.4, 4.75, [0.25, 0.25, 0.28], AB);
       const yaw = s.ax === 'x' ? (s.s > 0 ? Math.PI / 2 : -Math.PI / 2) : (s.s > 0 ? 0 : Math.PI);
@@ -154,8 +252,8 @@ export function cbox(x, z, w, d, col, y0?) {
 }
 export function floodTall(x, z, h, col) {
   G.box(x - 0.12, 0.15, z - 0.12, x + 0.12, h, z + 0.12, DARK, AB);
-  G.box(x - 0.6, h, z - 0.3, x + 0.6, h + 0.35, z + 0.3, col, [K.LAMP, 3, 0, 0]);
-  addLight(x, h - 0.5, z, 18, col.map((v) => v * 1.3), 'flood'); blockCells(x - 0.2, z - 0.2, x + 0.2, z + 0.2, true);
+  const bulb=G.bulb(x - 0.6, h, z - 0.3, x + 0.6, h + 0.35, z + 0.3, col, [K.LAMP, 3, 0, 0]);
+  addLight(x, h - 0.5, z, 18, col.map((v) => v * 1.3), 'flood',bulb); blockCells(x - 0.2, z - 0.2, x + 0.2, z + 0.2, true);
 }
 export function genYard(x0, z0, x1, z1) {
   for (let z = z0 + 4; z + 2.4 < z1 - 3; z += 5.6) for (let x = x0 + 3; x + 6 < x1 - 2; x += 6.8) {
@@ -175,21 +273,23 @@ function genLab(x0, z0, x1, z1, outer) {
     if (!outer && rng() < 0.55) genBuilding(r[0], r[1], r[2], r[3], x0 + 3, z0 + 3, x1 - 3, z1 - 3, false, rr(5, 10));
     else for (let k = 0; k < 2; k++) tree(rr(r[0] + 1.5, r[2] - 1.5), rr(r[1] + 1.5, r[3] - 1.5), rr(0.6, 0.95));
   });
-  if (rng() < 0.5) { G.box(mx - 0.25, 0.15, mz - 0.25, mx + 0.25, 3.6, mz + 0.25, DARK, AB); G.box(mx - 0.35, 3.6, mz - 0.35, mx + 0.35, 3.8, mz + 0.35, [0.85, 0.95, 1], [K.LAMP, 2.4, 0, 0]); addLight(mx, 3.3, mz, 9, [0.8, 0.95, 1.1], 'street'); blockCells(mx - 0.3, mz - 0.3, mx + 0.3, mz + 0.3, true); }
+  if (rng() < 0.5) { G.box(mx - 0.25, 0.15, mz - 0.25, mx + 0.25, 3.6, mz + 0.25, DARK, AB); const bulb=G.bulb(mx - 0.35, 3.6, mz - 0.35, mx + 0.35, 3.8, mz + 0.35, [0.85, 0.95, 1], [K.LAMP, 2.4, 0, 0]); addLight(mx, 3.3, mz, 9, [0.8, 0.95, 1.1], 'street',bulb); blockCells(mx - 0.3, mz - 0.3, mx + 0.3, mz + 0.3, true); }
 }
 export function pole(x, z, dx, dz) {
   G.box(x - 0.09, 0.15, z - 0.09, x + 0.09, 5.6, z + 0.09, DARK, AB);
   const ax = x + dx * 1.3, az = z + dz * 1.3;
   G.box(Math.min(x, ax) - 0.06, 5.5, Math.min(z, az) - 0.06, Math.max(x, ax) + 0.06, 5.62, Math.max(z, az) + 0.06, DARK, AB);
-  G.box(ax - 0.22, 5.3, az - 0.22, ax + 0.22, 5.5, az + 0.22, [1, 0.72, 0.38], [K.LAMP, 3.2, 0, 0]);
-  addLight(ax, 5.0, az, 12.5, [1.3, 0.64, 0.27], 'street');
+  const docks = DISTRICT === 'docks';
+  const neon = x>177 || z>180 ? [.012,.54,1] : x>90 ? [1,.025,.21] : [.42,.08,1];
+  const bulb=G.bulb(ax - 0.22, 5.3, az - 0.22, ax + 0.22, 5.5, az + 0.22, docks ? neon : [1, 0.72, 0.38], [K.LAMP, 3.2, 0, 0]);
+  addLight(ax, 5.0, az, docks ? 17 : 12.5, docks ? neon.map(v=>v*3.2) : [1.3, 0.64, 0.27], 'street',bulb);
   blockCells(x - 0.2, z - 0.2, x + 0.2, z + 0.2, true);
 }
 
 /* ---------------------------------------------------------------- research campus (hand-planned block layout) */
 export function lawn(x0, z0, x1, z1) { G.box(x0, 0.15, z0, x1, 0.17, z1, [1, 1, 1], [K.DIRT, 0, 0, 0]); setGround(x0, z0, x1, z1, 0.18); }
 export function path(x0, z0, x1, z1) { G.box(x0, 0.15, z0, x1, 0.19, z1, [0.15, 0.15, 0.16], [K.WALK, 0, 0, 0]); setGround(x0, z0, x1, z1, 0.195); }
-export function lampPost(x, z, col?) { G.box(x - 0.08, 0.15, z - 0.08, x + 0.08, 3.4, z + 0.08, DARK, AB); G.box(x - 0.22, 3.4, z - 0.22, x + 0.22, 3.6, z + 0.22, col || [0.85, 0.95, 1], [K.LAMP, 2.4, 0, 0]); addLight(x, 3.1, z, 8, (col || [0.85, 0.95, 1]).map((v) => v * 1.1), 'street'); blockCells(x - 0.15, z - 0.15, x + 0.15, z + 0.15, true); }
+export function lampPost(x, z, col?) { G.box(x - 0.08, 0.15, z - 0.08, x + 0.08, 3.4, z + 0.08, DARK, AB); const bulb=G.bulb(x - 0.22, 3.4, z - 0.22, x + 0.22, 3.6, z + 0.22, col || [0.85, 0.95, 1], [K.LAMP, 2.4, 0, 0]); addLight(x, 3.1, z, 8, (col || [0.85, 0.95, 1]).map((v) => v * 1.1), 'street',bulb); blockCells(x - 0.15, z - 0.15, x + 0.15, z + 0.15, true); }
 export function bench(x, z, ax) { if (ax) G.box(x - 0.9, 0.15, z - 0.25, x + 0.9, 0.6, z + 0.25, [0.22, 0.16, 0.1], AB); else G.box(x - 0.25, 0.15, z - 0.9, x + 0.25, 0.6, z + 0.9, [0.22, 0.16, 0.1], AB); }
 export function genPark(x0, z0, x1, z1, bi, bj) {
   lawn(x0 + 1, z0 + 1, x1 - 1, z1 - 1);

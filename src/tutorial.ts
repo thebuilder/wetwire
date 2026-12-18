@@ -1,0 +1,187 @@
+import { $, clamp } from './core';
+import { SIDEWAYS } from './terminal/term';
+import { SAVE, store } from './campaign';
+import { MS, agents, fireMode, hackJob, hackOn, missionT, people, selected, stats, target } from './setup';
+import { paused, setPause } from './tactical';
+import { deckAgent, jeepUnavailable } from './wetwire';
+
+const touch = matchMedia('(pointer:coarse)');
+const lesson = $('#lesson');
+let marked: HTMLElement | null = null;
+
+const lead = $('#lessonPath');
+const terminal = $('#lessonEnd');
+
+// Look for a short, unobstructed lead in the rotated game's coordinate space.
+const panels = '#squadP, #contractP, #missionControls, #scanW, #touchZoom, #actions, #recall, #wirePanel, #wireCard, #wireTip, .wirePin';
+function connectLesson(control: HTMLElement) {
+  const app = $('#app'), w = app.clientWidth, h = app.clientHeight;
+  const rect = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    return SIDEWAYS.matches
+      ? { left:r.top, top:h-r.right, right:r.bottom, bottom:h-r.left }
+      : r;
+  };
+  const host = control.closest(panels) || control;
+  const frame = rect(host), target = rect(control);
+  const cx = (target.left+target.right)/2, cy = (target.top+target.bottom)/2;
+  const obstacles = Array.from(document.querySelectorAll(panels+', #bCar, .wirePin:is(.named,[data-guide]) span'))
+    .filter(el=>el!==host).map(rect).filter(r=>r.right>r.left && r.bottom>r.top);
+  const siblings = Array.from(host.querySelectorAll('button'))
+    .filter(b=>!control.contains(b)).map(rect).filter(r=>r.right>r.left && r.bottom>r.top);
+  const width = lesson.offsetWidth, height = lesson.offsetHeight;
+  const gap = h<=500 ? 24 : 48, margin = h<=350 ? 6 : 10;
+  let best = Infinity, path = '', end = '', left = 0, top = 0;
+  // Approach the edge of a grouped panel in line with its highlighted control.
+  // Never run the lead through the other buttons or labels inside that panel.
+  for (const [sx,sy] of [[1,0],[-1,0],[0,-1],[0,1]]) {
+    const tx = sx ? (sx>0 ? frame.right : frame.left)+sx*6 : cx;
+    const ty = sy ? (sy>0 ? frame.bottom : frame.top)+sy*6 : cy;
+    const inset = Math.hypot(tx-cx,ty-cy) - (sx ? target.right-target.left : target.bottom-target.top)/2;
+    for (const shift of [0,-.39,.39]) {
+      const x = Math.round(clamp(tx-width/2+sx*(width/2+gap)+shift*width*sy,margin,w-width-margin));
+      const y = Math.round(clamp(ty-height/2+sy*(height/2+gap)+shift*height*sx,margin,h-height-margin));
+      const u = sx ? (sx>0 ? x : x+width) : clamp(tx,x+12,x+width-12);
+      const v = sy ? (sy>0 ? y : y+height) : clamp(ty,y+10,y+height-10);
+      if ((u-tx)*sx+(v-ty)*sy<10) continue;
+      const line = {left:Math.min(u,tx)-2, right:Math.max(u,tx)+2, top:Math.min(v,ty)-2, bottom:Math.max(v,ty)+2};
+      let score = inset+Math.hypot(u-tx,v-ty)+Math.abs(shift)*10;
+      // In tight spaces a lead to the far edge can point at a neighbouring
+      // button (e.g. Back beside Lock Jeep). Keep just the brackets then.
+      let blocked = siblings.some(r=>Math.min(cx,tx)<r.right && Math.max(cx,tx)>r.left &&
+        Math.min(cy,ty)<r.bottom && Math.max(cy,ty)>r.top);
+      for (const r of obstacles) {
+        const overlap = Math.max(0,Math.min(x+width,r.right+6)-Math.max(x,r.left-6)) *
+                        Math.max(0,Math.min(y+height,r.bottom+6)-Math.max(y,r.top-6));
+        if (overlap) score += 1e4+overlap;
+        if (line.left<r.right && line.right>r.left && line.top<r.bottom && line.bottom>r.top) blocked = true;
+      }
+      if (blocked) score+=1000;
+      if (score>=best) continue;
+      best=score; left=x; top=y;
+      path = blocked ? '' : `M${Math.round(u)} ${Math.round(v)} L${Math.round(tx)} ${Math.round(ty)}`;
+      end = `translate(${Math.round(tx)} ${Math.round(ty)})`;
+    }
+  }
+  const position = `translate(${left}px, ${top}px)`;
+  if (lesson.style.transform!==position) lesson.style.transform=position;
+  if (lead.getAttribute('d')!==path) {
+    lead.setAttribute('d',path);
+    terminal.style.display=path ? '' : 'none';
+    terminal.setAttribute('transform',end);
+  }
+}
+
+// Keep the actual controls live, including network pins that move with the camera.
+function cue(message = '', focus?: string) {
+  const el = focus ? $(focus) : null;
+  if (marked !== el) {
+    marked?.removeAttribute('data-guide');
+    el?.setAttribute('data-guide', '');
+    marked = el;
+  }
+  if (!el) {
+    if (!lesson.hidden) lesson.hidden = true;
+    return;
+  }
+  if (lesson.firstElementChild.textContent !== message) lesson.firstElementChild.textContent = message;
+  if (lesson.hidden) lesson.hidden = false;
+  connectLesson(el);
+}
+
+function pauseForLesson() {
+  if (paused) return;
+  setPause(true);
+  MS.tutorial.autoPaused = true;
+}
+
+export function startTutorial(guided: boolean) {
+  cue();
+  if (!guided || MS.def.id !== 'compound' || SAVE.tipsOn === false || SAVE.tips?.compound) return;
+  if (SAVE.done.compound && !SAVE.tips?.replayCompound) return;
+  MS.tutorial = { contact:false, wired:false, networkDone:false, autoPaused:false };
+  pauseForLesson();
+}
+
+export function endTutorial(remember: boolean) {
+  if (!MS.tutorial) return;
+  if (remember) {
+    SAVE.tips ??= {};
+    SAVE.tips.compound = SAVE.tips.start = 1;
+    delete SAVE.tips.replayCompound;
+    store();
+  }
+  MS.tutorial = null;
+  cue();
+}
+
+$('#skipLesson').onclick = () => {
+  const resume = MS.tutorial?.autoPaused;
+  endTutorial(true);
+  if (resume) setPause(false);
+};
+
+function networkLesson() {
+  const a = deckAgent();
+  if (!a || a.inCar) return cue();
+  if (a.jackTo || hackJob) {
+    return paused ? cue(hackJob ? 'Resume to upload.' : 'Resume to connect.', '#bPause') : cue();
+  }
+  if (MS.wirePreview) return $('#wireLink').disabled ? cue() : cue('One agent stays at the uplink.', '#wireLink');
+  if (MS.wireNode) {
+    if ($('#wireExecute').disabled) return cue();
+    return cue('Hacks spend deck charges.', '#wireExecute');
+  }
+  if (!a.link) return cue('Select an uplink to see its connections.', '[data-wire="uplink"]');
+  if (stats.hacks || !a.charges) return cue('Unlink to free your agent.', '#wireDrop');
+  if (!jeepUnavailable() && $('[data-wire="fleet"]')) return cue('Select Jeep Lock.', '[data-wire="fleet"]');
+  return cue('Follow a line to a device.', '.wirePin.source');
+}
+
+export function tutorialTick() {
+  const guide = MS.tutorial;
+  if (!guide) return;
+  if (hackOn) {
+    guide.wired = true;
+    return guide.networkDone ? cue() : networkLesson();
+  }
+  const live = agents.filter(a => !a.dead);
+  const linked = live.some(a => a.link || a.jackTo);
+  if (stats.hacks && !linked) guide.networkDone = true;
+  if (MS.objs[0].st !== 'open') {
+    if (linked) return cue('Unlink before heading back.', '#recall');
+    return cue('Bring every survivor back to the van.', '#scanW');
+  }
+  const ordered = live.some(a => a.orders?.length || a.inCar);
+  const grouped = selected.size >= live.length;
+  const regroup = () => cue(touch.matches ? 'Tap Squad to select everyone.' : 'Press 0 to select everyone.', touch.matches ? '#bAll' : '#squad');
+  if (guide.autoPaused && !guide.contact && !ordered && !linked) {
+    if (!grouped) return regroup();
+    return cue(touch.matches ? 'Tap the ground to move.' : 'Click to move.\nDouble-click to run.', '#squad');
+  }
+  // Give the player time to react once, before suspicion becomes an alarm.
+  if (!guide.contact && (MS.firstAlert || people.some(p => !p.dead && p.fac === 'corp' && !p.check && p.sus > .3))) {
+    guide.contact = true;
+    if (!stats.shots && !live.some(a => a.inCar || a.ftarget)) {
+      guide.beforeContact = new Map(live.map(a => [a, a.orders?.at(-1)]));
+      pauseForLesson();
+    }
+  }
+  if (paused) {
+    // Both replacing a route and appending a waypoint count as a response.
+    if (guide.autoPaused && guide.beforeContact && live.every(a => a.orders?.at(-1) === guide.beforeContact.get(a))) {
+      if (touch.matches) return cue(fireMode ? 'Tap a guard to attack.' : 'Use Fire to target a guard.', '#bFire');
+      return cue('Right-click a guard to attack, or move away.', '#tierName');
+    }
+    if (!guide.autoPaused) return cue();
+    const waypoint = !guide.contact && !touch.matches && live.some(a => a.orders?.length === 1 && a.orders[0].kind === 'move');
+    return cue(waypoint ? 'Shift-click to queue.\nResume to move.' : 'Resume to carry out orders.', '#bPause');
+  }
+  if (linked && !hackJob && !guide.networkDone) return cue('Unlink to free your agent.', '#recall');
+  if (guide.contact || target.alerted) return cue();
+  if (!grouped && !ordered) return regroup();
+  if (!guide.wired && missionT < 12 && deckAgent()?.charges && !jeepUnavailable()) {
+    return cue('Wetwire can disable the getaway jeep.', '#actions');
+  }
+  cue();
+}

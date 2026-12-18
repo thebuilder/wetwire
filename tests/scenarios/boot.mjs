@@ -3,10 +3,10 @@ export default async ({ page, ev, shot, expect }) => {
   const n = await ev(() => window.__wetwire.MISSIONS.length);
   expect(n >= 6, 'at least 6 missions, got ' + n);
   await ev(() => window.__wetwire.showTerminal('contracts'));
-  for (const k of ['1', '2', '3', '4', '5']) {
+  for (const k of ['1', '2', '3', '4']) {
     await page.keyboard.press(k); await page.waitForTimeout(250);
     const p = await ev(() => window.__wetwire.termUI.page);
-    expect(p === ['contracts', 'territory', 'squad', 'research', 'system'][+k - 1], 'key ' + k + ' opens its page, got ' + p);
+    expect(p === ['contracts', 'squad', 'research', 'system'][+k - 1], 'key ' + k + ' opens its page, got ' + p);
     await shot(p);
   }
   await page.keyboard.press('1'); await page.waitForTimeout(300); await shot('terminal');
@@ -20,4 +20,27 @@ export default async ({ page, ev, shot, expect }) => {
   });
   expect(theme && theme.cur === 'theme' && theme.loop, 'theme plays and loops, got ' + JSON.stringify(theme));
   expect(theme.le <= theme.dur && theme.ls < theme.le, 'loop points inside the track, got ' + JSON.stringify(theme));
+  // every take of every effect loads, and a play picks one
+  const fx = await page.evaluate(async () => {
+    const w = window.__wetwire, want = Object.entries(w.SFX_SET).flatMap(([n, v]) => Array.from({ length: v[0] }, (_, i) => n + '_' + (i + 1)));
+    for (let i = 0; i < 100 && !w.AU.loaded; i++) await new Promise((r) => setTimeout(r, 100));
+    return { missing: want.filter((n) => !w.AU.buf[n]), count: want.length };
+  });
+  expect(fx.count > 40 && !fx.missing.length, 'effect takes load, missing ' + fx.missing.join(' '));
+  // mission music: the layers start together and only their volumes follow the level
+  const set = await page.evaluate(async () => {
+    const w = window.__wetwire;
+    for (let i = 0; i < 150 && !w.playSet('sneak', 0); i++) await new Promise((r) => setTimeout(r, 100));
+    await new Promise((r) => setTimeout(r, 2300));
+    const vols = () => w.AU.set.parts.map((p) => +p.g.gain.value.toFixed(2));
+    const quiet = vols(); w.playSet('sneak', 2); await new Promise((r) => setTimeout(r, 1400));
+    const combat = vols(), song = w.AU.set.combat && +w.AU.set.combat.g.gain.value.toFixed(2);
+    w.playSet('sneak', 1); await new Promise((r) => setTimeout(r, 4600));
+    const alert = vols(), left = w.AU.set.combat, stopped = (w.playMusic('theme', 0.05), w.AU.set);
+    return { quiet, combat, song, alert, left, stopped };
+  });
+  expect(set.quiet[0] > 0.5 && set.quiet[1] === 0, 'quiet is the sneak song alone, got ' + JSON.stringify(set));
+  expect(set.song > 0.5 && set.combat.every((v) => v === 0), 'combat cuts to its own song within a beat and a half, got ' + JSON.stringify(set));
+  expect(set.alert.every((v) => v > 0.5) && !set.left, 'alert brings both layers back and drops the combat song, got ' + JSON.stringify(set));
+  expect(set.stopped === null, 'a song stops the layers');
 };

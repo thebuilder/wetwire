@@ -14,12 +14,13 @@ interface Blit extends Rect { src: Bitmap; top: boolean; dy: number }
 export type DrawFn = (t: Term, now: number) => void;
 
 export const PALETTES: Record<string, Palette> = {
-  teal: { phosphor: [0.45, 1, 0.84], alert: [1, 0.3, 0.46], accent: [1, 0.74, 0.36] },
+  teal: { phosphor: [0.48, 1, 0.86], alert: [1, 0.32, 0.5], accent: [1, 0.74, 0.36] },
   amber: { phosphor: [1, 0.64, 0.2], alert: [1, 0.2, 0.15], accent: [0.88, 0.92, 1] },
   green: { phosphor: [0.4, 1, 0.5], alert: [1, 0.3, 0.2], accent: [1, 0.85, 0.4] },
 };
 
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const SIDEWAYS = matchMedia('(max-width:640px) and (orientation:portrait)');   // index.html turns the game 90 degrees on an upright phone
 const FONT = 'VT323';
 const blank = (): Cell => ({ c: ' ', b: 0, inv: false, u: false, hue: 0 });
 
@@ -78,6 +79,8 @@ export class Term {
   private regions: Region[] = [];
   private shown: Region[] = [];
   private blits: Blit[] = [];
+  private plates: (Rect & { label: string; on: boolean })[] = [];
+  private plateLabel = ''; private plateT = 0; private now = 0;
   private text = document.createElement('canvas');
   private ctx = this.text.getContext('2d')!;
   private gl: WebGLRenderingContext;
@@ -85,6 +88,7 @@ export class Term {
   private mouse: [number, number] = [-1, -1];
   private t0 = performance.now();
   private lastTick = 0;
+  private drag: { y: number; moved: boolean } | null = null;
 
   constructor(private glass: HTMLElement, private canvas: HTMLCanvasElement, private draw: DrawFn, public minRows = 30, public minCols = 120) {
     const gl = canvas.getContext('webgl', { antialias: false });
@@ -105,14 +109,25 @@ export class Term {
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     for (const [p, val] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, val);
     gl.uniform1i(this.U.tex, 0);
-    canvas.addEventListener('pointermove', (e) => this.track(e));
+    canvas.addEventListener('pointermove', (e) => { if (!this.drag) this.track(e); });
     canvas.addEventListener('pointerleave', () => { this.mouse = [-1, -1]; });
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
       const [x, y] = this.mouse;
       for (let i = this.shown.length - 1; i >= 0; i--) { const r = this.shown[i]; if (r.wheel && x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h) { r.wheel(Math.sign(e.deltaY)); return; } }
     }, { passive: false });
-    canvas.addEventListener('pointerdown', (e) => { this.track(e); if (this.onPress) this.onPress(); const r = this.regionAt(); if (r && r.on) r.on(); });
+    const press = () => { if (this.onPress) this.onPress(); const r = this.regionAt(); if (r && r.on) r.on(); };
+    // a finger presses on release, so it can drag a scrolling panel without pressing what it started on
+    canvas.addEventListener('pointerdown', (e) => { this.track(e); if (e.pointerType === 'touch') this.drag = { y: this.localY(e), moved: false }; else press(); });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!this.drag) return;
+      const d = this.localY(e) - this.drag.y, [x, y] = this.mouse;
+      if (Math.abs(d) < this.ch * 1.2) return;
+      this.drag.moved = true; this.drag.y += Math.sign(d) * this.ch * 1.2;
+      for (let i = this.shown.length - 1; i >= 0; i--) { const r = this.shown[i]; if (r.wheel && x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h) { r.wheel(-Math.sign(d)); return; } }
+    });
+    canvas.addEventListener('pointerup', () => { if (this.drag) { if (!this.drag.moved) press(); this.drag = null; this.mouse = [-1, -1]; } });
+    canvas.addEventListener('pointercancel', () => { this.drag = null; this.mouse = [-1, -1]; });
     addEventListener('resize', () => this.resize());
     this.resize();
     if (document.fonts) document.fonts.load('20px ' + FONT).then(() => this.resize());
@@ -120,12 +135,19 @@ export class Term {
 
   /** For tests: runs the click handler of a region from the last frame. */
   click(id: string) { const r = this.shown.find((s) => s.id === id); if (!r || !r.on) return false; r.on(); return true; }
+  /** For tests: where a region of the last frame is on the page. */
+  where(id: string) {
+    const s = this.shown.find((q) => q.id === id), r = this.canvas.getBoundingClientRect(); if (!s) return null;
+    const x = (s.x + s.w / 2) * this.cw, y = (s.y + s.h / 2) * this.ch;
+    return SIDEWAYS.matches ? [r.right - y, r.top + x] : [r.left + x, r.top + y];
+  }
   /** For tests: the screen as lines of text. */
-  screenText() { return this.cells.map((row) => row.map((c) => c.c).join('').trimEnd()); }
+  screenText() { return [...this.cells.map((row) => row.map((c) => c.c).join('').trimEnd()), ...this.plates.map((p) => p.label)]; }
 
+  private localY(e: PointerEvent) { const r = this.canvas.getBoundingClientRect(); return SIDEWAYS.matches ? r.right - e.clientX : e.clientY - r.top; }
   private track(e: PointerEvent) {
-    const r = this.canvas.getBoundingClientRect();
-    this.mouse = [Math.floor((e.clientX - r.left) / this.cw), Math.floor((e.clientY - r.top) / this.ch)];
+    const r = this.canvas.getBoundingClientRect(), x = SIDEWAYS.matches ? e.clientY - r.top : e.clientX - r.left;
+    this.mouse = [Math.floor(x / this.cw), Math.floor(this.localY(e) / this.ch)];
   }
   private regionAt(): Region | undefined {
     const [x, y] = this.mouse;
@@ -134,7 +156,7 @@ export class Term {
   }
 
   resize() {
-    const g = this.glass.getBoundingClientRect();
+    const g = { width: this.glass.clientWidth, height: this.glass.clientHeight };   // its layout size, which a turned terminal's rectangle isn't
     this.dpr = Math.min(2, devicePixelRatio || 1);
     let font = Math.max(10, Math.floor((g.height - 8) / (this.minRows * 1.05)));
     const measure = (f: number) => { this.ctx.font = f + 'px ' + FONT + ', monospace'; return Math.ceil(this.ctx.measureText('M').width); };
@@ -152,7 +174,7 @@ export class Term {
   /* ---------------------------------------------------------------- drawing onto the grid */
   clear() {
     for (const row of this.cells) for (const c of row) { c.c = ' '; c.b = 0; c.inv = false; c.u = false; c.hue = 0; }
-    this.regions = []; this.blits = []; this.clipR = null;
+    this.regions = []; this.blits = []; this.plates = []; this.clipR = null;
   }
   clip(r: Rect | null) { this.clipR = r; }
   private ok(x: number, y: number) {
@@ -179,12 +201,26 @@ export class Term {
     this.cell(r.x, r.y, a, s); this.cell(r.x + r.w - 1, r.y, b, s); this.cell(r.x, r.y + r.h - 1, c, s); this.cell(r.x + r.w - 1, r.y + r.h - 1, d, s);
     if (title) this.put(r.x + 2, r.y, ' ' + title + ' ', { b: 0.8, hue: s.hue });
   }
-  /** A clickable span. Hovering it inverts it; returns the width used. */
+  /** A clickable span. Hovering fills a plain one and brightens a filled one; returns the width used. */
   button(x: number, y: number, label: string, id: string, on: () => void, s: Style = {}) {
-    const w = [...label].length, hot = this.hover === id;
+    const w = [...label].length, hot = this.hover === id, b = s.b ?? 0.8;
     this.regions.push({ x, y, w, h: 1, id, on });
-    this.put(x, y, label, { b: s.b ?? 0.8, hue: s.hue, inv: !!s.inv !== hot, u: s.u });
+    this.put(x, y, label, { b: s.inv ? (hot ? 1 : Math.min(b, 0.78)) : b, hue: s.hue, inv: s.inv || hot, u: s.u });
     return w;
+  }
+  /** The screen's main action: a solid plate with a double size label. It breathes, a sheen crosses it and a changed label
+   *  wipes in from the left; hovering holds it at full brightness. Without a handler it is an outline with a dim label. */
+  plate(r: Rect, label: string, id: string, on: (() => void) | null, hue: Hue = 2) {
+    this.plates.push({ ...r, label, on: !!on });
+    if (!on) { this.box(r, '', { b: 0.25 }); return; }
+    this.regions.push({ ...r, id, on });
+    const T = this.now / 1000, hot = this.hover === id;
+    if (label !== this.plateLabel) { this.plateT = this.plateLabel ? T : -1; this.plateLabel = label; }
+    const breathe = REDUCED ? 0.86 : 0.74 + 0.16 * Math.sin(T * 3.4), head = ((T * 0.42) % 1) * (r.w + 24) - 12, wipe = REDUCED ? r.w : r.w * Math.min(1, (T - this.plateT) / 0.22);
+    for (let y = r.y; y < r.y + r.h; y++) for (let x = 0; x < wipe; x++) {
+      const sheen = REDUCED ? 0 : Math.max(0, 1 - Math.abs(x - head) / 6);
+      this.cell(r.x + x, y, ' ', { b: hot ? 1 : Math.min(1, breathe + sheen * 0.35), hue, inv: true });
+    }
   }
   /** Marks an area clickable without drawing, so a whole row or panel can respond. */
   region(r: Rect, id: string, on?: () => void) { this.regions.push({ ...r, id, on }); }
@@ -243,12 +279,16 @@ export class Term {
         if (c.u) ctx.fillRect(px, py + ch - 2, cw, 1);
       }
     }
+    ctx.font = this.font * 2 + 'px ' + FONT + ', monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const p of this.plates) { ctx.fillStyle = p.on ? '#000' : col(0, 0.32); ctx.fillText(p.label, (p.x + p.w / 2) * cw, (p.y + p.h / 2) * ch); }
+    ctx.textAlign = 'left';
   }
 
   /** Rebuilds and draws one frame. The game's frame loop calls this while the terminal is on screen. */
   tick(now: number) {
     const r = this.regionAt();
     this.hover = r && r.on ? r.id : null;
+    this.now = now;
     this.canvas.style.cursor = this.hover ? 'pointer' : 'default';
     this.clear();
     this.draw(this, now);

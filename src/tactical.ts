@@ -3,7 +3,7 @@ import { WORLD } from './world_head';
 import { groundY } from './layout';
 import { DPR, sfx, toScreen } from './engine';
 import { SAVE, WEAPONS, store } from './campaign';
-import { MS, agents, cars, missionT, people, pickups, state, target, time, turrets } from './setup';
+import { MS, agents, missionT, people, pickups, state, time, turrets } from './setup';
 import { deckOf, wallDist } from './sim';
 import { selAlive } from './commands';
 import { groundRing, label } from './present';
@@ -13,19 +13,18 @@ export let paused = false;
 export function setPause(on) {
   if (state !== 'play') on = false;
   if (on === paused) return;
-  paused = on; $('#pauseB').hidden = !on; $('#bPause').classList.toggle('on', on);
+  if (!on && MS?.tutorial) MS.tutorial.autoPaused = false;
+  paused = on; $('#bPause span').textContent = on ? 'Resume' : 'Pause'; $('#bPause').classList.toggle('on', on);
   sfx('ui', null, null, 0.6, on ? 0.8 : 1.2);
 }
 const TIPS = {
-  start: 'Click to move, double-click to run, drag to box-select. SPACE pauses the game, and you can still give orders while paused.',
+  start: 'Click to move. Double-click to run. Shift-click queues an order. Backspace undoes it. Space pauses.',
   stealth: 'A guard is getting suspicious (?). Guards see much further when you stand in light. Back off into the dark or take them down fast.',
-  uplink: 'An uplink is close. Press H for the network view, click the uplink to connect your deck carrier, then click nodes in its range.',
+  uplink: 'Open Wetwire with H. Click an uplink to see what it reaches.',
   light: 'You are in a searchlight. Anyone near the beam will spot you. Move out of the light circle.',
   ammo: 'Ammo is limited per contract. Dead enemies drop weapons: walk over them for ammo, or click one to swap. R reloads.',
   pickup: 'A dropped weapon glows on the ground. Amber means new tech: carry it home and it is added to your armoury.',
-  alarm: 'The alarm is up. The colonel runs for his jeep and a truck of reinforcements is on the way. Stop the jeep or block the north gate with a hack.',
   extract: 'Target down. Get every surviving agent to the extraction point to finish the contract.',
-  car: 'You are close to a vehicle. Press F to get in with the selected agents, click to drive, F again to get out.',
 };
 let tipEl = null, tipT = 0;
 function tip(id) {
@@ -40,6 +39,7 @@ $('#tipX').addEventListener('click', () => { $('#tip').hidden = true; tipT = 0; 
 export function tipTick(dt) {
   if (tipT > 0) { tipT -= dt; if (tipT <= 0) $('#tip').hidden = true; }
   if (state !== 'play' || !MS || !MS.def) return;
+  if (MS.def.id === 'courier' || MS.def.id === 'compound') return;
   if (missionT > 1.5) tip('start');
   const live = agents.filter((a) => !a.dead);
   if (people.some((p) => !p.dead && (p.fac === 'corp' || p.fac === 'law') && !p.alerted && p.sus > 0.3)) tip('stealth');
@@ -47,9 +47,7 @@ export function tipTick(dt) {
   if (WORLD.towers.some((t) => t.spotOn && live.some((a) => Math.hypot(a.x - t.spot[0], a.z - t.spot[1]) < 3.4))) tip('light');
   if (live.some((a) => { const id = a.slots[a.cur], w = id && WEAPONS[id]; if (!w || w.energy != null) return false; const am = a.ammo[id]; return am && am.mag + am.res < w.mag * w.mags * 0.3; })) tip('ammo');
   if (pickups.some((it) => live.some((a) => Math.hypot(a.x - it.x, a.z - it.z) < 14))) tip('pickup');
-  if (MS.alarm >= 2) tip('alarm');
   if (MS.objs[0] && MS.objs[0].st === 'done') tip('extract');
-  if (cars.some((c) => !c.wreck && !c.gone && c !== target && c.driver !== 'script' && live.some((a) => !a.inCar && Math.hypot(a.x - c.x, a.z - c.z) < 6))) tip('car');
 }
 const noiseRings = [];
 export function addNoise(x, z, r) { if (noiseRings.length > 12) noiseRings.shift(); noiseRings.push({ x, z, r, t: 0 }); }

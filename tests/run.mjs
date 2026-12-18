@@ -44,7 +44,7 @@ for (const name of names) {
   try {
     await page.goto(base);
     await page.waitForFunction(() => window.__wetwire, null, { timeout: 30000 });
-    await ctx.ev(() => { const w = window.__wetwire; if (w.endIntro) w.endIntro(); });
+    await ctx.ev(() => { const w = window.__wetwire; if (w.endIntro) w.endIntro(); w.setKitStrict(true); });
     const mod = await import(pathToFileURL(join(root, 'tests', 'scenarios', name + '.mjs')).href);
     await mod.default(ctx);
     if (errs.length) throw new Error('page errors:\n    ' + errs.slice(0, 5).join('\n    '));

@@ -1,11 +1,11 @@
 import { SCAN } from './world_load';
-import { $, R, Rr, TAU, angDiff, pick } from './core';
+import { $, R, Rr, TAU, angDiff, lerp, pick } from './core';
 import { GW, WORLD, barrels, blockCells, openCells, walk } from './world_head';
 import { ROADX } from './world_build';
-import { CTX, C_ROAD, C_VOID, RN, groundY, lci } from './layout';
+import { CTX, C_ROAD, C_VOID, LEVEL, RN, groundY, lci } from './layout';
 import { spawnP } from './models';
 import { camT, camYaw, setShake, sfx, shake } from './engine';
-import { MS, agents, cars, people, pickups, selected, time, turrets } from './setup';
+import { MS, agents, cars, hackT, people, pickups, selected, time, turrets } from './setup';
 import { addDyn, damageCar, explode, group, hurt, moveToward, say, squadCenter, wallDist } from './sim';
 import { extractPos, locatorPos, targetPos } from './hud';
 
@@ -15,8 +15,9 @@ import { extractPos, locatorPos, targetPos } from './hud';
    they did in Syndicate. */
 export let fires = [], screamT = -9;
 export function setFires(v: typeof fires) { return fires = v; }
+export function setScreamT(v: typeof screamT) { return screamT = v; }
 
-function scream(x, z, force?) { if (!force && time - screamT < 0.4) return; screamT = time; sfx('scream', x, z, 0.5, Rr(0.78, 1.3)); }
+function scream(x, z, force?) { if (!force && time - screamT < 0.4) return; screamT = time; sfx('scream', x, z, 0.5, Rr(0.92, 1.06)); }
 /* crowds near an explosion or a burning body bolt, and some scream as they go */
 export function panic(x, z, r) {
   let n = 0;
@@ -120,10 +121,10 @@ export function flameShot(sh, w, yaw, range, mx, my, mz) {
 }
 /* ================================================================ scanner: rotating top-down view, bottom left, like 1993 */
 function buildScanMap() {
-  const c = document.createElement('canvas'); c.width = GW; c.height = GW;
-  const g = c.getContext('2d'), im = g.createImageData(GW, GW), d = im.data;
-  for (let z = 0; z < GW; z++) for (let x = 0; x < GW; x++) {
-    const i = z * GW + x, j = i * 4; let col;
+  const b = LEVEL.bounds, c = document.createElement('canvas'); c.width = b[2] - b[0]; c.height = b[3] - b[1];
+  const g = c.getContext('2d'), im = g.createImageData(c.width, c.height), d = im.data;
+  for (let z = b[1]; z < b[3]; z++) for (let x = b[0]; x < b[2]; x++) {
+    const i = z * GW + x, j = ((z - b[1]) * c.width + x - b[0]) * 4; let col;
     const ci = RN ? lci(x + 0.5, z + 0.5) : -1, ct = ci >= 0 ? CTX[ci] : -1;
     if (ct === C_VOID) col = [8, 34, 44];
     else if (!walk[i]) col = [10, 18, 22];
@@ -135,15 +136,23 @@ function buildScanMap() {
   g.putImageData(im, 0, 0); SCAN.img = c;
 }
 function scanXY(x, z, cx, cz, k) { const dx = x - cx, dz = z - cz, c = Math.cos(camYaw), s = Math.sin(camYaw); return [(dx * c - dz * s) * k, (dx * s + dz * c) * k]; }
+function scanView(size: number) {
+  const [x,z] = agents.some(a => !a.dead) ? squadCenter() : [camT.x,camT.z];
+  // Match the camera's eased projection, including reversals during a pan.
+  const t = LEVEL.circuit ? hackT : 0;
+  const field = (1-t)/SCAN.R, overview = t/155, scale = field + overview;
+  const focus = overview/scale;
+  return { cx:lerp(x,113,focus), cz:lerp(z,113,focus), k:size/2*scale };
+}
 export function drawScanner() {
   const cv = $('#scan'); if (!cv || !WORLD) return;
   const W = cv.clientWidth || 184, dpr = Math.min(2, window.devicePixelRatio || 1), P = Math.round(W * dpr);
   if (cv.width !== P) { cv.width = P; cv.height = P; }
   if (!SCAN.img) buildScanMap();
-  const g = cv.getContext('2d'), k = (P / 2) / SCAN.R, h = P / 2;
-  const sc = agents.some((a) => !a.dead) ? squadCenter() : [camT.x, camT.z], cx = sc[0], cz = sc[1];
+  const g = cv.getContext('2d'), h = P / 2;
+  const { cx, cz, k } = scanView(P);
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#05080b'; g.fillRect(0, 0, P, P);
-  g.save(); g.translate(h, h); g.rotate(camYaw); g.scale(k, k); g.translate(-cx, -cz); g.imageSmoothingEnabled = false; g.drawImage(SCAN.img, 0, 0); g.restore();
+  g.save(); g.translate(h, h); g.rotate(camYaw); g.scale(k, k); g.translate(-cx, -cz); g.imageSmoothingEnabled = false; g.drawImage(SCAN.img, LEVEL.bounds[0], LEVEL.bounds[1]); g.restore();
   // view footprint and sweep
   const sw = (time * 1.4) % TAU; g.strokeStyle = 'rgba(134,250,221,0.10)'; g.lineWidth = dpr; g.beginPath(); g.moveTo(h, h); g.lineTo(h + Math.cos(sw) * h * 1.5, h + Math.sin(sw) * h * 1.5); g.stroke();
   const dot = (x, z, s, col, edge?) => {
@@ -151,11 +160,23 @@ export function drawScanner() {
     if (out) { if (!edge) return; const f = m / Math.max(Math.abs(px), Math.abs(py)); px *= f; py *= f; }
     g.fillStyle = col; const ss = s * dpr; g.fillRect(Math.round(h + px - ss / 2), Math.round(h + py - ss / 2), ss, ss); return out;
   };
+  if (hackT > 0) {
+    g.save(); g.globalAlpha = hackT;
+    if (LEVEL.circuit && !MS.spooked && !MS.courierOut && !MS.caseDropped) {
+      g.strokeStyle = '#ff7899'; g.setLineDash([3*dpr,4*dpr]); g.beginPath();
+      for (const [x,z] of LEVEL.circuit) { const [sx,sy]=scanXY(x,z,cx,cz,k); g.lineTo(h+sx,h+sy); }
+      g.closePath(); g.stroke(); g.setLineDash([]);
+    }
+    for (const u of WORLD.uplinks) dot(u.x,u.z,5,u.agent?'#fff':'#86fadd');
+    dot(camT.x,camT.z,4,'#ffc46b');
+    g.restore();
+  }
   for (const c of cars) if (!c.gone) dot(c.x, c.z, 4, c.wreck ? '#3a2a20' : c.driver === 'police' ? '#5a7cff' : c.driver === 'player' ? '#86fadd' : '#8c9bb0');
   for (const p of people) {
     if (p.dead || p.inCar || p.kind === 'agent') continue;
     const g2 = group(p), col = p.burnT > 0 ? '#ffb347' : g2 === 'P' ? '#2f9a8a' : g2 === 'L' ? (p.alerted ? '#7aa0ff' : '#3c5bb0') : g2 === 'C' ? (p.alerted ? '#ff5b82' : '#a33a58') : '#4a5868';
-    dot(p.x, p.z, g2 === 'N' ? 2 : 3, col);
+    const tagged=p.tagUntil>time && !p.tagCamera.dead && !MS.powerLost;
+    dot(p.x,p.z,tagged ? 6 : g2==='N' ? 2 : 3,tagged ? '#ffcb79' : col);
   }
   for (const t of turrets) if (!t.dead) dot(t.x, t.z, 3, t.friendly > 0 ? '#86fadd' : '#ff5b82');
   for (const b of barrels) if (!b.dead) dot(b.x, b.z, b.big ? 4 : 2, '#c07a20');
@@ -179,9 +200,8 @@ export function drawScanner() {
   g.strokeStyle = 'rgba(134,250,221,0.25)'; g.lineWidth = dpr; g.strokeRect(0.5 * dpr, 0.5 * dpr, P - dpr, P - dpr);
 }
 export function scanClick(e) {
-  const cv = $('#scan'), r = cv.getBoundingClientRect(), W = r.width, k = (W / 2) / SCAN.R;
-  const px = (e.clientX - r.left - W / 2) / k, py = (e.clientY - r.top - W / 2) / k, c = Math.cos(camYaw), s = Math.sin(camYaw);
-  const sc = agents.some((a) => !a.dead) ? squadCenter() : [camT.x, camT.z];
-  camT.x = sc[0] + px * c + py * s; camT.z = sc[1] - px * s + py * c;
+  const W = $('#scan').clientWidth, { cx, cz, k } = scanView(W);
+  const px = (e.offsetX - W / 2) / k, py = (e.offsetY - W / 2) / k, c = Math.cos(camYaw), s = Math.sin(camYaw);
+  camT.x = cx + px * c + py * s; camT.z = cz - px * s + py * c;
   e.stopPropagation(); e.preventDefault();
 }

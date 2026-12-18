@@ -1,11 +1,15 @@
+import { wireTick } from './wirepanel';
+import { deckAgent } from './wetwire';
 import { $, CFG, clamp } from './core';
 import { WORLD } from './world_head';
 import { LEVEL } from './layout';
-import { AU, resize, setSound } from './engine';
+import { labSync, resize } from './engine';
+import { orderColor } from './fieldorders';
 import { GEAR, SAVE, WEAPONS, store } from './campaign';
-import { MS, abortT, agents, fireMode, hackJob, hackOn, heat, lastLoud, missionT, people, pickups, selected, setFireMode, setLastLoud, state, target, time } from './setup';
-import { HLEVEL, addHeat, connectedUplinkFor, deckOf, raiseAlarm, squadCenter } from './sim';
-import { cmdMedikit, cmdReload, selAlive, setHack, setSlot, toggleCar, towerUnder, tryAbort } from './commands';
+import { ICON_IMG } from './icons';
+import { MS, agents, fireMode, hackOn, heat, lastLoud, missionT, people, pickups, selected, setFireMode, setLastLoud, state, target, time } from './setup';
+import { addHeat, raiseAlarm, squadCenter } from './sim';
+import { cmdMedikit, cmdReload, selAlive, setHack, setSlot, toggleDiscipline, toggleCar, towerUnder, vehicleAction } from './commands';
 import { hover, mouse, selectAgent, selectAll, zoom } from './input';
 import { renderPage } from './pages';
 import { paused, setPause } from './tactical';
@@ -15,60 +19,79 @@ export function buildSquadRows() {
   const box = $('#squad'); box.innerHTML = '';
   agents.forEach((a, i) => {
     const b = document.createElement('button'); b.className = 'agent'; b.dataset.i = String(i);
-    b.innerHTML = '<span class="k">' + (i + 1) + '</span><span class="nm">' + a.name + '<small></small></span><span class="hpbar"><i></i></span>';
+    b.style.setProperty('--route-color', orderColor(a));
+    b.innerHTML = '<span class="view"><span class="tag"><b>' + (i + 1) + '</b>' + a.name + '</span><em hidden></em></span><span class="hp"><u></u><i></i>'
+      + '<svg class="ecg" aria-hidden="true" viewBox="0 0 52 14"><path d="M0 8.5h8l2-2 2 2h5l2 3 3-11 3 13 3-5h6l3-3 3 3h12"/></svg></span>'
+      + '<span class="wp"><img alt=""><span class="wa num"></span></span>';
     b.addEventListener('click', (e) => selectAgent(i, e.shiftKey));
     box.appendChild(b);
   });
   hudSquad();
 }
-function wepText(a, i?) {
-  const id = a.slots[i == null ? a.cur : i]; if (!id) return 'EMPTY';
-  const w = WEAPONS[id];
-  if (w.energy != null) return w.name + ' ' + Math.floor(a.cell) + '%';
-  const am = a.ammo[id] || { mag: 0, res: 0 };
-  return w.name + ' ' + am.mag + '/' + am.res;
-}
+/* What the view alone can't show. */
 function agentStatus(a) {
-  if (a.dead) return 'FLATLINED';
+  if (a.dead) return a.captured ? 'CAPTURED' : 'FLATLINED';
   if (a.inCar) return 'IN VEHICLE';
   if (a.link) return 'UPLINK // ' + a.link.label;
   if (a.jackTo) return a.linkT > 0 ? 'CONNECTING ' + Math.round(a.linkT / 3 * 100) + '%' : 'TO ' + a.jackTo.label;
   if (a.crash > 0) return 'NEURAL CRASH';
   if (a.reloadT > 0) return 'RELOADING';
-  return wepText(a);
+  return '';
+}
+function hudWeapon(r, a) {
+  const id = a.dead ? null : a.slots[a.cur], w = id && WEAPONS[id], img = r.querySelector('img');
+  if (r.dataset.w !== (id || '')) { r.dataset.w = id || ''; const icon=({quietUzi:'uzi',emp:'launcher'})[id] || id; img.hidden = !ICON_IMG[icon]; if (ICON_IMG[icon]) img.src = 'data:image/png;base64,' + ICON_IMG[icon]; }
+  r.querySelector('.wp').title = a.dead ? '' : w ? w.name : 'Unarmed';
+  const am = w && w.energy == null ? a.ammo[id] || { mag: 0, res: 0 } : null, wa = r.querySelector('.wa');
+  const value = w ? (am ? am.mag + '/' + am.res : Math.floor(a.cell) + '%') : '';
+  if (wa.textContent !== value) {
+    wa.textContent = am ? String(am.mag) : value;
+    if (am) {
+      const reserve = document.createElement('small');
+      reserve.textContent = '/' + am.res;
+      wa.append(reserve);
+    }
+  }
+  wa.className = 'wa num' + (am && am.mag === 0 ? (am.res === 0 ? ' out' : ' dry') : '');
 }
 export function hudSquad() {
   const rows = $('#squad').children;
   agents.forEach((a, i) => {
     const r = rows[i]; if (!r) return;
+    r.setAttribute('aria-pressed',String(selected.has(a) && !a.dead));
+    r.classList.toggle('ordered', !a.dead && !hackOn && !!(a.inCar ?? a).orders?.length);
     r.classList.toggle('sel', selected.has(a) && !a.dead); r.classList.toggle('dead', a.dead); r.classList.toggle('hit', !a.dead && time - a.lastHit < 0.5);
-    r.querySelector('i').style.width = 'calc(' + (a.hp / a.maxHp * 100).toFixed(1) + '% - 2px)';
-    r.querySelector('small').textContent = agentStatus(a);
+    const hp = a.dead ? 0 : clamp(a.hp / a.maxHp, 0, 1), st = agentStatus(a), em = r.querySelector('em');
+    r.querySelector('.hp i').style.width = r.querySelector('.hp u').style.width = (hp * 100).toFixed(1) + '%';
+    r.classList.toggle('mid', hp <= 0.5 && hp > 0.25); r.classList.toggle('low', hp <= 0.25 && !a.dead);
+    em.hidden = !st; if (st) em.textContent = st;
+    hudWeapon(r, a);
   });
   const sel = selAlive(), lead = sel[0];
+  const holding = sel.every(a=>a.hold);
   for (const i of [0, 1]) {
     const b = $(i ? '#ws2' : '#ws1');
-    b.querySelector('span').textContent = lead ? (lead.slots[i] ? WEAPONS[lead.slots[i]].name : 'EMPTY') : 'SLOT ' + (i + 1);
+    const id = lead?.slots[i];
+    const active = id && lead.cur===i;
+    b.title = active ? WEAPONS[id].name+' · '+(holding ? 'Return fire' : 'Hold fire')+' (V)' : id ? WEAPONS[id].name : 'Empty';
+    b.querySelector('span').textContent = active && holding ? 'HOLD' : id === 'silenced' ? 'SILENCED' : id ? WEAPONS[id].name : 'EMPTY';
     b.classList.toggle('on', !!lead && lead.cur === i && !!lead.slots[i]);
     b.disabled = !lead || !lead.slots[i];
   }
   const med = sel.some((a) => a.gear === 'medikit' && !a.gearUsed);
   $('#wMed').disabled = !med; $('#wMed').style.opacity = med ? '' : '0.4';
-  $('#cryo').textContent = 'CRYO LINK ' + agents.filter((a) => !a.dead).length + '/' + agents.length;
-}
-const LVN = { civil: 'CIVIL', sec: 'SECURE', mil: 'MILITARY' };
-function effectTxt(n) {
-  if (n.fx) return n.fx;
-  return { grid: 'BLACKOUT 25S', board: 'STROBE, STUNS CROWD', cam: 'LOOP FEED 45S', turret: 'REWRITE IFF 30S', car: 'OVERLOAD CORE', police: 'KILL ENGINE 25S', stall: 'KILL ENGINE 25S',
-    gate: n.ref && (n.ref.lockT > 0 ? n.ref.lockState === 1 : n.ref.open > 0.5) ? 'LOCK SHUT 45S' : 'FORCE OPEN 45S', search: 'LIGHT OFF 40S', gen: 'COMPOUND BLACKOUT 35S', radio: 'JAM RADIO 45S', vtol: 'GROUND IT 25S', limo: 'ARMOUR DOWN 20S' }[n.type] || '';
-}
-function deckAgent() {
-  const live = agents.filter((a) => !a.dead && deckOf(a));
-  return live.find((a) => a.link) || live.find((a) => selected.has(a)) || live[0] || null;
+  $('#deckM').classList.toggle('net', hackOn);
+  $('#cryo').textContent = agents.filter(a => !a.dead).length + '/' + agents.length;
+  const car = !hackOn && vehicleAction(sel);
+  $('#bCar').hidden = !car;
+  if (car) $('#bCar span').textContent = (car.exit ? 'Exit ' : car.car.driver === 'none' ? 'Enter ' : 'Steal ') +
+    (car.car.model === 'police' ? 'patrol car' : car.car.model);
 }
 export function hudTick() {
   if (!MS || !MS.def) return;
   hudSquad();
+  const k = MS.objs[0];
+  const escaping = MS.def.id === 'compound' && k.st === 'open' && target.state === 'flee' && !MS.jeepLocked;
   const tn = $('#tierName');
   if (WORLD.kind === 'city' && LEVEL.police === false) {
     let sus = 0, al = 0; for (const p of people) if (!p.dead && p.fac === 'corp') { if (p.alerted) al++; else sus = Math.max(sus, p.sus); }
@@ -86,32 +109,45 @@ export function hudTick() {
     const tier = MS.alarm >= 2 ? 3 : MS.alarm >= 1 ? 2 : sus > 0.2 ? 1 : 0;
     let txt = ['QUIET', 'SUSPICIOUS', 'CONTACT', 'ALARM'][tier];
     if (MS.radioJam > 0) txt += ' // JAMMED';
-    else if (MS.reinfT > 0) txt += ' // TRUCK ' + Math.ceil(MS.reinfT) + 'S';
+    else if (MS.reinfT > 0 && !escaping) txt += ' // TRUCK ' + Math.ceil(MS.reinfT) + 'S';
     tn.textContent = txt; tn.className = 't' + tier;
   }
   const da = deckAgent();
   $('#deckM').hidden = !da;
   if (da) {
     const max = GEAR[da.gear].charges;
-    let h = ''; for (let i = 0; i < max; i++) h += '<i class="' + (i < da.charges ? 'on' : '') + '"></i>';
-    if ($('#deckPips').innerHTML !== h) $('#deckPips').innerHTML = h;
+    const stock = $('#deckStock');
+    const count = da.charges + '/' + max;
+    if (stock.dataset.count !== count) {
+      stock.dataset.count = count;
+      stock.classList.toggle('empty', da.charges === 0);
+      $('#deckLeft').textContent = String(da.charges);
+      $('#deckCapacity').textContent = '/' + max;
+      $('#deckUnit').textContent = da.charges === 1 ? 'charge' : 'charges';
+      $('#deckPips').innerHTML = Array.from({length:max}, (_,i)=>i < da.charges ? '<i class="on"></i>' : '<i></i>').join('');
+    }
     const u = da.link || da.jackTo; const tr = u ? u.trace : 0;
+    $('#traceM').hidden = !hackOn && !u;
     $('#traceNum').textContent = u ? Math.round(tr) + '%' : '--'; $('#traceBar').style.width = 'calc(' + clamp(tr, 0, 100).toFixed(1) + '% - 2px)';
   }
   const m = Math.floor(missionT / 60), s = Math.floor(missionT % 60); $('#clock').textContent = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
-  const sc = squadCenter(), k = MS.objs[0];
+  const sc = squadCenter();
   const od1 = $('#od-kill'), od2 = $('#od-out');
   const tp = targetPos();
   if (od1) od1.textContent = k.st === 'open' && tp ? Math.round(Math.hypot(tp[0] - sc[0], tp[1] - sc[1])) + 'M' : '';
+  if (od1 && MS.def.id === 'compound' && k.st === 'open') {
+    const seconds = escaping && !target.inCar ? Math.ceil(MS.departAt - time) : 0;
+    od1.previousElementSibling.textContent = seconds > 0 ? 'Rusk leaves in' : escaping ? 'Rusk escaping' : k.text;
+    od1.parentElement.classList.toggle('escape', escaping);
+    if (seconds > 0) od1.textContent = seconds + 's';
+  }
   const ex = extractPos();
   if (od2) od2.textContent = k.st !== 'open' ? Math.round(Math.hypot(ex[0] - sc[0], ex[1] - sc[1])) + 'M' : '';
   let hint = '';
+  wireTick();
   if (hackOn) {
-    if (hover && hover.uplink) { const u = hover.uplink; hint = u.label + ' // ' + (u.burn > 0 ? 'BURNED ' + Math.ceil(u.burn) + 'S' : u.agent ? 'CONNECTED // ' + u.agent.name : 'CLICK TO SEND A DECK CARRIER') + ' // RANGE ' + u.r + 'M'; }
-    else if (hover) { const L = HLEVEL[hover.level]; hint = hover.label + ' // ' + LVN[hover.level] + ' // ' + L.cost + ' CHARGE' + (L.cost > 1 ? 'S' : '') + ' // ' + effectTxt(hover) + ((hover.cd || 0) > 0 ? ' // COMPROMISED ' + Math.ceil(hover.cd) + 'S' : !connectedUplinkFor(hover) ? ' // OUT OF RANGE' : ''); }
-    else if (hackJob) hint = 'HACKING ' + hackJob.n.label + ' ' + Math.round(hackJob.t / hackJob.dur * 100) + '% // TRACE ' + Math.round(hackJob.u.trace) + '%';
-  } else if (performance.now() - abortT < 2500) hint = 'PRESS ESC AGAIN TO ABORT THE CONTRACT';
-  else if (fireMode) hint = 'FIRE MODE // TAP A TARGET';
+    if (hover?.uplink) hint = hover.uplink.label + (hover.uplink.burn > 0 ? ' / BURNED ' + Math.ceil(hover.uplink.burn) + 'S' : ' / ' + hover.uplink.r + 'M');
+  } else if (fireMode) hint = 'FIRE MODE // TAP A TARGET';
   else if (WORLD.towers.length && state === 'play') {
     const t = towerUnder(mouse[0], mouse[1]);
     if (t) hint = agents.some((a) => a.onTower === t) ? 'WATCHTOWER // CLICK ELSEWHERE TO CLIMB DOWN' : people.some((p) => p.tower === t && !p.dead) ? 'WATCHTOWER // STILL MANNED' : 'WATCHTOWER // CLICK TO CLIMB, ROOM FOR TWO // RANGE UP';
@@ -135,9 +171,14 @@ export function locatorPos() {
   if (k.st === 'open') { const tp = targetPos(); return tp ? { p: tp, col: [255, 91, 130] } : null; }
   const ex = extractPos(); return ex ? { p: ex, col: k.st === 'done' ? [180, 240, 106] : [255, 196, 107] } : null;
 }
-export function extractPos() { return WORLD.kind === 'city' ? WORLD.padC : MS.van ? [MS.van.x, MS.van.z] : WORLD.van; }
-$('#ws1').addEventListener('click', () => setSlot(0));
-$('#ws2').addEventListener('click', () => setSlot(1));
+export function extractPos() { return WORLD.kind === 'city' ? WORLD.padC : MS.van && !MS.van.wreck ? [MS.van.x, MS.van.z] : WORLD.van; }
+for (const i of [0,1]) {
+  $(i ? '#ws2' : '#ws1').addEventListener('click', () => {
+    const team = selAlive().filter(a=>a.slots[i]);
+    if (team.length && team.every(a=>a.cur===i)) toggleDiscipline();
+    else setSlot(i);
+  });
+}
 $('#wRel').addEventListener('click', cmdReload);
 $('#wMed').addEventListener('click', cmdMedikit);
 document.querySelectorAll<HTMLElement>('.dose').forEach((el) => {
@@ -148,20 +189,22 @@ document.querySelectorAll<HTMLElement>('.dose').forEach((el) => {
 });
 $('#bHack').addEventListener('click', () => setHack(!hackOn));
 $('#bCar').addEventListener('click', toggleCar);
-$('#bSnd').addEventListener('click', () => setSound(!AU.on));
-$('#bAbort').addEventListener('click', tryAbort);
 $('#bAll').addEventListener('click', selectAll);
 $('#bPause').addEventListener('click', () => setPause(!paused));
-$('#squadP .ph').addEventListener('click', selectAll); $('#squadP .ph').style.cursor = 'pointer';
+$('#squadP .ph').addEventListener('click', selectAll);
 $('#bFire').addEventListener('click', () => { setFireMode(!fireMode); });
 $('#bZin').addEventListener('click', () => zoom(1));
 $('#bZout').addEventListener('click', () => zoom(-1));
 
 /* lab */
-export function toggleLab(force?) { const l = $('#lab'); l.hidden = force != null ? !force : !l.hidden;  }
+export function toggleLab(force?) {
+  const l = $('#lab');
+  l.hidden = force != null ? !force : !l.hidden;
+  if (!l.hidden) labSync();
+}
 const bindR = (id, out, fn, fmtf?) => { const el = $(id); el.addEventListener('input', () => { const v = +el.value; fn(v); if (out) $(out).textContent = fmtf ? fmtf(v) : v.toFixed(2); }); };
 bindR('#lScale', null, (v) => { CFG.scale = v === 1 ? 2 : v; resize(); });
-bindR('#lZoom', null, (v) => { CFG.zoom = v; resize(); });
+bindR('#lZoom', null, (v) => zoom(v - CFG.zoom));
 bindR('#lDither', '#vDither', (v) => { CFG.dither = v; });
 bindR('#lRefl', '#vRefl', (v) => { CFG.refl = v; });
 bindR('#lBloom', '#vBloom', (v) => { CFG.bloom = v; });

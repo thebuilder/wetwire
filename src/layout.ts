@@ -1,5 +1,5 @@
-import { K, R, Rpick, SEED, clamp, lerp, setSEED } from './core';
-import { AB, G, GW, WORLD, blockCells, walk } from './world_head';
+import { K, R, Rpick, SEED, clamp, hashSeed, lerp, setSEED } from './core';
+import { AB, G, GW, WORLD, barrels, blockCells, growGrid, walk } from './world_head';
 import { DISTRICT, pole, setDISTRICT } from './city_fns';
 
 /* ================================================================ level framework
@@ -10,19 +10,20 @@ import { DISTRICT, pole, setDISTRICT } from './city_fns';
    To add a level: defineLevel('id', { ... }) in levels.js, reusing or registering generators. */
 export const LEVELS: any = {}, ZONES: any = {}, FILLERS: any = {}, FEATURES: any = {};
 export const AIR = { runway: 1, taxi: 1 };   // paved for aircraft: no traffic, no pavements, no street lamps
-export function defineLevel(id, def) { def.id = id; LEVELS[id] = def; }
-export const LE = 56, LS = GW + 2 * LE;               // the raster extends LE metres beyond the play area on every side
+export function defineLevel(id, def) { def.id = id; LEVELS[id] = def; growGrid(Math.ceil(Math.max(def.bounds[2], def.bounds[3]))); }
+export const LE = 56;               // the raster extends LE metres beyond the play area on every side
 export const C_LOT = 0, C_ROAD = 1, C_WALK = 2, C_ZONE = 3, C_VOID = 4, C_USED = 5;
-export let CTX = new Uint8Array(LS * LS), GHX = new Float32Array(LS * LS);
+let RW = 0, RH = 0;                  // raster size in cells, from the level being built
+export let CTX = new Uint8Array(0), GHX = new Float32Array(0);
 export let RN = null, PEDS = null, LEVEL = null;
 export function setRN(v: typeof RN) { return RN = v; }
 export function setPEDS(v: typeof PEDS) { return PEDS = v; }
 export function setLEVEL(v: typeof LEVEL) { return LEVEL = v; }
-export const lci = (x, z) => { const ix = Math.floor(x) + LE, iz = Math.floor(z) + LE; return ix < 0 || iz < 0 || ix >= LS || iz >= LS ? -1 : iz * LS + ix; };
+export const lci = (x, z) => { const ix = Math.floor(x) + LE, iz = Math.floor(z) + LE; return ix < 0 || iz < 0 || ix >= RW || iz >= RH ? -1 : iz * RW + ix; };
 function ghAt(x, z) { const i = lci(x, z); return i < 0 ? 0 : GHX[i]; }
 export function groundY(x, z) { return WORLD.kind === 'city' ? ghAt(x, z) : 0; }
 export function setGround(x0, z0, x1, z1, h) { for (let z = Math.floor(z0); z < Math.ceil(z1); z++) for (let x = Math.floor(x0); x < Math.ceil(x1); x++) { const i = lci(x + 0.5, z + 0.5); if (i >= 0) GHX[i] = h; } }
-export function inPlay(x, z, m?) { const b = LEVEL ? LEVEL.bounds : [0, 0, GW, GW]; m = m || 0; return x >= b[0] + m && z >= b[1] + m && x <= b[2] - m && z <= b[3] - m; }
+export function inPlay(x, z, m?) { const b = LEVEL.bounds; m = m || 0; return x >= b[0] + m && z >= b[1] + m && x <= b[2] - m && z <= b[3] - m; }
 /* tilted quad helper: centre, length along dir, width, angle */
 export function rquad(cx, cz, len, wid, th, y, col, aux) {
   const dx = Math.cos(th), dz = Math.sin(th), nx = -dz, nz = dx, hl = len / 2, hw = wid / 2;
@@ -94,12 +95,24 @@ export function buildRoadNet(roads) {
     n.streets = n.edges.filter(street).length;
   });
   const exits = nodes.map((n, i) => i).filter((i) => nodes[i].adj.length === 1 && !inPlay(nodes[i].x, nodes[i].z, -4));
-  return { nodes, edges, exits };
+  // Trim dead-end branches from roaming traffic only. Dispatch and player
+  // routes still use the complete road graph, including access to the pier.
+  const through = nodes.map(n => n.adj.slice());
+  const ends = through.map((_, i) => i).filter(i => through[i].length === 1 && !exits.includes(i));
+  while (ends.length) {
+    const tip = ends.pop(), parent = through[tip].pop();
+    if (parent == null) continue;
+    through[parent] = through[parent].filter(i => i !== tip);
+    if (through[parent].length === 1 && !exits.includes(parent)) ends.push(parent);
+  }
+  return { nodes, edges, exits, through };
 }
 export const edgeOf = (a, b) => RN.nodes[a].edges.find((e) => (e.a === a && e.b === b) || (e.a === b && e.b === a));
 
 /* ---------------------------------------------------------------- rasterize roads, sidewalks, zones, voids */
 function rasterize(L) {
+  RW = Math.ceil(L.bounds[2]) + 2 * LE; RH = Math.ceil(L.bounds[3]) + 2 * LE;
+  if (CTX.length < RW * RH) { CTX = new Uint8Array(RW * RH); GHX = new Float32Array(RW * RH); }
   CTX.fill(C_LOT); GHX.fill(0.15);
   const SWW = (e) => e.kind === 'alley' ? 0.8 : e.kind === 'path' || AIR[e.kind] ? 0 : 3;
   for (const e of RN.edges) {
@@ -125,18 +138,18 @@ function rasterize(L) {
   }
   for (const v of L.voids || []) for (let z = Math.floor(v[1]); z < v[3]; z++) for (let x = Math.floor(v[0]); x < v[2]; x++) { const i = lci(x + 0.5, z + 0.5); if (i >= 0 && CTX[i] === C_LOT) CTX[i] = C_VOID; }
   for (const zn of L.zones || []) { const r = zn.rect; for (let z = Math.floor(r[1]); z < r[3]; z++) for (let x = Math.floor(r[0]); x < r[2]; x++) { const i = lci(x + 0.5, z + 0.5); if (i >= 0 && CTX[i] === C_LOT) CTX[i] = C_ZONE; } }
-  for (let i = 0; i < LS * LS; i++) if (CTX[i] === C_ROAD || CTX[i] === C_VOID) GHX[i] = 0;
+  for (let i = 0; i < RW * RH; i++) if (CTX[i] === C_ROAD || CTX[i] === C_VOID) GHX[i] = 0;
   if (L.raster) L.raster();
 }
-/* greedy rectangle cover of cells matching a test; calls fn(x0,z0,x1,z1) in world metres */
-export function coverRects(test, maxW, maxH, fn, mark?) {
-  const used = new Uint8Array(LS * LS);
-  for (let iz = 0; iz < LS; iz++) for (let ix = 0; ix < LS; ix++) {
-    const i = iz * LS + ix; if (used[i] || !test(i)) continue;
-    let w = 1; while (ix + w < LS && w < maxW && !used[i + w] && test(i + w)) w++;
-    let h = 1; grow: while (iz + h < LS && h < maxH) { for (let k = 0; k < w; k++) { const j = (iz + h) * LS + ix + k; if (used[j] || !test(j)) break grow; } h++; }
-    for (let a = 0; a < h; a++) for (let k = 0; k < w; k++) used[(iz + a) * LS + ix + k] = 1;
-    if (mark) for (let a = 0; a < h; a++) for (let k = 0; k < w; k++) CTX[(iz + a) * LS + ix + k] = mark;
+/* greedy rectangle cover of cells matching a test, optionally only inside a box in world metres; calls fn(x0,z0,x1,z1) in world metres */
+export function coverRects(test, maxW, maxH, fn, mark?, box?: number[]) {
+  const used = new Uint8Array(RW * RH), ax = box ? box[0] + LE : 0, az = box ? box[1] + LE : 0, bx = box ? box[2] + LE : RW, bz = box ? box[3] + LE : RH;
+  for (let iz = az; iz < bz; iz++) for (let ix = ax; ix < bx; ix++) {
+    const i = iz * RW + ix; if (used[i] || !test(i)) continue;
+    let w = 1; while (ix + w < bx && w < maxW && !used[i + w] && test(i + w)) w++;
+    let h = 1; grow: while (iz + h < bz && h < maxH) { for (let k = 0; k < w; k++) { const j = (iz + h) * RW + ix + k; if (used[j] || !test(j)) break grow; } h++; }
+    for (let a = 0; a < h; a++) for (let k = 0; k < w; k++) used[(iz + a) * RW + ix + k] = 1;
+    if (mark) for (let a = 0; a < h; a++) for (let k = 0; k < w; k++) CTX[(iz + a) * RW + ix + k] = mark;
     fn(ix - LE, iz - LE, ix - LE + w, iz - LE + h);
   }
 }
@@ -181,9 +194,9 @@ export function randomPed() { const ins = PEDS.map((g, i) => i).filter((i) => PE
 
 /* ---------------------------------------------------------------- geometry for roads */
 function drawRoads(L) {
-  const PA = [K.RROAD, 0, 0, -1], a0 = -LE, a1 = GW + LE, F = 500;
+  const PA = [K.RROAD, 0, 0, -1], a0 = -LE, ax = RW - LE, az = RH - LE, F = 500;
   coverRects((i) => CTX[i] === C_ROAD, 60, 60, (x0, z0, x1, z1) => G.quad([x0, 0, z1], [x1, 0, z1], [x1, 0, z0], [x0, 0, z0], [0, 1, 0], [1, 1, 1], PA));
-  for (const [x0, z0, x1, z1] of [[-F, -F, a1 + F, a0], [-F, a1, a1 + F, a1 + F], [-F, a0, a0, a1], [a1, a0, a1 + F, a1]]) G.quad([x0, 0, z1], [x1, 0, z1], [x1, 0, z0], [x0, 0, z0], [0, 1, 0], [1, 1, 1], PA);
+  for (const [x0, z0, x1, z1] of [[-F, -F, ax + F, a0], [-F, az, ax + F, az + F], [-F, a0, a0, az], [ax, a0, ax + F, az]]) G.quad([x0, 0, z1], [x1, 0, z1], [x1, 0, z0], [x0, 0, z0], [0, 1, 0], [1, 1, 1], PA);
   for (const n of RN.nodes) if (n.cul) G.prism(n.x, n.z, 0.006, 0.012, n.cul * 2, n.cul * 2, n.cul * 2, n.cul * 2, 12, [1, 1, 1], PA);
   for (const e of RN.edges) {
     if (e.kind === 'path') continue;
@@ -224,6 +237,13 @@ function placeUplinks(L) {
     blockCells(x - 0.25, z - 0.25, x + 0.25, z + 0.25);
     WORLD.uplinks.push({ x: x - ox * 0.9, z: z - oz * 0.9, r: 42, label: (L.uplinkName || 'PAYPHONE') + ' ' + (110 + k++), trace: 0, burn: 0, agent: null });
   });
+  for (const tap of L.uplinks || []) {
+    const {x,z} = tap;
+    G.box(x-.28,.12,z-1.08,x+.28,1.7,z-.7,[.16,.22,.24],AB);
+    G.box(x-.2,1.1,z-.71,x+.2,1.5,z-.68,[.2,1,.8],[K.LAMP,2,0,0]);
+    blockCells(x-.28,z-1.08,x+.28,z-.7);
+    WORLD.uplinks.push({ ...tap, trace: 0, burn: 0, agent: null });
+  }
   cand.forEach((ni, i) => { const n = RN.nodes[ni]; WORLD.nodes.push({ type: 'grid', level: 'civil', x: n.x, y: 5.5, z: n.z, label: 'GRID LUM-' + (10 + i) }); });
 }
 
@@ -233,27 +253,33 @@ export function buildLevel(L) {
   RN = buildRoadNet(L.roads);
   rasterize(L);
   PEDS = buildPeds();
-  drawRoads(L);
+  // Every piece draws from its own stream and records what it added (the walkgrid test reads WORLD.gen), so editing one can't re-roll another.
+  const tally = () => [G.p.length, WORLD.lights.length, WORLD.cams.length, WORLD.boards.length, barrels.length, WORLD.solids.length];
+  const gen = (kind: string, key: string, rect: number[] | null, f: () => void, chunk?: number[], tag = kind) => { setSEED(hashSeed(L.seed || 1, kind + ' ' + key)); G.tag = tag; const from = tally(); f(); WORLD.gen.push({ kind, key, rect, chunk, from, to: tally() }); };
+  gen('roads', '', null, () => drawRoads(L));
   // which sides of a rect face a street or sidewalk
   const openOf = (x0, z0, x1, z1) => {
     const hit = (x, z) => { const i = lci(x, z); return i >= 0 && (CTX[i] === C_WALK || CTX[i] === C_ROAD); };
     const any = (f, n) => { for (let k = 0; k < n; k++) if (f(k + 0.5)) return true; return false; };
     return { w: any((k) => hit(x0 - 0.5, z0 + k), z1 - z0), e: any((k) => hit(x1 + 0.5, z0 + k), z1 - z0), n: any((k) => hit(x0 + k, z0 - 0.5), x1 - x0), s: any((k) => hit(x0 + k, z1 + 0.5), x1 - x0) };
   };
-  for (const zn of L.zones || []) { const r = zn.rect, f = ZONES[zn.type]; zn.open = Object.assign(openOf(r[0], r[1], r[2], r[3]), zn.open || {}); if (f) f(r[0], r[1], r[2], r[3], zn); }
+  for (const zn of L.zones || []) { const r = zn.rect, f = ZONES[zn.type]; zn.open = Object.assign(openOf(r[0], r[1], r[2], r[3]), zn.open || {}); if (f) gen('zone', zn.type + ' ' + r, r, () => f(r[0], r[1], r[2], r[3], zn), undefined, zn.type); }
   const fill = FILLERS[L.fill] || FILLERS.downtown, b = L.bounds;
   const core = L.core || [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
-  coverRects((i) => CTX[i] === C_LOT, L.lotMax || 22, L.lotMax || 22, (x0, z0, x1, z1) => {
-    const inside = x1 > b[0] && x0 < b[2] && z1 > b[1] && z0 < b[3];
-    fill(x0, z0, x1, z1, { inside, dist: Math.hypot((x0 + x1) / 2 - core[0], (z0 + z1) / 2 - core[1]), w: x1 - x0, d: z1 - z0, open: openOf(x0, z0, x1, z1) });
-  }, C_USED);
-  for (const ft of L.features || []) { const f = FEATURES[ft.type]; if (f) f(ft); }
+  let chunk: number[];
+  const lotMax = L.lotMax || 22, lot = (x0, z0, x1, z1) => {
+    const inside = x1 > b[0] && x0 < b[2] && z1 > b[1] && z0 < b[3], r = [x0, z0, x1, z1];
+    gen('lot', '' + r, r, () => fill(x0, z0, x1, z1, { inside, dist: Math.hypot((x0 + x1) / 2 - core[0], (z0 + z1) / 2 - core[1]), w: x1 - x0, d: z1 - z0, open: openOf(x0, z0, x1, z1) }), chunk);
+  };
+  // Chunk lots as if no zone existed, then cut each by the zones on it: a zone then disturbs only the lots it overlaps, where chunking round it would shift every lot after it.
+  coverRects((i) => CTX[i] === C_LOT || CTX[i] === C_ZONE, lotMax, lotMax, (x0, z0, x1, z1) => { chunk = [x0, z0, x1, z1]; coverRects((i) => CTX[i] === C_LOT, lotMax, lotMax, lot, C_USED, chunk); });
+  for (const ft of L.features || []) { const f = FEATURES[ft.type]; if (f) gen('feature', JSON.stringify(ft), null, () => f(ft), undefined, ft.type); }
   // copy ground and void cells into the play grid; everything outside the bounds is out of reach
   for (let z = 0; z < GW; z++) for (let x = 0; x < GW; x++) {
     const i = lci(x + 0.5, z + 0.5), g = z * GW + x;
     if (CTX[i] === C_VOID || !inPlay(x + 0.5, z + 0.5)) { walk[g] = 0; }
   }
-  placeUplinks(L);
+  gen('uplinks', '', null, () => placeUplinks(L));
   for (const b of WORLD.boards) WORLD.nodes.push({ type: 'board', level: 'civil', x: b.x, y: b.y, z: b.z, ref: b, label: 'ADNET ' + Math.floor(b.seed * 900 + 100) });
   WORLD.cams.forEach((c, i) => WORLD.nodes.push({ type: 'cam', level: 'sec', x: c.x, y: c.y, z: c.z, ref: c, label: 'CCTV-' + (i + 10) }));
 }

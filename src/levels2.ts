@@ -51,7 +51,7 @@ function shack(x0, z0, x1, z1, o) {
 }
 FILLERS.warrens = (x0, z0, x1, z1, o) => {
   const w = x1 - x0, d = z1 - z0;
-  if (w < 2.6 || d < 2.6) { if (o.inside && w * d > 3 && rng() < 0.35) { if (rng() < 0.4) drumCluster((x0 + x1) / 2, (z0 + z1) / 2, 2); else crate((x0 + x1) / 2, (z0 + z1) / 2); } return; }
+  if (w < 2.6 || d < 2.6) { if (o.inside && w * d > 3 && rng() < 0.35) { if (rng() < 0.4) drumCluster((x0 + x1) / 2, (z0 + z1) / 2, 2, [x0, z0, x1, z1]); else crate((x0 + x1) / 2, (z0 + z1) / 2); } return; }
   if (!o.inside) { shack(x0, z0, x1, z1, o); return; }
   // break long lots into a row of shacks with slivers between them
   const along = w >= d, len = along ? w : d; let a = along ? x0 : z0; const end = a + len;
@@ -65,7 +65,7 @@ FILLERS.warrens = (x0, z0, x1, z1, o) => {
 /* power lines and strings of lanterns sagging across the lanes */
 FEATURES.wires = (f) => {
   let lit = 0;
-  const ribbon = (ax, ay, az, bx, by, bz, col, aux?) => { G.poly([[ax, ay, az], [bx, by, bz], [bx, by + 0.09, bz], [ax, ay + 0.09, az]], col, aux || AB, [(ax + bx) / 2 + 0.01, (ay + by) / 2 - 3, (az + bz) / 2 + 0.01]); };
+  const ribbon = (ax, ay, az, bx, by, bz, col, aux?) => { G.tag = 'wire'; G.poly([[ax, ay, az], [bx, by, bz], [bx, by + 0.09, bz], [ax, ay + 0.09, az]], col, aux || AB, [(ax + bx) / 2 + 0.01, (ay + by) / 2 - 3, (az + bz) / 2 + 0.01]); };
   for (const e of RN.edges) {
     if (e.kind !== 'alley' && e.w > 9) continue;
     const A = RN.nodes[e.a], d = [Math.cos(e.th), Math.sin(e.th)], n = [-d[1], d[0]], h = e.w / 2 + 1.4;
@@ -75,6 +75,7 @@ FEATURES.wires = (f) => {
       ribbon(a[0], a[1], a[2], m[0], m[1], m[2], [0.11, 0.11, 0.13]); ribbon(m[0], m[1], m[2], b[0], b[1], b[2], [0.11, 0.11, 0.13]);
       if (rng() < 0.32 && lit < (f.max || 70)) {
         lit++; const nc = rng() < 0.6 ? [1, 0.62, 0.25] : pick(NEONS);
+        G.tag = 'lantern';
         for (const k of [0.3, 0.5, 0.7]) { const q = [lerp(a[0], b[0], k), lerp(a[1], b[1], k) - sag * (1 - Math.abs(k - 0.5) * 2) - 0.25, lerp(a[2], b[2], k)]; G.box(q[0] - 0.12, q[1] - 0.18, q[2] - 0.12, q[0] + 0.12, q[1], q[2] + 0.12, nc, [K.LAMP, 2, 0, 0]); }
         addLight(m[0], m[1] - 0.3, m[2], 7, nc.map((v) => v * 1.2), 'neon');
       }
@@ -86,7 +87,7 @@ FEATURES.bridges = (f) => { for (const [x, z0, z1] of f.at) { G.box(x - 1.6, 0.0
 function genDen(x0, z0, x1, z1) {
   const cx = (x0 + x1) / 2, wallC = [0.24, 0.24, 0.23], WT = 0.45, H = 2.6;
   const wall = (a0, b0, a1, b1) => { solid(a0, 0, b0, a1, H, b1, wallC, AB); blockCells(a0, b0, a1, b1); };
-  wall(x0, z0, x1, z0 + WT); wall(x0, z0, x0 + WT, z1); wall(x1 - WT, z0, x1, z1);
+  wall(x0, z0, x1, z0 + WT); wall(x0, z0, x0 + WT, z1-12); wall(x0, z1-7, x0 + WT, z1); wall(x1 - WT, z0, x1, z1);
   wall(x0, z1 - WT, cx - 3.5, z1); wall(cx + 3.5, z1 - WT, x1, z1);
   for (let x = x0 + 1; x < x1 - 1; x += 1.1) G.box(x, H, z0, x + 0.06, H + 0.5, z0 + 0.06, [0.4, 0.38, 0.35], AB);
   // the bunker: two storeys of poured concrete with a water tank on stilts
@@ -124,6 +125,7 @@ defineLevel('warrens', {
     { pts: [[150, 27], [146, 66], [154, 110], [148, 166]], w: 3, kind: 'alley' },
     { pts: [[196, 27], [200, 80], [192, 130], [198, 166]], w: 3, kind: 'alley' },
     { pts: [[120, 52], [146, 66]], w: 3, kind: 'alley' },
+    { pts: [[85, 137],[85, 116], [96,116]], w: 3, kind: 'alley' },
     { pts: [[112, 139], [112, 128]], w: 3, kind: 'alley' },
     { pts: [[85, 48], [85, 56]], w: 3, kind: 'alley' }, { pts: [[85, 82], [85, 91]], w: 3, kind: 'alley' },
     { pts: [[173, 47], [173, 58]], w: 3, kind: 'alley' }, { pts: [[173, 84], [173, 94]], w: 3, kind: 'alley' },
@@ -136,6 +138,7 @@ defineLevel('warrens', {
     { type: 'den', rect: [96, 100, 128, 126] },
   ],
   features: [{ type: 'water' }, { type: 'wires' }, { type: 'bridges', at: [[40, 172, 192], [120, 172, 192], [190, 172, 192]] }],
+  uplinks:[{x:85,z:133,r:32,label:'PIRATE TAP'}],
   spots: { start: [30, 200.5], boss: [112, 115] },
   traffic: 8, civs: 130,
 });
@@ -172,7 +175,7 @@ function genApron(x0, z0, x1, z1, zn) {
   addLight(px, 2, pz, 14, [0.4, 1.2, 1.1], 'pad');
   for (const [dx, dz] of [[-12, -10], [12, -10], [-12, 10], [12, 10]]) WORLD.turretSpots.push([px + dx, pz + dz]);
   // parked aircraft and ground clutter
-  plane(x0 + 26, z0 + 15, 'x', 1, [0.75, 0.76, 0.8]); plane(x1 - 24, z0 + 15, 'x', 0.9, [0.3, 0.32, 0.36]);
+  G.tag = 'plane'; plane(x0 + 26, z0 + 15, 'x', 1, [0.75, 0.76, 0.8]); plane(x1 - 24, z0 + 15, 'x', 0.9, [0.3, 0.32, 0.36]); G.tag = 'apron';
   for (let i = 0; i < 5; i++) { const bx = x0 + 18 + i * 3.2, bz = z1 - 8; G.box(bx, 0.15, bz, bx + 2.4, 1.1, bz + 1.4, [0.5, 0.42, 0.12], AB); blockCells(bx, bz, bx + 2.4, bz + 1.4, true); }
   drumCluster(px + 18, pz + 6, 4); drumCluster(px - 18, pz - 4, 3);
   for (let x = x0 + 1.5; x <= x1 - 1; x += (x1 - x0 - 3) / 4) for (const lz of [z0 + 1.5, z1 - 1.5]) floodTall(x, lz, 14, [0.95, 0.9, 0.8]);
@@ -238,6 +241,7 @@ FEATURES.runwayLights = () => {
 };
 
 defineLevel('airfield', {
+  uplinks: [{ x: 136, z: 195, label: 'SERVICE BOX', r: 42 }],
   kind: 'city', name: 'Meridian airfield', style: 'airfield', fill: 'airfield', seed: 80021, bounds: [0, 0, 226, 226], lotMax: 24, core: [120, 120], lampGap: 24, police: false,
   roads: [
     { name: 'Runway 09', pts: [[-90, 40], [316, 40]], w: 28, kind: 'runway' },

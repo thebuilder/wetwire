@@ -1,0 +1,382 @@
+import { findPath } from './engine';
+import { U } from './core';
+import { MISSIONS, SAVE } from './campaign';
+import { WORLD, blockCells, openCells } from './world_head';
+import { setGateCells } from './world_load';
+import { spans } from './sites';
+import { SCRIPTS } from './missions';
+import { MS, agents, blackouts, people, militia, mkCarAt, renderObjs, setObj, setTarget, time, stats } from './setup';
+import { alertNpc, explode, lure, say } from './sim';
+
+const city={world:'city',spot:'target',max:4};
+MISSIONS.splice(MISSIONS.findIndex(m=>m.id==='warrens'),0,
+  {...city,id:'deadair',code:'0418',title:'Dead Air',region:'Meridian // signal station',level:'relay',weather:'rain',
+    max:2,need:'varga',optional:true,reward:9500,spotLabel:'RELAY',targetMsg:'TAP THE RELAY // EXIT WEST',
+    brief:'Optional. Hold the *relay* for 6s. Slip out unseen to plant a backdoor for *Okonkwo*.',
+    intel:['*Service Box* controls both cameras','An alarm brings a lockdown','Exit west of the terminal'],
+    threat:'Two cameras and a patrol',win:'Signal intercepted.',fail:'Relay lost.'});
+MISSIONS.splice(MISSIONS.findIndex(m=>m.id==='airfield'),0,
+  {...city,id:'bridge',code:'0420',title:'Bridge Out',region:'Harrow Bay // south quay',level:'bridge',weather:'storm',
+    need:'warrens',reward:18000,spotLabel:'WINCH',targetMsg:'START THE WINCH // HOLD THE QUAY',
+    brief:'Start the *winch*. Keep troops away until all four containers are aboard.',
+    intel:['Wetwire raises bridges for *18s*','Drop crane loads on troops crossing','Five seconds at the winch stops the ship'],
+    threat:'Three assault waves',win:'The freighter cleared the bay.',fail:'Meridian seized the winch.'});
+MISSIONS.push(
+  {...city,id:'archive',code:'0422',title:'Hard Copy',region:'Meridian // records vault',level:'archive',weather:'clear',
+    need:'airfield',reward:22000,spotLabel:'ARCHIVE',targetMsg:'RECOVER THE CENTRE CASE // EXIT SOUTH',
+    brief:'Carry the *centre case* out. Side vaults hold extra data worth *2,000 CR* each.',
+    intel:['The *delivery van* opens the west door','One case per agent. Carriers move slower','The east case contains pod codes'],
+    threat:'Security teams and cameras',win:'The records point to a purge at our cryobank.',fail:'Archive lost.'},
+  {...city,id:'cryo',code:'0423',title:'Cold Storage',region:'Kessel // cryobank',level:'cryo',weather:'clear',
+    need:'archive',reward:26000,spotLabel:'PODS',targetMsg:'POD PURGE // RESCUE AT LEAST ONE AGENT',
+    brief:'Stop the purge. Reach *one or more* pods before they go dark. Get your squad out.',
+    intel:['Pod codes halve the thaw time','Wetwire can delay the purge','A second rescue draws hunters to the exit'],
+    threat:'Thermal hunters and a counter-hacker',win:'The survivors traced Meridian’s signal. The grid is our last target.',fail:'The last pod went dark.'});
+
+function begin(text,x,z,marker,out='Reach the pickup pad') {
+  setTarget({x,z,marker});
+  MS.objs=[{id:'kill',text,st:'open'},{id:'out',text:out,st:'open'}];
+}
+function objective(text) {
+  if (MS.objs[0].text===text) return;
+  MS.objs[0].text=text;
+  renderObjs();
+}
+function finish(success=true) {
+  setObj('kill',success?'done':'fail');
+  U.uPad.value=1;
+}
+const near=(p,x,z,r)=>!p.dead && Math.hypot(p.x-x,p.z-z)<=r;
+const operator=(x,z,r=2.8)=>agents.find(a=>!a.inCar&&!a.link&&near(a,x,z,r));
+const roles = {
+  heavy: {hp:155,scale:1.16,color:[.23,.22,.17]},
+  hunter: {hp:82,scale:1.04,color:[.48,.085,.045],thermal:true},
+  operator: {hp:85,scale:1.02,color:[.09,.24,.34]},
+  medic: {hp:75,scale:1.04,color:[.73,.72,.66]},
+};
+function guard(x,z,weapon='uzi',opts:any={}) {
+  const kit={hp:60,color:[.19,.18,.26],...roles[opts.role],...opts};
+  return militia(x,z,weapon,{tactical:true,rim:[1,.22,.35],maxHp:kit.hp,...kit});
+}
+function deploy(x,z,tx,tz,gun='uzi',opts={}) {
+  const p=guard(x,z,gun,opts);
+  alertNpc(p,tx,tz,'heard');
+  return p;
+}
+function control(x,z,label,action,fx,onHack,duration='') {
+  const node={dead:false,type:'control',level:MS.def.id==='bridge'?'civil':'sec',x,y:1.6,z,label,action,fx,duration,onHack};
+  WORLD.nodes.push(node);
+  return node;
+}
+function spotted(dt) {
+  for (const c of WORLD.cams) {
+    c.exposure=c.spot?(c.exposure||0)+dt:0;
+    if(c.exposure>.8) return true;
+  }
+  return people.some(p=>p.fac==='corp' && p.alerted && !p.dead);
+}
+SCRIPTS.deadair={
+  setup(){
+    begin('Tap the relay',148,168,'RELAY','Exit west');
+    MS.splice=0;
+    for (const n of WORLD.nodes) if(n.type==='cam') n.level='civil';
+    guard(144,153,'uzi',{state:'patrol',wp:[[144,153],[144,159],[142,153],[115,150]],wi:1});
+    guard(102,150,'shotgun',{yaw:Math.PI,postYaw:Math.PI});
+  },
+  update(dt){
+    if (!MS.lockdown && (spotted(dt)||stats.shots>0)) {
+      MS.lockdown=true;
+      say('LOCKDOWN // BACKDOOR LOST','bad');
+      deploy(157,181,148,168);
+      deploy(132,150,145,166,'shotgun');
+      deploy(65,150,40,164);
+    }
+    if (MS.objs[0].st!=='open') return;
+    MS.splice=operator(148,168)?MS.splice+dt:0;
+    objective(MS.splice?'Tapping · '+Math.max(0,Math.ceil(6-MS.splice))+'s':'Tap the relay');
+    if(MS.splice>=6) finish();
+  },
+};
+
+function lift(x,up) {
+  if(up) {
+    for(const p of people) if (!p.dead && Math.abs(p.x-x)<4 && p.z>=36 && p.z<46) {
+      p.z=p.z<41?35.5:46.5;
+      p.stun=.6;
+    }
+    blockCells(x-4,36,x+4,46,true);
+  }
+  else openCells(x-4,36,x+4,46);
+  // Recalculate approaches after changing the nav grid.
+  for(const p of people) if (p.path?.length) {
+    if(p.raider) { p.path=null; alertNpc(p,54,63,'heard'); }
+    else if(up) { const dest=p.path.at(-1); p.path=findPath(p.x,p.z,dest.x,dest.z); }
+  }
+}
+SCRIPTS.bridge={
+  setup(){
+    begin('Start the winch',54,64,'WINCH','Board the ship');
+    MS.load=0; MS.wave=0; MS.capture=0;
+    MS.lanes=spans.map((x,i)=>{
+      const lane={x,raised:0,dropped:false};
+      const name=['WEST','CENTRE','EAST'][i];
+      control(x+5,46,name+' BRIDGE','RAISE','BLOCK CROSSING',()=>{
+        lane.raised=18; lift(x,true);
+      },'18s');
+      control(x,48,name+' CRANE','DROP','CRUSH AT LANDING',()=>{lane.dropped=true;});
+      return lane;
+    });
+    if(SAVE.ops?.dock) for(const x of [36,72]) militia(x,56,'rifle',{fac:'follower',state:'post',holdPost:true,yaw:Math.PI,postYaw:Math.PI,rim:[.2,1,.74]});
+  },
+  update(dt){
+    for(const lane of MS.lanes) {
+      const x=lane.x, deck=WORLD.props['span'+x], box=WORLD.props['drop'+x];
+      if(lane.raised>0 && (lane.raised-=dt)<=0) lift(x,false);
+      deck.pitch=Math.max(-1.12,Math.min(0,(deck.pitch||0)+(lane.raised>0?-dt:dt)*2));
+      if(lane.dropped && box.visible && (box.y-=dt*12)<=.15) {
+        box.visible=false;
+        explode(x,48,7,180,agents[0],true);
+      }
+    }
+    if(MS.objs[0].st!=='open' || (!MS.running && !operator(54,64))) return;
+    MS.running=true;
+    const breached=people.some(p=>p.fac==='corp' && near(p,54,63,4));
+    MS.capture=breached?MS.capture+dt:Math.max(0,MS.capture-dt*2);
+    if(MS.capture>=5) {finish(false); return;}
+    if(!breached) MS.load+=dt;
+    if(MS.wave<3 && MS.load>=MS.wave*14) {
+      const wave=MS.wave++;
+      for(const [i,x] of spans.entries()) {
+        deploy(x,25,54,63,i===wave?'shotgun':wave===2?'uzi':'pistol',{raider:true,role:wave===2 && i===0 ? 'heavy' : undefined});
+        if(wave===2 && i===1) deploy(x+2,21,54,63,'pistol',{raider:true});
+      }
+    }
+    const loaded=Math.floor(MS.load/12);
+    for(let i=0;i<4;i++) {
+      const cargo=WORLD.props['load'+i], progress=MS.load/12-i;
+      cargo.visible=progress>.78;
+      cargo.y=4.7+Math.max(0,1-progress)*38;
+    }
+    objective(breached?'Clear winch · '+Math.ceil(5-MS.capture)+'s':'Defend winch · '+loaded+'/4');
+    if(loaded>=4) finish();
+  },
+};
+
+
+function openDock() {
+  const door=WORLD.gates[0];
+  door.open=1;
+  setGateCells(door);
+}
+function security(cryo=false) {
+  if(!SAVE.ops?.pass || cryo) control(23,79,'WEST DOOR','OPEN','SERVICE ENTRANCE',openDock);
+  if(SAVE.ops?.pass && !cryo) openDock();
+  if(cryo) {
+    for(const x of [36,60]) guard(x,49,'corprifle',{thermal:true,hp:145,maxHp:145,holdPost:true});
+  }
+  const posts=[[48,64],[84,63],[39,31],[60,37],[16,20],[80,21]];
+  posts.forEach(([x,z],i)=>guard(x,z,i%3===0?'corprifle':'uzi',{role:i===3?'medic':undefined,thermal:cryo,hp:cryo?100:75}));
+}
+function alarm(dt) {
+  if(!MS.lockdown && (spotted(dt)||MS.cases?.[0].carrier)) {
+    MS.lockdown=true;
+    say('SECURITY INBOUND','bad');
+    for(const x of [18,79]) deploy(x,82,48,59,'uzi');
+  }
+}
+SCRIPTS.archive={
+  setup(){
+    begin('Take the centre case',48,25,'CASE','Carry it to the exit');
+    security();
+    MS.delivery=mkCarAt('van',23,96,Math.PI,{hp:270,maxHp:270,color:[.52,.46,.39]});
+    MS.cases=[0,1,2].map(i=>({prop:WORLD.props['case'+i],carrier:null}));
+  },
+  update(dt){
+    if(MS.delivery.driver==='player' && near(MS.delivery,23,79,10) && !MS.delivery.wreck) openDock();
+    alarm(dt);
+    for(const [i,item] of MS.cases.entries()) {
+      const box=item.prop;
+      if(item.carrier?.dead) {
+        item.carrier=null; box.y=.2; box.visible=true;
+        if(!i) {
+          setTarget({x:box.x,z:box.z,marker:'CASE'});
+          setObj('kill','open'); U.uPad.value=0;
+          objective('Recover the dropped case');
+        }
+      }
+      if(!item.carrier) {
+        const a=agents.find(p=>!p.inCar && (!p.cargo || i===0) && near(p,box.x,box.z,2.6));
+        if(!a) continue;
+        if(a.cargo) {
+          a.cargo.prop.y=.2;
+          a.cargo.carrier=null;
+        }
+        a.cargo=item; item.carrier=a;
+        if(i===0) finish();
+        else say(i===2?'POD CODES // +2,000 CR':'EXTRA CASE // +2,000 CR','');
+      }
+      const a=item.carrier;
+      box.x=a.x-.5*Math.sin(a.yaw); box.z=a.z-.5*Math.cos(a.yaw); box.y=1.1;
+      box.visible=!a.inCar;
+    }
+  },
+};
+
+const sleepers=['KITE','MOTH','ECHO'];
+SCRIPTS.cryo={
+  setup(){
+    begin('Reach a pod',48,26,'MOTH','Return to the exit');
+    security(true);
+    MS.purge=60;
+    MS.pods=[16,48,80].map((x,i)=>({x,name:sleepers[i],progress:0,awake:false}));
+    MS.rescued=[];
+    MS.clock=control(48,24,'PURGE CLOCK','DELAY','MORE TIME',()=>{ MS.purge+=25; },'+25s');
+    MS.operator=guard(41,30,'corprifle',{role:'operator',thermal:true,hp:130});
+    MS.jam=0;
+  },
+  update(dt){
+    if(MS.purge<=0) return;
+    MS.purge-=dt;
+    alarm(dt);
+    counterHack(dt);
+    const duration=SAVE.ops?.manifest?2:4;
+    let active;
+    for(const [i,p] of MS.pods.entries()) {
+      if(p.awake) continue;
+      p.progress=operator(p.x,26,3)?p.progress+dt:0;
+      if(p.progress>0) active=p;
+      if(p.progress<duration) continue;
+      p.awake=true;
+      WORLD.props['pod'+i].visible=false;
+      openCells(p.x-1,23,p.x+1,25);
+      MS.rescued.push(p.name);
+      const pursuit=MS.rescued.length===2;
+      say(p.name+(pursuit?' SAFE // HUNTERS AT EXIT':' // EVACUATED'),pursuit?'warn':'');
+      if(MS.rescued.length===1) {
+        blackouts.push({x:48,z:52,r:80,t:14});
+        for (const l of WORLD.lights) if(l.kind!=='pad') l.off=14;
+        for(const x of [16,80]) deploy(x,86,48,44,'corprifle',{role:'hunter'});
+        finish();
+      } else if(pursuit) {
+        // The second thaw brings a team in from the service doors to cut off the return.
+        for(const x of [8,88]) deploy(x,82,48,85,'corprifle',{role:'hunter'});
+      }
+    }
+    const n=MS.rescued.length, remaining=MS.pods.filter(p=>!p.awake);
+    if(MS.purge<=0 || !remaining.length) {
+      for(const light of WORLD.lights) light.off=999;
+      if(!n) finish(false);
+      MS.purge=0;
+      MS.clock.dead=true;
+      MS.objs[1].text='Return to the exit';
+      MS.objs[0].text='Rescued '+n+'/3';
+      renderObjs();
+      return;
+    }
+    const name=active&&!active.awake ? active.name+' · '+Math.ceil(duration-active.progress)+'s' :
+      n?'Rescued '+n+'/3':'Reach a pod';
+    const countdown=name+' · '+Math.ceil(MS.purge)+'s';
+    if(n) {
+      const text='Exit or thaw · '+Math.ceil(MS.purge)+'s';
+      if(MS.objs[1].text!==text) {MS.objs[1].text=text; renderObjs();}
+    }
+    objective(n?'Rescued '+n+'/3':countdown);
+  },
+};
+
+
+function counterHack(dt:number) {
+  const link=WORLD.uplinks.find(u=>u.agent);
+  const op=MS.operator;
+  if(!link || op.dead || op.stun>0 || op.fac!=='corp' || !MS.lockdown) { MS.jam=0; return; }
+  MS.jam+=dt;
+  if(MS.jam<8) return;
+  MS.jam=0;
+  link.interference=35;
+  alertNpc(op,link.x,link.z,'seen');
+  say('COUNTER-HACK // +35 TRACE','warn');
+}
+
+MISSIONS.push({...city,id:'severance',code:'0424',title:'Severance',region:'Meridian // switching station',
+  level:'switchyard',weather:'storm',need:'cryo',reward:30000,spotLabel:'CORE',targetMsg:'CUT BOTH FEEDS // REACH THE CORE',
+  brief:'Shoot or hack both *power feeds*. Shut down the north core before Meridian restores power. Extract south.',
+  intel:['Hacking a feed prevents its reinforcements','Trip the siren to draw guards away','Blast through low barricades'],
+  threat:'Meridian response team',win:'Meridian is offline. Kessel is free.',fail:'Meridian restored power.'});
+
+function device(name,x,y,z,bulb,action,onBreak) {
+  const node=control(x,z,name.toUpperCase(),action,name==='Siren'?'DRAW GUARDS':'CUT BACKUP',()=>onBreak(true));
+  node.y=y;
+  const f={fixture:name,x,y,z,bulb,node,ref:node,hp:32,maxHp:32,dead:false,offline:false,silent:false,onBreak};
+  WORLD.fixtures.push(f);
+  return f;
+}
+
+SCRIPTS.severance={
+  setup(){
+    begin('Cut both feeds',17,56,'WEST FEED','Exit south');
+    MS.jam=0;
+    MS.shutdown=0;
+    MS.feeds=[17,79].map(x=>{
+      const west=x<48;
+      const cut=(hacked=false)=>{
+        if (feed.offline) return;
+        feed.offline=true;
+        feed.silent=hacked;
+        feed.dead=feed.node.dead=true;
+        MS.deadline ??= time+(SAVE.ops?.KITE?100:75);
+        blackouts.push({x,z:57,r:28,t:999});
+        for (const l of WORLD.lights) if(Math.abs(l.x-x)<18) l.off=999;
+        for (const c of WORLD.cams) if(Math.abs(c.x-x)<18) c.off=999;
+      };
+      const feed=device(west?'West feed':'East feed',x,1.9,56,WORLD.feedBulbs[x],'TRIP',cut);
+      return feed;
+    });
+    device('Siren',48,3,50,WORLD.sirenBulb,'SOUND',()=>lure({x:48,z:50}));
+    for (const x of [17,79]) {
+      guard(x,62,'uzi');
+      guard(x+2,43,'pistol');
+    }
+    guard(41,49,'uzi',{role:'heavy'});
+    guard(56,44,'pistol',{role:'medic'});
+    guard(32,23,'corprifle',{role:'hunter'});
+    MS.operator=guard(60,22,'corprifle',{role:'operator'});
+    if (SAVE.ops?.ECHO) for(const c of WORLD.cams) c.off=999;
+    const support=[SAVE.ops?.ECHO && 'Cameras off',SAVE.ops?.KITE && '+25s',SAVE.ops?.MOTH && 'Fast shutdown'].filter(Boolean);
+    if(support.length) MS.support=support.join(' · ');
+  },
+  update(dt){
+    if(MS.objs[0].st!=='open') return;
+    if(!MS.lockdown && spotted(dt)) MS.lockdown=true;
+    counterHack(dt);
+    if(!MS.deadline) return;
+    const left=Math.ceil(MS.deadline-time);
+    if(left<=0) { objective('Power restored'); finish(false); return; }
+    const next=MS.feeds.find(f=>!f.offline);
+    if(next) {
+      if(MS.pending!==next) {
+        MS.pending=next;
+        setTarget({x:next.x,z:56,marker:next.fixture.toUpperCase()});
+      }
+      objective('Cut '+next.fixture.toLowerCase()+' · '+left+'s');
+      return;
+    }
+    if(!MS.response) {
+      MS.response=true;
+      setTarget({x:48,z:22,marker:'CORE'});
+      // A quiet trip also cuts that court's distress signal.
+      for(const feed of MS.feeds) if(!feed.silent)
+        deploy(feed.x<48?8:88,92,48,42,'corprifle',{role:'hunter'});
+    }
+    const seconds=SAVE.ops?.MOTH?3:6;
+    MS.shutdown=operator(48,22,3)?MS.shutdown+dt:0;
+    objective(MS.shutdown?'Disconnecting · '+Math.ceil(seconds-MS.shutdown)+'s':'Reach core · '+left+'s');
+    if(MS.shutdown>=seconds) {
+      blackouts.push({x:48,z:50,r:110,t:999});
+      // Security exits the side halls as the core goes dark. They cover
+      // the return corridor, leaving both outside routes open.
+      for (const x of [36,60]) deploy(x,68,48,57,'corprifle',{role:'hunter'});
+      objective('Meridian offline');
+      finish();
+    }
+  },
+};

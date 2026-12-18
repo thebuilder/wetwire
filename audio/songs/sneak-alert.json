@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "name": "Sneak, alert layer",
+  "chip": "adlib",
+  "tempo": 100,
+  "rowsPerBeat": 4,
+  "tickRate": 60,
+  "channels": [
+    {
+      "id": "fm1",
+      "kind": "fm",
+      "instrument": "opl-kick",
+      "volume": 0.8,
+      "pan": 0,
+      "muted": false,
+      "mml": "@opl-kick v15 o3 L [c4 c4 c4 c4]16"
+    },
+    {
+      "id": "fm2",
+      "kind": "fm",
+      "instrument": "opl-snare",
+      "volume": 0.55,
+      "pan": 0,
+      "muted": false,
+      "mml": "@opl-snare v13 o3 L [r4 c4 r4 c4]16"
+    },
+    {
+      "id": "fm3",
+      "kind": "fm",
+      "instrument": "saw-bass",
+      "volume": 0.42,
+      "pan": 0,
+      "muted": false,
+      "mml": "@saw-bass v12 o3 l8 q3 L [ [e e r e e e r e]4 [f f r f f f r f]2 [e e r e e e r e]2 ]2"
+    },
+    {
+      "id": "fm4",
+      "kind": "fm",
+      "instrument": "glass-pad",
+      "volume": 0.5,
+      "pan": 0,
+      "muted": false,
+      "mml": "@glass-pad v12 o4 L [ [e2 f2]4 [f2 g2]2 [e2 f2]2 ]2"
+    }
+  ],
+  "patterns": {},
+  "order": [],
+  "loop": null,
+  "master": {
+    "volume": 1,
+    "echo": null,
+    "reverb": null
+  }
+}

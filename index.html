@@ -2,6 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Wetwire</title>
 <style>
 /* Layout: full-bleed game canvas; bevelled hardware panels pinned to the corners. One dark look on purpose.
@@ -27,7 +28,8 @@ html,body{height:100%;margin:0;background:var(--void);color:var(--text);overflow
 #gl{touch-action:none;cursor:crosshair}
 #ov{pointer-events:none}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
-button:focus-visible,.dose:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+button:focus-visible,.dose:focus-visible{outline:none;filter:brightness(1.3)}
+@media (forced-colors:active){button:focus-visible,.dose:focus-visible,#volume:focus-visible{outline:2px solid Highlight}}
 .panel{position:absolute;background:var(--plate);border:2px solid #000;box-shadow:var(--bevel),4px 4px 0 rgba(0,0,0,.55);color:var(--text);padding:2px}
 .ph{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:2px 2px 4px;padding:5px 8px 4px 22px;position:relative;background:var(--lo);box-shadow:var(--sunk);font-family:var(--f-px);font-size:17px;line-height:1;letter-spacing:0;color:var(--amber);text-transform:uppercase;font-weight:400}
 .ph::before{content:"";position:absolute;left:8px;top:50%;width:6px;height:6px;margin-top:-3px;background:var(--amber);box-shadow:0 0 0 1px #000}
@@ -36,23 +38,37 @@ button:focus-visible,.dose:focus-visible{outline:2px solid var(--amber);outline-
 .num{font-variant-numeric:tabular-nums}
 
 /* squad */
-#squadP{top:var(--top);left:10px;width:330px}
-#squad{display:grid;gap:3px;padding:0 3px 3px}
-.agent{display:grid;grid-template-columns:22px 1fr 84px;gap:8px;align-items:center;width:100%;padding:5px 7px;text-align:left;background:var(--plate2);box-shadow:var(--bevel);color:var(--dim)}
-.agent .k{font-family:var(--f-head);font-size:26px;color:var(--mute);line-height:1;text-align:center}
-.agent .nm{display:flex;flex-direction:column;min-width:0;font-family:var(--f-px);font-size:21px;letter-spacing:0;line-height:1.15}
-.agent .nm small{font-family:var(--f-body);font-size:17px;letter-spacing:0;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400}
-.hpbar{height:10px;background:var(--lo);box-shadow:inset 0 0 0 1px #000;position:relative}
-.hpbar i{position:absolute;inset:2px auto 2px 2px;background:repeating-linear-gradient(90deg,var(--green-d) 0 4px,transparent 4px 6px);width:calc(100% - 4px)}
-.agent.sel{background:var(--hi);color:var(--text);box-shadow:inset 2px 2px 0 var(--edge),inset -2px -2px 0 var(--lo)}
-.agent.sel .k{color:var(--amber)}
-.agent.sel .nm small{color:var(--dim)}
-.agent.sel .hpbar i{background:repeating-linear-gradient(90deg,var(--green) 0 4px,transparent 4px 6px)}
-.agent.dead{opacity:.45}
-.agent.dead .nm small{color:var(--pink)}
-.agent.hit .hpbar{box-shadow:inset 0 0 0 1px var(--red)}
-.agent.hit .hpbar i{background:repeating-linear-gradient(90deg,var(--red) 0 4px,transparent 4px 6px)}
-.weps{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:3px}
+#squadP{top:var(--top);left:10px;width:330px;background:none;padding:0}
+#squadP .ph{margin:0;border:2px solid var(--plate)}
+#squad{display:grid;grid-template-columns:1fr 1fr}
+.agent{--hpc:var(--green);display:flex;flex-direction:column;min-width:0;text-align:left;border:2px solid var(--plate);color:var(--dim)}
+.agent.sel{border-color:var(--amber);color:var(--text)}
+.agent.mid{--hpc:var(--amber)}
+.agent.low{--hpc:var(--pink)}
+.agent.hit{border-color:var(--pink)}
+.view{position:relative;display:block;height:80px;box-shadow:inset 0 0 0 1px #000}
+.view .tag{position:absolute;left:0;top:0;display:flex;align-items:center;gap:5px;padding-right:6px;background:#000;font-family:var(--f-px);font-size:17px;line-height:1;letter-spacing:0;font-weight:400;max-width:100%;overflow:hidden;white-space:nowrap}
+.view .tag b{padding:3px 5px 2px;font-weight:400;color:var(--mute);background:var(--plate2)}
+.agent.sel .tag b{color:#000;background:var(--amber)}
+.view em{position:absolute;left:0;right:0;bottom:0;padding:2px 4px 1px;background:#000;font:400 17px/1 var(--f-px);letter-spacing:0;color:var(--amber);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.agent.dead .view em{color:var(--pink)}
+.hp{position:relative;display:block;height:14px;background:var(--lo);border-top:2px solid #000;overflow:hidden}
+.hp i,.hp u{position:absolute;left:0;top:0;bottom:0;display:block}
+.hp i{background:var(--hpc)}
+.hp u{background:#fff;transition:width .5s .25s steps(8)}
+.hp::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 10px,#000 10px 12px)}
+.agent.low .hp{animation:hpLow .7s steps(2,jump-none) infinite}
+@keyframes hpLow{to{background:#5a1226}}
+.wp{display:flex;align-items:center;gap:6px;height:38px;padding:0 6px 0 3px;background:var(--plate2);overflow:hidden}
+.wp img{width:52px;height:24px;flex:none;image-rendering:pixelated;object-fit:contain;filter:grayscale(1) brightness(2.6) sepia(1) saturate(3) hue-rotate(-8deg)}
+.wt{display:flex;flex-direction:column;min-width:0;font-family:var(--f-px);font-size:17px;line-height:1;letter-spacing:0}
+.wn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wa{font-size:17px;color:var(--text);white-space:nowrap}
+.wa.dry{color:var(--amber)}
+.wa.out{color:var(--pink)}
+.agent.sel .wp{background:var(--hi)}
+.agent.dead .wp,.agent.dead .hp{opacity:.45}
+.weps{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:3px;background:var(--plate)}
 .wep{padding:6px 2px 5px;text-align:center;font-family:var(--f-px);font-size:17px;letter-spacing:0;background:var(--plate2);box-shadow:var(--bevel);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400}
 .wep b{display:block;font-family:var(--f-head);font-size:26px;font-weight:400;color:var(--text);line-height:1;margin-bottom:4px}
 .wep span{display:block;overflow:hidden;text-overflow:ellipsis}
@@ -69,7 +85,7 @@ button:focus-visible,.dose:focus-visible{outline:2px solid var(--amber);outline-
 .dose span{position:absolute;left:0;right:0;bottom:-16px;text-align:center;font-family:var(--f-px);font-size:17px;letter-spacing:0;color:var(--dim);font-weight:400}
 
 /* contract */
-#contractP{top:var(--top);right:10px;width:340px}
+#contractP{top:var(--top);right:10px;width:340px;pointer-events:none}
 .obj{list-style:none;margin:0 3px 3px;padding:6px 8px;display:grid;gap:5px;background:var(--lo);box-shadow:var(--sunk)}
 .obj li{display:grid;grid-template-columns:18px 1fr auto;gap:6px;align-items:center;font-size:21px}
 .obj li .m{width:10px;height:10px;box-shadow:inset 0 0 0 2px var(--dim);font-size:0}
@@ -88,25 +104,17 @@ button:focus-visible,.dose:focus-visible{outline:2px solid var(--amber);outline-
 #clock{font-family:var(--f-px);font-size:21px;color:var(--text)}
 
 /* actions */
-#actions{position:absolute;right:10px;bottom:var(--bot);display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:min(580px,calc(100vw - 260px))}
-.act{background:var(--plate);border:2px solid #000;box-shadow:var(--bevel),3px 3px 0 rgba(0,0,0,.55);padding:6px 9px 5px;font-family:var(--f-px);font-size:17px;letter-spacing:0;text-transform:uppercase;color:var(--text);display:flex;gap:7px;align-items:center;font-weight:400}
-.act kbd{font-family:var(--f-px);font-size:21px;color:var(--amber);background:var(--lo);padding:3px 4px 2px;box-shadow:inset 0 0 0 1px #000;line-height:1}
-.act:active{box-shadow:var(--sunk);transform:translate(1px,1px)}
-.act.on{background:var(--pink);color:#000;box-shadow:inset 2px 2px 0 #ffb0c4,inset -2px -2px 0 #8f1f48,3px 3px 0 rgba(0,0,0,.55)}
-.act.on kbd{color:var(--pink)}
-.act.touch{display:none}
-@media (pointer:coarse){.act.touch{display:flex}.act kbd{display:none}}
-
 #scanW{position:absolute;left:10px;bottom:var(--bot);width:184px;height:184px;background:#000;box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--hi);pointer-events:auto;cursor:crosshair}
 #scanW canvas{width:184px;height:184px;display:block;image-rendering:pixelated}
 #scanW span{position:absolute;left:6px;top:4px;font-family:var(--f-px);font-size:13px;letter-spacing:1px;color:var(--teal-d);pointer-events:none}
 @media (max-width:760px){#scanW{width:120px;height:120px}#scanW canvas{width:120px;height:120px}}
-#log{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--bot) + 46px);display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none;width:min(520px,calc(100vw - 560px))}
-#log div{background:var(--lo);box-shadow:0 0 0 2px #000;padding:3px 8px 2px;font-family:var(--f-px);font-size:17px;letter-spacing:0;color:var(--teal);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;transition:opacity .6s;font-weight:400}
-#log div.bad{color:var(--pink)}
-#log div.warn{color:var(--amber)}
+#log{position:absolute;top:100%;left:-2px;right:-2px;margin-top:6px;display:flex;flex-direction:column;gap:4px;pointer-events:none}
+#log div{--c:var(--teal);background:var(--plate);box-shadow:var(--bevel),3px 3px 0 rgba(0,0,0,.55);border-left:6px solid var(--c);padding:6px 10px 5px;font-family:var(--f-px);font-size:21px;line-height:1.05;letter-spacing:0;color:var(--c);transition:opacity .6s;font-weight:400;animation:logIn .8s steps(8)}
+#log div.warn{--c:var(--amber)}
+#log div.bad{--c:var(--pink);animation:logBad 1.2s steps(12)}
 #log div.old{opacity:0}
-#banner{position:absolute;top:var(--top);left:50%;transform:translateX(-50%);background:var(--teal);color:#000;border:2px solid #000;box-shadow:inset 2px 2px 0 #d6fff3,inset -2px -2px 0 var(--teal-d),4px 4px 0 rgba(0,0,0,.55);padding:6px 12px 5px;font-family:var(--f-px);font-size:21px;letter-spacing:0;white-space:nowrap}
+@keyframes logIn{0%{transform:translateX(28px);background:var(--c);color:#000}25%{transform:none;background:var(--c);color:#000}100%{background:var(--plate);color:var(--c)}}
+@keyframes logBad{0%{transform:translateX(28px);background:var(--c);color:#000}16%,50%{transform:none;background:var(--c);color:#000}33%{background:var(--plate);color:var(--c)}100%{background:var(--plate);color:var(--c)}}
 #hint{position:absolute;left:50%;top:calc(var(--top) + 38px);transform:translateX(-50%);font-family:var(--f-px);font-size:17px;letter-spacing:0;color:var(--amber);background:var(--lo);box-shadow:0 0 0 2px #000;padding:4px 10px 3px;white-space:nowrap;pointer-events:none;font-weight:400}
 
 /* lab */
@@ -121,13 +129,10 @@ button:focus-visible,.dose:focus-visible{outline:2px solid var(--amber);outline-
 #fps{color:var(--green)}
 
 #traceNum{color:var(--pink)}
-/* the terminal screen: a monitor filling the window, around the CRT canvas */
-.screen{position:absolute;inset:0;z-index:4;display:flex;padding:10px;background:#060605}
-.bezel{flex:1;min-width:0;display:flex;flex-direction:column;position:relative;background:linear-gradient(160deg,#2b2822,#1a1814 40%,#100f0c);padding:clamp(6px,2vw,24px) clamp(6px,2.2vw,26px) clamp(20px,2.6vw,32px);border-radius:clamp(10px,2vw,22px);box-shadow:inset 0 2px 0 #3a362e,inset 0 -3px 8px #000,0 30px 80px #000}
-.glass{flex:1;min-height:0;position:relative;overflow:hidden;background:#000;border-radius:18px/16px;box-shadow:inset 0 0 40px #000,0 0 0 3px #050504;display:flex;align-items:center;justify-content:center}
+/* Full-screen terminal. The canvas retains its integer pixel grid. */
+.screen{position:absolute;inset:0;z-index:4;display:flex;background:#000}
+#glass{flex:1;min-width:0;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center}
 #crt{display:block;touch-action:none}
-.badge{position:absolute;bottom:7px;left:30px;letter-spacing:.3em;font-size:12px;color:#5d574a;text-transform:uppercase}
-.led{position:absolute;bottom:10px;right:30px;width:6px;height:6px;border-radius:50%;background:#ff4a3a;box-shadow:0 0 8px #ff4a3a}
 #fatal{position:absolute;inset:0;z-index:9;display:grid;place-items:center;padding:24px;text-align:center;background:#000;color:var(--pink);font-size:24px}
 @media (max-width:900px){
   .crt{height:auto;min-height:calc(100vh - 40px)}
@@ -153,8 +158,7 @@ button:focus-visible,.dose:focus-visible{outline:2px solid var(--amber);outline-
 .intel li{position:relative;padding-left:14px}
 .intel li::before{content:"";position:absolute;left:0;top:.55em;width:6px;height:6px;background:var(--teal)}
 
-#pauseB{position:absolute;top:calc(var(--top) + 4px);left:50%;transform:translateX(-50%);background:var(--amber);color:#000;border:2px solid #000;box-shadow:inset 2px 2px 0 #fff0c2,inset -2px -2px 0 var(--amber-d),4px 4px 0 rgba(0,0,0,.55);padding:6px 14px 5px;font-size:20px;letter-spacing:.08em;white-space:nowrap;pointer-events:none}
-#tip{font-size:20px;position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--bot) + 140px);width:min(560px,calc(100vw - 40px));display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:start;background:var(--plate);border:2px solid #000;box-shadow:var(--bevel),0 0 0 2px var(--amber),4px 4px 0 rgba(0,0,0,.55);padding:9px 10px 9px 12px;}
+#tip{font-size:20px;position:absolute;left:max(50%,min(50% + 170px,100vw - 300px));transform:translateX(-50%);bottom:calc(var(--bot) + 140px);width:min(560px,calc(100vw - 40px));display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:start;background:var(--plate);border:2px solid #000;box-shadow:var(--bevel),0 0 0 2px var(--amber),4px 4px 0 rgba(0,0,0,.55);padding:9px 10px 9px 12px;}
 #tip b{color:var(--amber);font-size:17px;letter-spacing:.08em;padding-top:2px}
 #tipX{color:var(--dim);font-weight:600;padding:0 4px}
 #tipX:hover{color:var(--text)}
@@ -193,27 +197,63 @@ button:focus-visible,.dose:focus-visible{outline:2px solid var(--amber);outline-
 @keyframes pageIn{from{opacity:0;clip-path:inset(0 0 100% 0)}to{opacity:1;clip-path:inset(0 0 0 0)}}
 @media (max-width:900px){
   #squadP{width:226px}
-  .agent{grid-template-columns:18px 1fr 60px;padding:4px 6px}
+  .view{height:56px}
+  .wn{display:none}
+  .wp{height:28px;justify-content:space-between}
+  .wp img{width:44px;height:20px}
   #contractP{width:210px}
   #doseP{width:180px}
   .dose{height:56px}
-  #log{width:calc(100vw - 40px);bottom:calc(var(--bot) + 150px)}
-  #actions{max-width:calc(100vw - 210px)}
   #lab{top:auto;bottom:calc(var(--bot) + 120px);max-height:50%}
 }
 @media (max-width:560px){
-  #squadP{width:auto;right:auto}
-  .agent{grid-template-columns:18px 64px 40px}
-  .agent .nm small{display:none}
-  #contractP{width:170px}
-  .obj{display:none}
   #doseP{display:none}
-  #actions{left:10px;right:10px;max-width:none;justify-content:flex-start}
-  .act{padding:5px 7px 4px}
   #hint{display:none}
 }
-@media (prefers-reduced-motion:reduce){#log div{transition:none}}
+@media (pointer:coarse){.wep b{display:none}}
+/* phones are played on their side. An upright one shows the whole game turned 90 degrees, and the player turns the phone */
+@media (max-width:640px) and (orientation:portrait){
+  :root{--top:6px;--bot:6px;--l:max(6px,env(safe-area-inset-top));--r:max(6px,env(safe-area-inset-bottom))}
+  #app{inset:auto;left:100vw;top:0;width:100vh;width:100dvh;height:100vw;transform-origin:0 0;transform:rotate(90deg)}
+}
+@media (max-height:500px) and (orientation:landscape){
+  :root{--top:6px;--bot:6px;--l:max(6px,env(safe-area-inset-left));--r:max(6px,env(safe-area-inset-right))}
+}
+@media (max-width:640px) and (orientation:portrait),(max-height:500px) and (orientation:landscape){
+  #squadP .ph,#contractP .ph,.lbl,#scanW span,#tip,.wn{display:none}
+  #deckM:not(.net){display:none}
+  /* one strip of chips and no live views: .view has no box here, so agentview measures nothing and renders nothing */
+  #squadP{left:var(--l);top:var(--top);width:min(410px,calc(100% - var(--l) - var(--r) - 238px));border:0;box-shadow:none;pointer-events:none}
+  #squad,.weps{pointer-events:auto;border:2px solid #000}
+  #squad{grid-template-columns:repeat(4,1fr)}
+  .agent{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:25px 7px;background:#000}
+  .view{display:contents}
+  .view .tag{position:static;grid-row:1/3;align-items:stretch;padding:0;font-size:0;background:none}
+  .view .tag b{display:flex;align-items:center;padding:0 5px;font-size:15px;color:var(--text)}
+  .view em{z-index:1;left:17px;top:0;bottom:auto;height:25px;padding:0 2px;font-size:15px;line-height:25px}
+  .hp{grid-column:2;grid-row:2;height:auto;border-top:0}
+  .hp::after{background:repeating-linear-gradient(90deg,transparent 0 6px,#000 6px 7px)}
+  .wp{grid-column:2;grid-row:1;height:auto;gap:2px;padding:0 3px 0 0;justify-content:space-between}
+  .wp img{width:32px;height:15px;flex-shrink:1;min-width:0}
+  .wp .wt{flex:none}
+  .wa{font-size:15px}
+  .weps{width:240px;padding:2px;border-top:0}
+  .wep{min-height:30px;padding:2px;display:grid;align-content:center;font-size:15px}
+  #contractP{right:var(--r);top:var(--top);width:230px;padding:0}
+  .obj{margin:0 0 2px;padding:4px 6px;gap:2px}
+  .obj li{font-size:17px;grid-template-columns:12px 1fr auto;gap:4px;line-height:1}
+  .obj li .num{font-size:17px}
+  .meter{margin:0;padding:3px 6px 4px}
+  .meter .row b{font-size:17px}
+  #log{margin-top:3px}
+  #log div{font-size:17px;padding:3px 6px 2px;border-left-width:4px}
+  #log div:nth-child(n+2){display:none}
+  #scanW,#scanW canvas{width:100px;height:100px}
+  #scanW{left:var(--l)}
+}
+@media (prefers-reduced-motion:reduce){#log div,#log div.bad{transition:none;animation:none}.agent.low .hp{animation:none}.hp u{transition:none}}
 </style>
+<link rel="stylesheet" href="/src/field.css">
 </head>
 <body>
 
@@ -223,50 +263,195 @@ button:focus-visible,.dose:focus-visible{outline:2px solid var(--amber);outline-
 
   <div id="hud" hidden>
     <section class="panel" id="squadP" aria-label="Squad">
-      <div class="ph"><span>Squad</span><small id="cryo">CRYO LINK</small></div>
+      <button class="ph" aria-label="Select all agents" aria-keyshortcuts="0"><span>Squad</span><small id="cryo"></small></button>
       <div id="squad"></div>
       <div class="weps" id="weps">
         <button class="wep" id="ws1"><b>Z</b><span>SLOT 1</span></button>
         <button class="wep" id="ws2"><b>X</b><span>SLOT 2</span></button>
         <button class="wep" id="wRel"><b>R</b>RELOAD</button>
         <button class="wep" id="wMed"><b>G</b>MEDIKIT</button>
+        <button class="wep touch" id="bAll">SQUAD</button>
+        <button class="wep touch" id="bFire" aria-label="Fire mode">FIRE</button>
       </div>
+      <button id="bCar" aria-keyshortcuts="F" hidden><kbd>F</kbd><span></span></button>
     </section>
-
+    <div id="touchZoom">
+      <button id="bZout" aria-label="Zoom out">−</button>
+      <button id="bZin" aria-label="Zoom in">+</button>
+    </div>
+    <div id="missionControls">
+      <button id="bPause" aria-keyshortcuts="Space"><kbd>SPC</kbd><span>Pause</span></button>
+      <button id="bMenu" aria-label="Mission options" aria-keyshortcuts="Escape" aria-haspopup="dialog">☰</button>
+    </div>
 
     <section class="panel" id="contractP" aria-label="Contract">
-      <div class="ph"><span id="cTitle">Contract</span><small id="clock" class="num">00:00</small></div>
+      <div class="ph"><span id="cTitle">Contract</span><button id="clock" class="num" title="Mission options (Esc)" aria-haspopup="dialog">00:00</button></div>
       <ul class="obj" id="objs"></ul>
       <div class="meter">
         <div class="row"><span class="lbl" id="mName">Heat</span><b id="tierName">CALM</b></div>
         <div class="bar heat"><i id="heatBar" style="width:0"></i><u id="t1" style="left:20%"></u><u id="t2" style="left:50%"></u><u id="t3" style="left:85%"></u></div>
       </div>
       <div class="meter" id="deckM">
-        <div class="row"><span class="lbl">Deck charges</span><span class="pipsH" id="deckPips"></span></div>
-        <div class="row"><span class="lbl">Trace</span><b id="traceNum" class="num">0%</b></div>
-        <div class="bar trace"><i id="traceBar" style="width:0"></i></div>
+        <div class="row" id="deckStock">
+          <span id="deckPips" aria-hidden="true"></span>
+          <span><b id="deckLeft"></b><span id="deckCapacity"></span> <span id="deckUnit"></span></span>
+        </div>
+        <div id="traceM" hidden>
+          <div class="row"><span class="lbl">Trace</span><b id="traceNum" class="num">0%</b></div>
+          <div class="bar trace"><i id="traceBar" style="width:0"></i></div>
+        </div>
+        <div id="traceNext"></div>
       </div>
+      <div id="log" aria-live="polite"></div>
     </section>
 
-    <div id="actions">
-      <button class="act touch" id="bAll">Squad</button>
-      <button class="act touch" id="bFire">Fire mode</button>
-      <button class="act" id="bPause"><kbd>SPC</kbd>Pause</button>
-      <button class="act" id="bHack"><kbd>H</kbd>Network</button>
-      <button class="act" id="bCar"><kbd>F</kbd>Vehicle</button>
-      <button class="act" id="bSnd"><kbd>M</kbd>Sound</button>
-      <button class="act" id="bAbort"><kbd>ESC</kbd>Abort</button>
-      <button class="act touch" id="bZin">Zoom +</button>
-      <button class="act touch" id="bZout">Zoom -</button>
-    </div>
     <div id="scanW" title="Scanner // click to look there"><canvas id="scan"></canvas><span>SCANNER</span></div>
-    <div id="log" aria-live="polite"></div>
-    <div id="pauseB" hidden>PAUSED // GIVE ORDERS, SPACE TO RESUME</div>
     <div id="tip" hidden><b>FIELD TIP</b><span id="tipT"></span><button id="tipX" aria-label="Close tip">X</button></div>
-    <div id="banner" hidden>NETWORK VIEW // CLICK AN UPLINK, THEN A NODE // H TO LEAVE</div>
+    <div id="lesson" hidden>
+      <span role="status" aria-atomic="true"></span>
+      <button id="skipLesson" aria-label="Skip tutorial" title="Skip tutorial">Skip</button>
+    </div>
+    <svg id="lessonLead" aria-hidden="true">
+      <defs><path id="lessonPath"/></defs>
+      <use class="under" href="#lessonPath"/>
+      <use href="#lessonPath"/>
+      <rect id="lessonEnd" x="-4" y="-4" width="8" height="8"/>
+    </svg>
+    <div id="wireWorld" aria-label="Wetwire network">
+      <div id="wirePins"></div>
+      <div id="wireTip" role="tooltip" hidden>
+        <div><span id="wireTipEffect"></span> <b id="wireTipValue"></b></div>
+        <div id="wireTipStats"><span id="wireTipCost"></span><span id="wireTipTrace"></span></div>
+      </div>
+      <section id="wireCard" aria-label="Node actions" hidden>
+        <button id="wireLink"><span>Connect</span><small></small></button>
+        <div id="wireRack">
+          <div id="wireRead">
+            <div id="wireEffect"><span id="wireOutcome"></span><span id="wireDuration"></span></div>
+            <div id="wireNumbers">
+              <span id="wireCost"></span>
+              <span id="wireTiming"><span id="wireUpload"></span> <b id="wireTime"></b></span>
+              <span id="wireRisk"></span>
+            </div>
+            <i id="wireProgress"></i>
+          </div>
+          <div id="wireModes"><button data-program="run"></button><button data-program="signal"></button><button data-program="splice"></button></div>
+          <div id="wireCommands">
+            <button id="wireBack">‹ Back</button>
+            <button id="wireMore" aria-label="More programs" aria-expanded="false">More</button>
+            <button id="wireExecute"></button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div id="commandBar">
+      <button id="recall" hidden></button>
+      <section id="wirePanel" aria-label="Network status" hidden>
+        <span id="wireStatus"></span>
+        <button id="wireDrop">UNLINK</button>
+      </section>
+      <div id="actions">
+        <button id="bHack" aria-keyshortcuts="H" aria-controls="wireWorld wirePanel">
+          <svg aria-hidden="true" viewBox="0 0 36 23" preserveAspectRatio="none" shape-rendering="crispEdges">
+            <!-- Brow, lower lid and cheek implant -->
+            <path fill="var(--shade)" d="M0 0h36v2h-4v3h-2v3h-2v6h3v3h-2v3h-4v3H0z"/>
+            <path fill="var(--mid)" d="M0 0h29v2h-4v2h-4v2h-7V5H8V4H3V3H0zM0 11h6v2h4v2h4v2h8v-1h4v-1h2v3h-3v2h-3v3H0z"/>
+            <path fill="var(--rim)" d="M0 0h19v1h-6v1h-3v1H5V2H0zM0 14h5v1h3v2h4v1h5v1H9v2H5v2H0zM19 18h4v-1h3v1h-2v1h-5z"/>
+            <path fill="var(--base)" d="M0 4h6v1h7v1h9V5h4V4h3V2h3v4h-3v2h-2v2h1v3h-3v2h-4v1h-9v-1H9v-2H6v-2H3V9H0zM0 18h4v-1h2v2H2v4H0zM9 23v-2h4v-2h2v3h-4v1zM25 22v-2h3v-2h2v3h-3v1z"/>
+            <path fill="var(--mid)" d="M5 8h6v1h8V8h5v1h-3v1H10V9H5z"/>
+            <!-- Sclera and mechanical iris -->
+            <path fill="#a0bed1" d="M7 10h6V9h10v1h2v1h1v2h-3v1H11v-1H9v-2H7z"/>
+            <path fill="#eafff8" d="M10 11h4v3h-2v-1h-2zM22 11h2v2h-2z"/>
+            <path fill="#04151f" d="M13 9h10v4h-1v1h-2v1h-5v-1h-1v-1h-1z"/>
+            <path fill="#42e5d3" d="M14 9h8v3h-1v1h-1v1h-4v-1h-1v-1h-1z"/>
+            <path fill="#03111a" d="M16 9h4v3h-1v1h-2v-1h-1z"/>
+            <path fill="#eafff8" d="M19 9h2v2h-2zM15 12h1v1h-1z"/>
+            <path fill="#74f6e1" d="M0 18h3v1H0zM5 17h1v1H5zM10 22h2v1h-2zM29 5h4v4h-1V6h-3z"/>
+          </svg>
+          <span class="wireLabel"><span class="exit">Exit </span>Wetwire</span>
+          <kbd>H</kbd>
+        </button>
+      </div>
+    </div>
     <div id="hint"></div>
   </div>
 
+  <dialog id="missionMenu" aria-labelledby="pauseTitle menuMission">
+    <header>
+      <h2 id="pauseTitle">Paused</h2>
+      <div id="menuMission"></div>
+    </header>
+    <div id="missionOptions">
+      <button id="closeMenu" autofocus>
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1h2v1h2v1h2v1h2v1h2v2h-2v1H8v1H6v1H4v1H2z"/></svg>
+        Resume <kbd>Esc</kbd>
+      </button>
+      <div class="soundRow">
+        <button id="bSnd" aria-label="Sound" aria-pressed="false">
+          <svg viewBox="0 0 12 12" aria-hidden="true">
+            <path d="M0 4h2V3h1V2h1V1h2v10H4v-1H3V9H2V8H0z"/>
+            <path class="audible" d="M7 4h1v1h1v2H8v1H7zM9 2h1v1h1v1h1v4h-1v1h-1v1H9V8h1V4H9z"/>
+            <path class="muted" d="M7 4h2v1h1V4h2v2h-1v1h1v2h-2V8H9v1H7V7h1V6H7z"/>
+          </svg>
+          Sound
+        </button>
+        <input id="volume" type="range" min="0" max="100" step="1" aria-label="Volume">
+        <output for="volume" id="soundLevel"></output>
+      </div>
+      <div class="missionActions">
+        <button id="bRestart">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M0 1h1v1h1v1h1V2h1V1h5v1h2v2h1v5h-1v1h-1v1H4v-1H2V8h2v1h5V8h1V4H9V3H5v1H4v1h1v1H0z"/></svg>
+          Restart
+        </button>
+        <button id="bAbort">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M0 1h7v2H2v6h5v2H0zM4 5h5V3h1v1h1v1h1v2h-1v1h-1v1H9V7H4z"/></svg>
+          Abort
+        </button>
+      </div>
+    </div>
+    <div id="missionConfirm" hidden>
+      <div id="confirmTitle"></div>
+      <p id="confirmNote"></p>
+      <div class="confirmActions">
+        <button id="confirmAction"></button>
+        <button id="cancelAction">Cancel <kbd>Esc</kbd></button>
+      </div>
+    </div>
+    <aside id="controlGuide" aria-label="Controls">
+      <dl class="keyGuide">
+        <dt>Left click</dt><dd>Select or move</dd>
+        <dt>Double click</dt><dd>Run</dd>
+        <dt>Right click</dt><dd>Attack</dd>
+        <dt>1–4 / 0</dt><dd>Agent / squad</dd>
+        <dt>Shift</dt><dd>Queue order</dd>
+        <dt>Backspace</dt><dd>Undo last order</dd>
+        <dt>Space</dt><dd>Pause and plan</dd>
+      </dl>
+      <dl class="keyGuide">
+        <dt>H</dt><dd>Wetwire</dd>
+        <dt>F</dt><dd>Enter / exit vehicle</dd>
+        <dt>V</dt><dd>Hold / return fire</dd>
+        <dt>Z / X</dt><dd>Switch weapon</dd>
+        <dt>R / G</dt><dd>Reload / medikit</dd>
+      </dl>
+      <dl class="keyGuide">
+        <dt>WASD</dt><dd>Pan</dd>
+        <dt>Q / E</dt><dd>Rotate</dd>
+        <dt>Wheel</dt><dd>Zoom</dd>
+      </dl>
+      <dl class="touchGuide">
+        <dt>Tap</dt><dd>Select or move</dd>
+        <dt>Double tap</dt><dd>Run</dd>
+        <dt>Drag</dt><dd>Pan</dd>
+        <dt>+ / −</dt><dd>Zoom</dd>
+        <dt>Squad</dt><dd>Select all</dd>
+        <dt>Fire</dt><dd>Tap a target</dd>
+        <dt>Weapon</dt><dd>Tap again to hold fire</dd>
+        <dt>Pause</dt><dd>Plan orders</dd>
+        <dt>Wetwire</dt><dd>Tap an uplink</dd>
+      </dl>
+    </aside>
+  </dialog>
   <section class="panel" id="lab" hidden aria-label="Pixel lab">
     <div class="ph"><span>Pixel lab</span><small id="fps" class="num">-- FPS</small></div>
     <div class="lrow"><label for="lScale">Pixel size</label><input id="lScale" type="range" min="0" max="8" step="1" value="0"><output id="vScale">auto</output></div>
@@ -284,11 +469,7 @@ button:focus-visible,.dose:focus-visible{outline:2px solid var(--amber);outline-
   </section>
 
   <div class="screen" id="termS">
-    <div class="bezel">
-      <div class="glass" id="glass"><canvas id="crt"></canvas></div>
-      <div class="badge">Kessel Co. // MU-7 video terminal</div>
-      <div class="led"></div>
-    </div>
+    <div id="glass"><canvas id="crt"></canvas></div>
   </div>
   <div id="fatal" hidden></div>
 </div>

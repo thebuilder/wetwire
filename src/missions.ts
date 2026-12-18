@@ -1,4 +1,4 @@
-import { $, R, Rpick, Rr, angDiff, clamp, lerp } from './core';
+import { $, U, R, Rpick, Rr, angDiff, lerp } from './core';
 import { WORLD } from './world_head';
 import { pedPos, randomPed } from './layout';
 import { spawnP } from './models';
@@ -15,15 +15,15 @@ export const SCRIPTS: any = {};
 MISSIONS.push(
   { id: 'warrens', code: '0419', title: 'The Warrens', region: 'Harrow Bay // the Warrens', world: 'city', level: 'warrens', weather: 'rain', reward: 16000, max: 4, need: 'varga', unlock: 'flamer',
     spot: 'boss', spotLabel: 'WIRE', targetMsg: 'TARGET: WIRE ODUYA // THE DEN, CENTRE OF THE WARRENS', killMsg: 'WIRE ODUYA IS DEAD', extractMsg: 'GET TO THE PICKUP LOT',
-    brief: 'Jax "Wire" Oduya runs the Warrens crews and sells Kessel agent locations to Meridian. He holds court in a walled den at the heart of the slum. Kill him, then reach the pickup lot. The police never come in here, but every lane belongs to his gangs.',
-    intel: ['Gangers carry *Uzis*, *shotguns* and a couple of *flamers*', 'The den has *one gate*, facing south', 'Fuel *drums* everywhere. One stray shot and the lane burns', 'No police here. *Heat* does not matter', 'Shooting wakes the slum: *more crews* come running', 'Reward: Wire\'s *flamer* stock goes to your armoury'],
-    threat: 'Gang crews with *Uzis*, *shotguns* and *flamers*',
+    brief: 'Kill *Wire Oduya* in the walled den at the centre of the Warrens. He bolts when the crews mobilise. Reach the pickup lot.',
+    intel: ['Watch for *flamers* in the lanes', '*Pirate Tap* triggers a flash at the west breach', 'Stray shots ignite *fuel drums*', 'No police. Heat has no effect', 'Gunfire draws *more crews*', 'Kill Wire to unlock the *flamer*'],
+    threat: 'Gangs with Uzis, shotguns and flamers',
     win: 'Wire is dead and the Warrens have gone quiet. His flamers are on our shelves.', fail: 'Wire slipped away into the Warrens. No fee.' },
-  { id: 'airfield', code: '0421', title: 'Chairman Okonkwo', region: 'Meridian airfield', world: 'city', level: 'airfield', weather: 'clear', reward: 24000, max: 4, need: 'warrens',
+  { id: 'airfield', code: '0421', title: 'Chairman Okonkwo', region: 'Meridian airfield', world: 'city', level: 'airfield', weather: 'clear', reward: 20000, max: 4, need: 'bridge',
     spot: 'target', spotLabel: 'OKONKWO', targetMsg: 'TARGET: CHAIRMAN OKONKWO // TERMINAL, THEN THE VTOL PAD', killMsg: 'CHAIRMAN OKONKWO IS DEAD', extractMsg: 'GET TO THE PICKUP PAD WEST OF THE TERMINAL',
-    brief: 'Meridian\'s chairman leaves the city tonight. His VTOL lifts off from the airfield apron in a few minutes. Kill him before it does, then reach the Kessel pickup pad west of the terminal.',
-    intel: ['He walks from the *terminal* to the *VTOL* at about *2:00*. Trouble makes him run sooner', 'Hack the *control tower* for a *ground stop*: the VTOL is held 60 seconds', 'The VTOL is *armoured*. *Rockets* and *fire* work. A *military hack* grounds it', 'The *fuel farm* east of the terminal goes up in a chain', 'Four *sentry turrets* ring the pad. Cameras watch the terminal front'],
-    threat: 'Meridian security with *lasers*, four *sentry turrets*, cameras',
+    brief: 'Kill *Chairman Okonkwo* before takeoff. Extract west of the terminal.',
+    intel: ['Out at *0:45*, boards at *2:00*. Alarms rush him', 'Hack the *control tower* to delay takeoff *60s*', 'Use *rockets*, fire or a military hack against the armoured VTOL', 'Chain reaction at the *east fuel farm*', 'Turrets cover the *pad*. Cameras face the terminal entrance'],
+    threat: 'Meridian laser teams, four turrets and cameras',
     win: 'Okonkwo is dead on his own runway. Meridian is leaderless.', fail: 'The VTOL cleared the city. Okonkwo is out of reach.' },
 );
 const GANG = [[0.3, 0.08, 0.06], [0.22, 0.2, 0.08], [0.12, 0.12, 0.14], [0.35, 0.22, 0.05]];
@@ -34,8 +34,15 @@ SCRIPTS.warrens = {
   setup(def, L) {
     for (const p of people) if (p.kind === 'civ') { p.color = Rpick([[0.22, 0.16, 0.1], [0.14, 0.15, 0.16], [0.25, 0.08, 0.06], [0.1, 0.16, 0.14], [0.2, 0.2, 0.12]]); }
     const D = WORLD.den;
-    setTarget(ganger(D.boss[0], D.boss[1], 'uzi', { boss: true, hp: 220, maxHp: 220, mag: 50, color: [0.45, 0.08, 0.3], coat: 2, scale: 1.12, yaw: 0, postYaw: 0 }));
-    D.posts.forEach(([x, z], i) => ganger(x, z, i < 2 ? 'flamer' : i % 2 ? 'shotgun' : 'uzi', { yaw: Rr(-1, 1), postYaw: Rr(-1, 1) }));
+    WORLD.nodes.push({type:'control',level:'civil',x:99,z:116,y:1.2,label:'DEN FLOODLIGHTS',action:'FLASH',fx:'BLIND DEN GUARDS',duration:'10s',
+      onHack(){
+        for(const p of people) if(!p.dead && p.fac==='corp' && Math.hypot(p.x-110,p.z-118)<19) p.stun=10;
+        for(const l of WORLD.lights) if(Math.hypot(l.x-110,l.z-118)<19) l.off=10;
+        say('DEN BLINDED // 10S','');
+      }});
+
+    setTarget(ganger(D.boss[0], D.boss[1], 'uzi', { boss: true, holdPost:true, hp: 220, maxHp: 220, mag: 50, color: [0.45, 0.08, 0.3], coat: 2, scale: 1.12, yaw: 0, postYaw: 0 }));
+    D.posts.forEach(([x, z], i) => ganger(x, z, i < 2 ? 'flamer' : i % 2 ? 'shotgun' : 'uzi', { tactical:i>=2, yaw: Rr(-1, 1), postYaw: Rr(-1, 1) }));
     for (let i = 0; i < 12; i++) {
       const g = spawnCiv(); const w = Rpick(['uzi', 'shotgun', 'pistol', 'uzi']);
       Object.assign(g, { kind: 'militia', fac: 'corp', state: 'patrol', walker: true, weapon: w, mag: WEAPONS[w].mag, armed: 1, color: Rpick(GANG), rim: [1, 0.55, 0.15], coat: 1, umb: 0, hp: 60, maxHp: 60, speed: 1.2, skin: Rpick(SKINS) });
@@ -44,12 +51,27 @@ SCRIPTS.warrens = {
     MS.objs = [{ id: 'kill', text: 'Kill Jax "Wire" Oduya', st: 'open' }, { id: 'out', text: 'Reach the pickup lot', st: 'open' }];
   },
   update(dt) {
-    if (MS.gangCalled) return;
+    if (MS.gangCalled) {
+      if (!target.dead && MS.objs[0].st === 'open' && time >= MS.boltAt) {
+        if (!MS.bolting) {
+          MS.bolting=true;
+          target.path = findPath(target.x,target.z,112,113.5);
+          say('WIRE IS MAKING FOR THE BUNKER','warn');
+        }
+        if (target.path?.length) followPath(target,2.4,dt);
+        if (time >= MS.boltAt+12) {
+          setObj('kill','fail'); U.uPad.value=1;
+          people.splice(people.indexOf(target),1);
+          target.dead=true;
+        }
+      }
+      return;
+    }
     if (people.some((p) => !p.dead && p.fac === 'corp' && p.alerted)) {
       MS.gangT = (MS.gangT || 0) + dt;
       if (MS.gangT > 8) {
-        MS.gangCalled = true; const sc = squadCenter();
-        for (let i = 0; i < 6; i++) {
+        MS.gangCalled = true; MS.boltAt=time+52; const sc = squadCenter();
+        for (let i = 0; i < 4; i++) {
           let seg, s0, k = 0; do { [seg, s0] = randomPed(); k++; } while (k < 20 && Math.hypot(pedPos(seg, s0)[0] - sc[0], pedPos(seg, s0)[1] - sc[1]) < 45);
           const pp = pedPos(seg, s0), g = ganger(pp[0], pp[1], i === 0 ? 'flamer' : Rpick(['uzi', 'shotgun']), {}); alertNpc(g, sc[0], sc[1], 'heard');
         }
@@ -63,13 +85,21 @@ SCRIPTS.warrens = {
 const WALK_AT = 120, BOARD_WAIT = 16, RUSH_WAIT = 6;
 SCRIPTS.airfield = {
   setup(def, L) {
-    WORLD.nodes.find((n) => n.type === 'ctower').onHack = () => { if (MS.groundStop) return; MS.groundStop = 60; say('CONTROL TOWER // GROUND STOP ISSUED, VTOL HELD 60S', ''); };
+    if (SAVE.ops?.tap) {
+      const tap=WORLD.uplinks.find(u=>u.label==='SERVICE BOX');
+      tap.label='TAP 7'; tap.r=95;
+      for(const c of WORLD.cams) c.off=120;
+    }
+    WORLD.nodes.find((n) => n.type === 'ctower').onHack = () => { if (MS.groundStop > 0) return; MS.groundStop = 60; say('CONTROL TOWER // GROUND STOP ISSUED, VTOL HELD 60S', ''); };
     for (const p of people) if (p.kind === 'civ') { p.color = Rpick([[0.6, 0.3, 0.04], [0.5, 0.45, 0.04], [0.2, 0.2, 0.22]]); p.umb = 0; p.rim = [0, 0, 0]; }
     const [px, pz] = WORLD.pad;
     MS.vtol = mkCarAt('vtol', px, pz, Math.PI / 2, { color: [0.12, 0.12, 0.14], glow: [1, 0.3, 0.55], hp: 520, maxHp: 520, armor: { bullet: 0.12, shot: 0.1, beam: 0.45, blast: 1 } });
     const d = WORLD.door, sx = d.x + d.n[0] * 2.2, sz = d.z + d.n[1] * 2.2;
     setTarget(mkPerson({ kind: 'chairman', fac: 'corp', state: 'wait', x: sx, z: sz, yaw: Math.PI, hp: 90, maxHp: 90, color: [0.85, 0.85, 0.88], skin: SKINS[3], rim: [1, 0.3, 0.55], coat: 2, scale: 1.04 }));
     for (const off of [[-1.5, 1.0], [1.5, 1.0]]) mkPerson({ kind: 'corp', fac: 'corp', state: 'escort', guard: target, goff: off, x: sx + off[0], z: sz + off[1], hp: 150, maxHp: 150, weapon: 'corprifle', mag: 99, color: [0.55, 0.55, 0.6], skin: [0.2, 0.2, 0.22], rim: [1, 0.3, 0.55], coat: 2, armed: 1, scale: 1.08 });
+    // The party is inside until the flight call or a security alert.
+    MS.inside=people.splice(people.indexOf(target),3);
+    setTarget({x:sx,z:sz,marker:'TERMINAL'});
     for (const [dx, dz] of [[-24, -14], [24, -14], [-26, 16], [26, 16], [0, -22]]) mkPerson({ kind: 'corp', fac: 'corp', state: 'post', x: px + dx, z: pz + dz, postX: px + dx, postZ: pz + dz, yaw: Math.atan2(-dx, -dz), postYaw: Math.atan2(-dx, -dz), hp: 150, maxHp: 150, weapon: 'corprifle', mag: 99, color: [0.55, 0.55, 0.6], skin: [0.2, 0.2, 0.22], rim: [1, 0.3, 0.55], coat: 2, armed: 1, scale: 1.08 });
     const fuel = mkCarAt('truck', px + 8.5, pz + 5, 0, { color: [0.75, 0.6, 0.1], glow: [1, 0.6, 0.2], hp: 200, maxHp: 200 });
     fuel.fuel = true;
@@ -77,7 +107,7 @@ SCRIPTS.airfield = {
     MS.objs = [{ id: 'kill', text: 'Kill Chairman Okonkwo', st: 'open' }, { id: 'out', text: 'Reach the pickup pad', st: 'open' }];
   },
   update(dt) {
-    const v = MS.vtol, p = target;
+    const v = MS.vtol;
     if (MS.groundStop > 0) MS.groundStop -= dt;
     const held = MS.groundStop > 0 || (v && v.stall > 0);
     if (!held) MS.ct += dt;
@@ -87,6 +117,16 @@ SCRIPTS.airfield = {
     if (alerted && !MS.resp) MS.resp = time + 6;
     if (MS.resp && time > MS.resp && !MS.resp1) { MS.resp1 = true; spawnCorp(4); MS.resp2 = time + 45; }
     if (MS.resp2 && time > MS.resp2) { MS.resp2 = 0; spawnCorp(3); }
+    if (MS.inside) {
+      const text='Okonkwo exits · '+Math.max(0,Math.ceil(45-time))+'s';
+      if(MS.objs[0].text!==text) { MS.objs[0].text=text; renderObjs(); }
+      if (!alerted && time < 45 && !agents.some(a=>!a.dead && a.armed && Math.hypot(a.x-target.x,a.z-target.z)<18)) return;
+      people.push(...MS.inside);
+      setTarget(MS.inside[0]);
+      MS.inside=null;
+      say('OKONKWO AT THE TERMINAL','warn');
+    }
+    const p=target;
     if (!p || p.dead || MS.objs[0].st !== 'open') return;
     // the chairman bolts if shooting starts nearby or armed agents get close
     if (!MS.rush && (alerted || (time - lastCombat < 1.5 && Math.hypot(p.x - squadCenter()[0], p.z - squadCenter()[1]) < 50) || agents.some((a) => !a.dead && a.armed && Math.hypot(a.x - p.x, a.z - p.z) < 16))) {
@@ -124,33 +164,5 @@ export function updateChairman(p, dt) {
   }
 }
 
-/* ================================================================ territory: every finished contract wins a district that pays tax
-   between missions. Tax too hard and unrest builds until the district revolts and has to be retaken. */
-export const TERR = {
-  compound: { name: 'Kessel outskirts', pop: 18, r: [4, 6, 30, 26] },
-  halden:   { name: 'Meridian campus', pop: 40, r: [36, 4, 30, 24] },
-  varga:    { name: 'Sector 9', pop: 85, r: [36, 32, 30, 30] },
-  warrens:  { name: 'The Warrens', pop: 70, r: [4, 36, 30, 34] },
-  courier:  { name: 'Harbour docks', pop: 55, r: [36, 66, 34, 28] },
-  airfield: { name: 'Meridian airfield', pop: 35, r: [70, 10, 26, 46] },
-};
-export const TAX_FAIR = 18;
-export function terrOf(id) { SAVE.terr = SAVE.terr || {}; if (SAVE.done[id] && !SAVE.terr[id]) SAVE.terr[id] = { tax: 15, unrest: 0, revolt: false }; return SAVE.terr[id] || null; }
-export const taxIncome = (id) => { const t = terrOf(id); return t && !t.revolt ? Math.round(TERR[id].pop * t.tax * 1.2) : 0; };
-/* called from settle(): collect taxes, move unrest, start or end revolts */
-export function settleTerritory(res, add, rows) {
-  if (res === 'abort') return;
-  const def = MS.def, t0 = terrOf(def.id);
-  if (res === 'win' && t0 && t0.revolt) { t0.revolt = false; t0.unrest = 25; rows.push(['District retaken // ' + TERR[def.id].name, 0]); }
-  let inc = 0;
-  for (const id in TERR) {
-    const t = terrOf(id); if (!t) continue;
-    if (!t.revolt) inc += taxIncome(id);
-    if (t.revolt) continue;
-    t.unrest = clamp(t.unrest + (t.tax - TAX_FAIR) * 1.6, 0, 100);
-    if (t.unrest >= 100) { t.revolt = true; rows.push(['REVOLT // ' + TERR[id].name + ' stops paying', 0]); }
-  }
-  if (inc) add('Territory taxes', inc);
-}
 export const intelCost = (m) => Math.round(m.reward * 0.07 / 100) * 100;
 export const hasIntel = (m) => !!(m.id === 'compound' || SAVE.done[m.id] || (SAVE.intel && SAVE.intel[m.id]));

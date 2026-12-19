@@ -1,5 +1,5 @@
-import { $, CFG, ZOOMS, clamp, glCanvas } from './core';
-import { AU, DPR, PITCH, PPU, S, camT, camYaw, camYawTo, groundAt, setCamYawTo, setSound, sfx, toScreen } from './engine';
+import { $, CFG, clamp, glCanvas } from './core';
+import { AU, DPR, PITCH, PPU, S, SH, SW, camT, camYaw, camYawTo, groundAt, manualView, pinchView, setCamYawTo, setSound, setZoomStop, sfx, toScreen } from './engine';
 import { agents, fireMode, hackOn, lastKey, lastKeyT, selected, setLastKey, setLastKeyT, setSelected, state } from './setup';
 import { hackables } from './sim';
 import { executeWire, pickWire, selectWire } from './wirepanel';
@@ -24,23 +24,58 @@ export function edgeScroll(): [number, number] {
   const [x, y] = cursor, M = 6;
   return [x < M ? -1 : x >= innerWidth - M ? 1 : 0, y < M ? 1 : y >= innerHeight - M ? -1 : 0];
 }
+type Finger = { id: number; x: number; y: number };
+function startPinch(a: Finger, b: Finger) {
+  const span = Math.max(1, Math.hypot(a.x-b.x, a.y-b.y));
+  const cx = (a.x+b.x-SW)/2, cy = (a.y+b.y-SH)/2;
+  const origin = camT.clone(), scale = S * PPU, startView = manualView;
+  pinchView(startView);
+  zoomPivot = null;
+  lastClick.t = 0;
+  return { a, b, move(id: number, x: number, y: number) {
+    const finger = id === a.id ? a : id === b.id ? b : null;
+    if (!finger) return;
+    finger.x = x; finger.y = y;
+    const view = pinchView(startView * Math.hypot(a.x-b.x, a.y-b.y) / span);
+    // Keep the ground under the initial midpoint beneath the moving midpoint,
+    // including when the zoom limit has been reached and only pan remains.
+    const ratio = startView / view;
+    const dx = (cx - (a.x+b.x-SW)/2 * ratio) / scale;
+    const dy = (cy - (a.y+b.y-SH)/2 * ratio) / (scale * Math.sin(PITCH));
+    const cos = Math.cos(camYaw), sin = Math.sin(camYaw);
+    camT.x = origin.x + cos*dx + sin*dy;
+    camT.z = origin.z + cos*dy - sin*dx;
+  }};
+}
+let pinch: ReturnType<typeof startPinch> | null = null;
 glCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
-glCanvas.addEventListener('pointerdown', (e) => {
+function pointerDown(e: PointerEvent) {
   if (state !== 'play' && state !== 'won' && state !== 'lost') return;
+  if (pinch) return;
   glCanvas.setPointerCapture(e.pointerId);
-  const x = e.offsetX * DPR, y = e.offsetY * DPR;
-  ptr = { id: e.pointerId, b: e.button, x0: x, y0: y, x, y, drag: false, touch: isTouch(e), cam0: camT.clone() };
+  const rect = glCanvas.getBoundingClientRect();
+  const x = (e.clientX-rect.left) * DPR, y = (e.clientY-rect.top) * DPR;
+  if (isTouch(e) && ptr?.touch) {
+    pinch = startPinch(ptr, {id:e.pointerId,x,y});
+    ptr = null;
+    return;
+  }
+  const pin = (e.target as Element).closest('.wirePin');
+  ptr = { id: e.pointerId, b: e.button, x0: x, y0: y, x, y, drag: false, touch: isTouch(e), cam0: camT.clone(), pin };
   mouse = [x, y];
   if (e.button === 2 && state === 'play' && !hackOn) {
     const ent = pickEntity(x, y, 14);
     if (paused || e.shiftKey || ent && ent.kind !== 'agent') { cmdAttack(x, y, e.shiftKey); ptr.done = true; }
     else { holdFire = true; ptr.done = true; }
   }
-});
+}
+glCanvas.addEventListener('pointerdown', pointerDown);
+$('#wirePins').addEventListener('pointerdown', (e: PointerEvent) => { if (isTouch(e)) pointerDown(e); });
 glCanvas.addEventListener('pointerleave', () => { fieldPointer = false; });
 glCanvas.addEventListener('pointermove', (e) => {
   fieldPointer = e.pointerType === 'mouse';
   const x = e.offsetX * DPR, y = e.offsetY * DPR; mouse = [x, y];
+  if (pinch) { pinch.move(e.pointerId,x,y); return; }
   if (!ptr || ptr.id !== e.pointerId) return;
   ptr.x = x; ptr.y = y;
   if (Math.hypot(x - ptr.x0, y - ptr.y0) > 8 * DPR) ptr.drag = true;
@@ -51,6 +86,15 @@ glCanvas.addEventListener('pointermove', (e) => {
   }
 });
 glCanvas.addEventListener('pointerup', (e) => {
+  if (pinch) {
+    const {a,b} = pinch;
+    if (e.pointerId !== a.id && e.pointerId !== b.id) return;
+    const finger = e.pointerId === a.id ? b : a;
+    // Continue panning with the remaining finger. Neither release is a tap.
+    ptr = { ...finger, x0:finger.x, y0:finger.y, cam0:camT.clone(), touch:true, drag:true, done:true };
+    pinch = null;
+    return;
+  }
   if (!ptr || ptr.id !== e.pointerId) return;
   const p = ptr; ptr = null;
   if (p.b === 2) holdFire = false;
@@ -65,6 +109,7 @@ glCanvas.addEventListener('pointerup', (e) => {
   }
   if (hackOn) {
     if (p.b === 2) { setHack(false); return; }
+    if (p.pin) { p.pin.click(); return; }
     selectWire(pickWire(p.x,p.y,hackables(),p.touch));
     return;
   }
@@ -88,8 +133,9 @@ glCanvas.addEventListener('pointerup', (e) => {
   lastClick = dbl ? { t: 0, x: 0, y: 0 } : { t: now, x: p.x, y: p.y };
   const tw = towerUnder(p.x, p.y), g = tw ? [tw.x, tw.z] : groundAt(p.x, p.y); cmdMove(g[0], g[1], dbl, e.shiftKey, [p.x,p.y]);
 });
-glCanvas.addEventListener('pointercancel', () => { ptr = null; holdFire = false; });
-window.addEventListener('blur', () => { fieldPointer = false; holdFire = false; keys.clear(); cursor = null; });
+function cancelPointers() { ptr = null; pinch = null; holdFire = false; }
+glCanvas.addEventListener('pointercancel', cancelPointers);
+window.addEventListener('blur', () => { cancelPointers(); fieldPointer = false; keys.clear(); cursor = null; });
 function wheelZoom(e: WheelEvent) {
   e.preventDefault();
   // Pixel deltas include fine trackpad movement. Line/page wheels use detents.
@@ -100,8 +146,7 @@ glCanvas.addEventListener('wheel', wheelZoom, { passive: false });
 $('#wirePins').addEventListener('wheel', wheelZoom, { passive: false });
 export let zoomPivot: [number, number] | null = null;
 export function zoom(d: number, at: [number, number] | null = null) {
-  CFG.zoom = clamp(CFG.zoom + d, 0, ZOOMS.length - 1);
-  $('#lZoom').value = CFG.zoom;
+  setZoomStop(CFG.zoom + d);
   zoomPivot = null;
   if (!at) return;
   // Wheel events can originate on a network pin. Always use the game
@@ -125,7 +170,7 @@ export function selectAll() {
 }
 function centerOn(list) { if (!list.length) return; let x = 0, z = 0; for (const a of list) { x += a.inCar ? a.inCar.x : a.x; z += a.inCar ? a.inCar.z : a.z; } camT.x = x / list.length; camT.z = z / list.length; }
 function showOptions() {
-  ptr = null; holdFire = false; cursor = null; keys.clear();
+  cancelPointers(); cursor = null; keys.clear();
   openMenu();
 }
 $('#bMenu').onclick = $('#clock').onclick = showOptions;

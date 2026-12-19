@@ -9,8 +9,8 @@ export default async ({ page, ev, expect, shot }) => {
   expect(await page.isVisible('#bPause:not(.on)') && await page.textContent('#bPause span')==='Pause', 'practice starts live with pause available');
   await click('#bPause');
   const frozen = await ev(()=>window.__wetwire.missionT);
-  await page.waitForFunction(()=>window.__wetwire.MS.rainDrift>0);
-  expect(await ev(()=>window.__wetwire.missionT)===frozen && await page.textContent('#bPause span')==='Resume', 'rain drifts while tactical time stops');
+  await page.waitForTimeout(250);
+  expect(await ev(()=>window.__wetwire.missionT)===frozen && await page.textContent('#bPause span')==='Resume', 'pause holds the clock');
   const initial = await roster();
   await press('1');
   expect(initial === await roster(), 'selecting one agent leaves all rows in place');

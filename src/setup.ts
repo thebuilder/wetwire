@@ -349,7 +349,7 @@ export function restartMission(checkpoint) {
 export function startMission(def, guided = false) {
   setPause(false);
   const checkpoint = { def, guided, company: structuredClone(SAVE) };
-  MS = { def, checkpoint, rainDrift: 0, objs: [], captured: [], ledger: [] };
+  MS = { def, checkpoint, objs: [], captured: [], ledger: [] };
   clearMission();
   loadWorld(def.level, def.weather);
   for (const n of WORLD.nodes) { n.cd = 0; n.patched = 0; }

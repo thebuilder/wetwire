@@ -193,7 +193,7 @@
 #hud .agent.ordered.sel .tag b { background:var(--route-color); color:var(--ink) }
 #hud:not(.wired) #wireWorld { display:none }
 #wireWorld { position:absolute; inset:0; pointer-events:none; font:18px/1 var(--f-px); color:var(--teal) }
-#wirePins { position:absolute; inset:0; isolation:isolate }
+#wirePins { position:absolute; inset:0; isolation:isolate; touch-action:none }
 .wirePin {
   position:absolute; top:-19px; left:-19px; width:38px; height:38px;
   pointer-events:auto; background:#031714; border:1px solid var(--pin);
@@ -299,11 +299,14 @@
   border-right:0; margin-right:0; background:none; box-shadow:none;
 }
 @media (pointer:coarse) {
-  #missionControls button,#touchZoom button { display:flex; min-height:38px }
+  #missionControls button,#touchZoom button { display:flex; justify-content:center; min-height:44px; touch-action:manipulation }
+  #missionControls #bMenu { width:44px; padding:0; font-size:22px }
   #hud .wep.touch { display:flex }
   #hud #bFire.on { background:#52202c; color:#ffb6c5 }
   #touchZoom { position:absolute; display:flex; bottom:var(--bot); left:202px; gap:4px }
-  #touchZoom button { width:42px; justify-content:center; font-size:24px }
+  #touchZoom button { width:44px; font-size:24px }
+  #touchZoom button:disabled { color:var(--line) }
+  #touchZoom button:enabled:active,#missionControls button:active { background:#173832 }
   #hud kbd,#hud .wep b,#missionMenu kbd { display:none }
   #hud #weps { grid-template-columns:repeat(auto-fit,minmax(54px,1fr)) }
   #hud #bCar { min-height:40px }
@@ -315,10 +318,16 @@
   #missionControls kbd { display:none }
   #hud.wired #commandBar { max-width:calc(100% - var(--l) - var(--r) - 213px) }
   #hud #squadP { background:none; border:none; box-shadow:none }
-  #touchZoom { bottom:calc(var(--bot) + 42px); left:calc(var(--l,6px) + 108px) }
+  #touchZoom { bottom:calc(var(--bot) + 52px); left:calc(var(--l,6px) + 108px) }
   #hud #weps { width:min(288px,86%) }
   #hud #bAll { order:4 }
   #hud #bCar { min-height:34px; top:calc(100% + 2px) }
+}
+@media (pointer:coarse) and (max-height:500px),(pointer:coarse) and (max-width:640px) and (orientation:portrait) {
+  #missionControls,#touchZoom { width:128px; height:48px }
+  #touchZoom button,#missionControls #bPause,#missionControls #bMenu { flex:1; padding:0; gap:4px }
+  #commandBar { --btn:48px }
+  #hud.wired #commandBar { max-width:calc(100% - var(--l) - var(--r) - 242px) }
 }
 @media (min-height:501px) and (min-width:641px) and (max-width:780px){
   #missionControls { left:calc(50% - 24px) }
@@ -454,13 +463,20 @@
   #hud #contractP { top:calc(var(--top) + 84px); width:calc(100% - var(--l) - var(--r) - 116px) }
   #hud.wired #contractP { top:var(--top); width:196px }
   #hud #bCar { font-size:16px; max-width:110px }
-  #hud #scanW,#scanW canvas { width:86px; height:86px }
-  #missionControls,#touchZoom { left:calc(var(--l) + 92px) }
+  #hud #scanW,#scanW canvas { width:92px; height:92px }
+  #missionControls,#touchZoom { left:calc(var(--l) + 98px); height:44px }
+  #touchZoom { bottom:calc(var(--bot) + 48px) }
+  #commandBar { --btn:44px }
   #hud.wired #missionControls { left:var(--l) }
-  #hud.wired #commandBar { max-width:calc(100% - var(--l) - var(--r) - 100px) }
-  #actions #bHack { width:clamp(110px,36vw,144px); --eye:40px }
+  #hud.wired #commandBar { max-width:calc(100% - var(--l) - var(--r) - 134px) }
+  #actions #bHack { width:clamp(110px,100vw - 244px,144px); --eye:40px }
   #bHack .wireLabel { font-size:20px }
   #missionControls button { padding-inline:5px }
+}
+@media (pointer:coarse) and (max-width:355px) and (orientation:portrait) {
+  #missionControls,#touchZoom { width:92px }
+  #bPause span { position:absolute; clip-path:inset(50%); min-width:0 }
+  #hud.wired #commandBar { max-width:calc(100% - var(--l) - var(--r) - 98px) }
 }
 @media (max-width:750px),(max-height:380px) {
   #controlGuide { padding:10px; font-size:17px; gap:8px }

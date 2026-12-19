@@ -61,7 +61,6 @@ function renderFrame() {
   U.uCompound.value = compound ? 1 : 0;
   U.uDock.value = docks ? 1 : 0;
   U.uWireTime.value = REDUCED ? 0 : time;
-  U.uRainTime.value = time + (MS?.rainDrift || 0);
   U.uTime.value = time; U.uRain.value = CFG.rain * WX.rain * (1 - hackT);
   uploadLights(); uploadPeople(); uploadCars(); uploadFX();
   drawGrids(renderGrid);
@@ -115,8 +114,6 @@ function frame(now) {
   const playing = state === 'play' || state === 'won' || state === 'lost';
   if (playing) {
     if (dt > 0) { step(dt); noiseTick(dt); }
-    // Let only precipitation drift during tactical pause. Keep the offset on resume.
-    else if (paused && !REDUCED) MS.rainDrift += rdt * .12;
     tipTick(rdt);
     const sp = 26 * rdt * (10 / VIEW);
     const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), rx = Math.cos(camYaw), rz = -Math.sin(camYaw);

@@ -47,11 +47,30 @@ export function mkSceneRT(w, h) {
   depth.minFilter = depth.magFilter = THREE.NearestFilter;
   return Object.assign(mrt, {depthTexture: depth});
 }
-let fieldPPU = 10, manualView = 10, zoomVelocity = 0, pixelPreset = 10;
+let fieldPPU = 10, zoomVelocity = 0, pixelPreset = 10;
+export let manualView = 10;
+let pinchPending = false;
 function zoomTarget() {
   const i = Math.floor(CFG.zoom);
   const a = ZOOMS[i], b = ZOOMS[i+1] ?? a;
   return a + (b-a)*(CFG.zoom-i);
+}
+export function setZoomStop(stop: number, direct = false) {
+  const last = ZOOMS.length - 1;
+  CFG.zoom = clamp(stop, 0, last);
+  pinchPending = direct;
+  $('#lZoom').value = CFG.zoom;
+  $('#bZout').disabled = CFG.zoom === 0;
+  $('#bZin').disabled = CFG.zoom === last;
+}
+// Convert finger spacing back to the same fractional stops used by the wheel.
+// Coalesce both fingers' updates before resizing any render targets.
+export function pinchView(view: number) {
+  const last = ZOOMS.length - 1;
+  const next = clamp(view, ZOOMS[0], ZOOMS[last]);
+  const i = ZOOMS.findIndex(stop => stop >= next);
+  setZoomStop(i === 0 ? 0 : i - (ZOOMS[i] - next) / (ZOOMS[i] - ZOOMS[i-1]), true);
+  return next;
 }
 export function advanceZoom(dt: number, overview: number, pivot: [number, number] | null, focus = camT) {
   if (outgoing) {
@@ -62,6 +81,13 @@ export function advanceZoom(dt: number, overview: number, pivot: [number, number
     }
   }
   const goal = zoomTarget();
+  if (pinchPending) {
+    pinchPending = false;
+    zoomVelocity = 0;
+    manualView = goal;
+    applyZoom();
+    return;
+  }
   if (manualView === goal) return;
   const before = S * viewPPU(overview);
   // Critically damped zoom in real time. Keep momentum across wheel events,
@@ -111,8 +137,9 @@ function applyZoom(animate = !REDUCED) {
   // Zoom sets how many metres fit on screen. Pixel size is then chosen to keep at least 10 pixels a metre: zooming out
   // uses smaller pixels rather than fewer per character, so people stay readable. The lab's pixel size overrides it.
   const base = CFG.scale || Math.max(2, Math.round(Math.min(SW, SH) / 330));
-  // Fit at least 34 metres, even when the limit falls between two stops.
-  VIEW = Math.min(manualView, Math.max(ZOOMS[0], SW / (34 * base)));
+  // Fit 34 metres at the default zoom on narrow screens. Keep the entire
+  // manual range available on either side of that starting view.
+  VIEW = manualView * Math.min(1, SW / (34 * base * 10));
   // A small dead band keeps trackpad jitter from repeatedly rebuilding
   // the render buffers at a boundary between pixel sizes.
   for (const preset of ZOOMS) {

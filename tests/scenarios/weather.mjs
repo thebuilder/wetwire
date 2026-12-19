@@ -1,13 +1,11 @@
 // A paused camera pan should translate the street and its rain by the same pixels.
 export default async ({ page, ev, expect, shot, log }) => {
   await page.setViewportSize({ width: 1160, height: 840 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(page.url() + '?practice=courier');
   await page.waitForFunction(() => window.__wetwire?.state === 'play');
   await ev(()=>window.__wetwire.setPause(true));
   await shot('docks');
-  expect(await ev(()=>window.__wetwire.MS.rainDrift===0),'reduced motion freezes precipitation during pause');
-  const metrics = await ev(() => {
+  const metrics = await ev(async () => {
     const w = window.__wetwire, gl = document.querySelector('#gl');
     const canvas = document.createElement('canvas');
     const width = canvas.width = gl.width, height = canvas.height = gl.height;
@@ -23,6 +21,8 @@ export default async ({ page, ev, expect, shot, log }) => {
       return ctx.getImageData(0, 0, width, height).data;
     }
     const a = frame(0, 0), wetA = frame(0, 1);
+    for (let i=0;i<5;i++) await new Promise(requestAnimationFrame);
+    const still = frame(0, 1).every((v,i)=>v===wetA[i]);
     const b = frame(16, 0), wetB = frame(16, 1);
     const dy = Math.round(16 * Math.sin(Math.PI / 6) * w.pixelScale() * w.pixelsPerMetre());
     let samples = 0, error = 0, drops = 0, shifted = 0;
@@ -36,9 +36,10 @@ export default async ({ page, ev, expect, shot, log }) => {
         if (Math.abs(rainA - rainB) > 20) shifted++;
       }
     }
-    return { meanError: error/samples, drops, shifted };
+    return { still, meanError: error/samples, drops, shifted };
   });
   log('Paused pan', JSON.stringify(metrics));
+  expect(metrics.still, 'rain and splashes freeze on the same pixels during pause');
   expect(metrics.meanError < 0.5, 'street lighting stays anchored');
   expect(metrics.drops > 500 && metrics.shifted < metrics.drops * 0.02, 'rain stays over the same surfaces');
 };

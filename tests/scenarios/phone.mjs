@@ -51,10 +51,13 @@ export default async ({ page, log, expect }) => {
     await p.tap('#bPause.on');
     await p.waitForFunction(t=>window.__wetwire.missionT>t,frozen);
     const fit = await ev(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), W = innerWidth, H = innerHeight;
-      const on = ['#squadP', '#contractP', '#actions', '#scanW', '#missionControls'], out = {}, clash = [];
+      const on = ['#squadP', '#contractP', '#actions', '#scanW', '#missionControls', '#touchZoom'], out = {}, clash = [];
       for (const s of on) { const b = r(s); out[s] = [b.left, b.top, b.right, b.bottom].map(Math.round); if (b.left < 0 || b.top < 0 || b.right > W || b.bottom > H) clash.push(s + ' leaves the screen'); }
       for (let i = 0; i < on.length; i++) for (let j = i + 1; j < on.length; j++) { const a = r(on[i]), b = r(on[j]); if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) clash.push(on[i] + ' overlaps ' + on[j]); }
-      const small = [...document.querySelectorAll('#actions button, #weps button')].filter((b) => b.offsetParent && b.getBoundingClientRect().height < 30).map((b) => b.id);
+      const small = [...document.querySelectorAll('#actions button, #weps button, #touchZoom button, #missionControls button')].filter((b) => b.offsetParent && b.getBoundingClientRect().height < (b.closest('#weps') ? 30 : 44)).map((b) => b.id);
+      const map=r('#scanW'), zoom=r('#touchZoom'), controls=r('#missionControls'), hack=r('#bHack');
+      if (map.top!==zoom.top || zoom.width!==controls.width || controls.bottom!==map.bottom ||
+          controls.top!==hack.top || controls.bottom!==hack.bottom) clash.push('misaligned bottom controls');
       return { out, clash, small, term: window.__wetwire.term.cols + 'x' + window.__wetwire.term.rows + ' font ' + window.__wetwire.term.font }; });
     log(name + ' ' + JSON.stringify(fit));
     expect(!fit.clash.length, name + ': ' + fit.clash.join(', '));

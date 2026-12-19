@@ -1,11 +1,12 @@
 import { wireTick } from './wirepanel';
 import { deckAgent } from './wetwire';
-import { $, CFG, clamp } from './core';
+import { $, CFG, clamp, portraitPhone } from './core';
 import { WORLD } from './world_head';
 import { LEVEL } from './layout';
-import { labSync, resize } from './engine';
+import { DPR, SW, labSync, resize, toScreen } from './engine';
 import { orderColor } from './fieldorders';
-import { GEAR, SAVE, WEAPONS, store } from './campaign';
+import { GEAR, SAVE, WEAPONS, lookOf, store } from './campaign';
+import { agentPortrait } from './terminal/doll';
 import { ICON_IMG } from './icons';
 import { MS, agents, fireMode, hackOn, heat, lastLoud, missionT, people, pickups, selected, setFireMode, setLastLoud, state, target, time } from './setup';
 import { addHeat, raiseAlarm, squadCenter } from './sim';
@@ -23,6 +24,7 @@ export function buildSquadRows() {
     b.innerHTML = '<span class="view"><span class="tag"><b>' + (i + 1) + '</b>' + a.name + '</span><em hidden></em></span><span class="hp"><u></u><i></i>'
       + '<svg class="ecg" aria-hidden="true" viewBox="0 0 52 14"><path d="M0 8.5h8l2-2 2 2h5l2 3 3-11 3 13 3-5h6l3-3 3 3h12"/></svg></span>'
       + '<span class="wp"><img alt=""><span class="wa num"></span></span>';
+    b.prepend(agentPortrait(lookOf(a.rec), orderColor(a)));
     b.addEventListener('click', (e) => selectAgent(i, e.shiftKey));
     box.appendChild(b);
   });
@@ -30,19 +32,25 @@ export function buildSquadRows() {
 }
 /* What the view alone can't show. */
 function agentStatus(a) {
+  const short = portraitPhone.matches;
   if (a.dead) return a.captured ? 'CAPTURED' : 'FLATLINED';
-  if (a.inCar) return 'IN VEHICLE';
-  if (a.link) return 'UPLINK // ' + a.link.label;
-  if (a.jackTo) return a.linkT > 0 ? 'CONNECTING ' + Math.round(a.linkT / 3 * 100) + '%' : 'TO ' + a.jackTo.label;
-  if (a.crash > 0) return 'NEURAL CRASH';
-  if (a.reloadT > 0) return 'RELOADING';
+  if (a.inCar) return short ? 'RIDING' : 'IN VEHICLE';
+  if (a.link) return short ? 'LINKED' : 'UPLINK // ' + a.link.label;
+  if (a.jackTo) return short ? 'LINK' : a.linkT > 0 ? 'CONNECTING ' + Math.round(a.linkT / 3 * 100) + '%' : 'TO ' + a.jackTo.label;
+  if (a.crash > 0) return short ? 'CRASH' : 'NEURAL CRASH';
+  if (a.reloadT > 0) return short ? 'RELOAD' : 'RELOADING';
   return '';
 }
-function hudWeapon(r, a) {
-  const id = a.dead ? null : a.slots[a.cur], w = id && WEAPONS[id], img = r.querySelector('img');
-  if (r.dataset.w !== (id || '')) { r.dataset.w = id || ''; const icon=({quietUzi:'uzi',emp:'launcher'})[id] || id; img.hidden = !ICON_IMG[icon]; if (ICON_IMG[icon]) img.src = 'data:image/png;base64,' + ICON_IMG[icon]; }
-  r.querySelector('.wp').title = a.dead ? '' : w ? w.name : 'Unarmed';
-  const am = w && w.energy == null ? a.ammo[id] || { mag: 0, res: 0 } : null, wa = r.querySelector('.wa');
+function weaponArt(r, id) {
+  if (r.dataset.w === (id || '')) return;
+  r.dataset.w = id || '';
+  const img = r.querySelector('img'), icon = ({quietUzi:'uzi',emp:'launcher'})[id] || id;
+  img.hidden = !ICON_IMG[icon];
+  if (ICON_IMG[icon]) img.src = 'data:image/png;base64,' + ICON_IMG[icon];
+}
+function showAmmo(wa, a, id) {
+  const w = id && WEAPONS[id];
+  const am = w && w.energy == null ? a.ammo[id] || { mag: 0, res: 0 } : null;
   const value = w ? (am ? am.mag + '/' + am.res : Math.floor(a.cell) + '%') : '';
   if (wa.textContent !== value) {
     wa.textContent = am ? String(am.mag) : value;
@@ -53,6 +61,50 @@ function hudWeapon(r, a) {
     }
   }
   wa.className = 'wa num' + (am && am.mag === 0 ? (am.res === 0 ? ' out' : ' dry') : '');
+}
+function hudWeapon(r, a) {
+  const id = a.dead ? null : a.slots[a.cur];
+  weaponArt(r, id);
+  r.querySelector('.wp').title = a.dead ? '' : id ? WEAPONS[id].name : 'Unarmed';
+  showAmmo(r.querySelector('.wa'), a, id);
+}
+const carButton = $('#bCar');
+let promptCar = null;
+let promptTop = 0, promptBottom = 0, promptHalf = 0;
+
+// Measure only on HUD ticks. Follow the vehicle at the camera's frame rate.
+export function placeVehiclePrompt() {
+  if (!promptCar || !portraitPhone.matches) return;
+  const [px,py] = toScreen(promptCar.x, .8, promptCar.z, []);
+  const x = Math.round(px/DPR), y = Math.round(py/DPR), width = SW/DPR;
+  const outside = x<0 || x>width || y<promptTop || y>promptBottom+12;
+  carButton.classList.toggle('outside', outside);
+  if (outside) return;
+  const gap = 24, height = 44;
+  let center = clamp(x, promptHalf+6, width-promptHalf-6);
+  let top = y + gap;
+  let side = 'below';
+  // Prefer below the car, then move out of the way of the squad.
+  const blocked = agents.some(a => {
+    if (a.dead || a.inCar) return false;
+    const [ax,ay] = toScreen(a.x, 1, a.z, []);
+    return Math.abs(ax/DPR-center)<promptHalf+15 && Math.abs(ay/DPR-top-height/2)<height/2+20;
+  });
+  if (blocked || top+height>promptBottom) {
+    const dir = x<width/2 ? 1 : -1;
+    if (Math.max(x,width-x)>2*promptHalf+66) {
+      side = dir===1 ? 'right' : 'left';
+      center = x + dir*(promptHalf+60);
+      top = clamp(y-height/2,promptTop,promptBottom-height);
+    } else if (y-gap-height>=promptTop) {
+      side = 'above';
+      top = y-gap-height;
+    }
+  }
+  if (carButton.dataset.side !== side) carButton.dataset.side = side;
+  carButton.style.setProperty('--car-x', center+'px');
+  carButton.style.setProperty('--car-y', top+'px');
+  carButton.style.setProperty('--arrow-x', clamp(x-center, 8-promptHalf, promptHalf-8)+'px');
 }
 export function hudSquad() {
   const rows = $('#squad').children;
@@ -68,24 +120,38 @@ export function hudSquad() {
     hudWeapon(r, a);
   });
   const sel = selAlive(), lead = sel[0];
+  $('#bAll').setAttribute('aria-pressed',String(!!lead && agents.every(a=>a.dead || selected.has(a))));
   const holding = sel.every(a=>a.hold);
   for (const i of [0, 1]) {
     const b = $(i ? '#ws2' : '#ws1');
     const id = lead?.slots[i];
+    weaponArt(b, id);
+    showAmmo(b.querySelector('.wa'),lead,id);
     const active = id && lead.cur===i;
     b.title = active ? WEAPONS[id].name+' · '+(holding ? 'Return fire' : 'Hold fire')+' (V)' : id ? WEAPONS[id].name : 'Empty';
     b.querySelector('span').textContent = active && holding ? 'HOLD' : id === 'silenced' ? 'SILENCED' : id ? WEAPONS[id].name : 'EMPTY';
     b.classList.toggle('on', !!lead && lead.cur === i && !!lead.slots[i]);
+    b.classList.toggle('holding', !!active && holding);
     b.disabled = !lead || !lead.slots[i];
   }
   const med = sel.some((a) => a.gear === 'medikit' && !a.gearUsed);
   $('#wMed').disabled = !med; $('#wMed').style.opacity = med ? '' : '0.4';
   $('#deckM').classList.toggle('net', hackOn);
   $('#cryo').textContent = agents.filter(a => !a.dead).length + '/' + agents.length;
-  const car = !hackOn && vehicleAction(sel);
-  $('#bCar').hidden = !car;
-  if (car) $('#bCar span').textContent = (car.exit ? 'Exit ' : car.car.driver === 'none' ? 'Enter ' : 'Steal ') +
-    (car.car.model === 'police' ? 'patrol car' : car.car.model);
+  const car = !hackOn && !(portraitPhone.matches && fireMode) && vehicleAction(sel);
+  carButton.hidden = !car;
+  promptCar = car ? car.car : null;
+  if (car) {
+    const label = (car.exit ? 'Exit ' : car.car.driver === 'none' ? 'Enter ' : 'Steal ') +
+      (car.car.model === 'police' ? 'patrol car' : car.car.model);
+    if (carButton.lastElementChild.textContent !== label) carButton.lastElementChild.textContent = label;
+    if (portraitPhone.matches) {
+      promptTop = $('#contractP').getBoundingClientRect().bottom + 4;
+      promptBottom = $('#squadP').getBoundingClientRect().top - 4;
+      promptHalf = Math.ceil(carButton.offsetWidth/2);
+      placeVehiclePrompt();
+    }
+  }
 }
 export function hudTick() {
   if (!MS || !MS.def) return;
@@ -151,6 +217,7 @@ export function hudTick() {
   }
   $('#hint').textContent = hint; $('#hint').hidden = !hint;
   $('#bFire').classList.toggle('on', fireMode);
+  $('#bFire').setAttribute('aria-pressed',String(fireMode));
 }
 export function targetPos() {
   if (MS.def && MS.def.id === 'courier') {

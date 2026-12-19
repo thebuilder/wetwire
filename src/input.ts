@@ -1,4 +1,4 @@
-import { $, CFG, clamp, glCanvas } from './core';
+import { $, CFG, clamp, glCanvas, portraitPhone } from './core';
 import { AU, DPR, PITCH, PPU, S, SH, SW, camT, camYaw, camYawTo, groundAt, manualView, pinchView, setCamYawTo, setSound, setZoomStop, sfx, toScreen } from './engine';
 import { agents, fireMode, hackOn, lastKey, lastKeyT, selected, setLastKey, setLastKeyT, setSelected, state } from './setup';
 import { hackables } from './sim';
@@ -64,7 +64,8 @@ function pointerDown(e: PointerEvent) {
     return;
   }
   const pin = (e.target as Element).closest('.wirePin');
-  ptr = { id: e.pointerId, b: e.button, x0: x, y0: y, x, y, drag: false, touch: isTouch(e), cam0: camT.clone(), pin };
+  const vehicle = (e.target as Element).closest('#bCar') ? vehicleAction()?.car : null;
+  ptr = { id: e.pointerId, b: e.button, x0: x, y0: y, x, y, drag: false, touch: isTouch(e), cam0: camT.clone(), pin, vehicle };
   mouse = [x, y];
   if (e.button === 2 && state === 'play' && !hackOn) {
     const ent = pickEntity(x, y, 14);
@@ -73,6 +74,14 @@ function pointerDown(e: PointerEvent) {
   }
 }
 glCanvas.addEventListener('pointerdown', pointerDown);
+// The vehicle prompt is part of the street. Dragging across it still pans.
+$('#bCar').addEventListener('pointerdown', (e: PointerEvent) => {
+  if (portraitPhone.matches && isTouch(e)) pointerDown(e);
+});
+// Pointer release already handles the action. Suppress the synthetic second tap.
+$('#bCar').addEventListener('touchstart', (e: TouchEvent) => {
+  if (portraitPhone.matches) e.preventDefault();
+}, { passive:false });
 $('#wirePins').addEventListener('pointerdown', (e: PointerEvent) => { if (isTouch(e)) pointerDown(e); });
 glCanvas.addEventListener('pointerleave', () => { fieldPointer = false; });
 glCanvas.addEventListener('pointermove', (e) => {
@@ -108,6 +117,10 @@ glCanvas.addEventListener('pointerup', (e) => {
       const inBox = agents.filter((a) => { if (a.dead) return false; toScreen(a.inCar ? a.inCar.x : a.x, 1, a.inCar ? a.inCar.z : a.z, s); return s[0] >= x0 && s[0] <= x1 && s[1] >= y0 && s[1] <= y1; });
       if (inBox.length) { if (!e.shiftKey) selected.clear(); inBox.forEach((a) => selected.add(a)); hudSquad(); }
     }
+    return;
+  }
+  if (p.vehicle) {
+    if (!hackOn && vehicleAction()?.car === p.vehicle) toggleCar();
     return;
   }
   if (hackOn) {

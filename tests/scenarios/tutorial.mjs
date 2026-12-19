@@ -4,13 +4,13 @@ export default async ({page, ev, shot, expect}) => {
     await page.waitForSelector(selector+'[data-guide]', {timeout:5000});
     const position = await ev(selector=>{
       const el=document.querySelector(selector);
-      const control=(el.closest('#squadP, #contractP, #missionControls, #wirePanel, #wireCard') || el).getBoundingClientRect();
+      const control=(el.closest('#squadP, #contractP, #touchZoom, #bMenu, #wirePanel, #wireCard') || el).getBoundingClientRect();
       const hint=document.querySelector('#lesson').getBoundingClientRect();
       const path=document.querySelector('#lessonPath');
       const length=path.getTotalLength();
       if (!length) throw new Error('Empty tutorial connector for '+selector);
       const from=path.getPointAtLength(0), to=path.getPointAtLength(length);
-      const panels=Array.from(document.querySelectorAll('#squadP, #contractP, #missionControls, #scanW, #bPause, #bHack, #wirePanel, #wireCard'))
+      const panels=Array.from(document.querySelectorAll('#squadP, #contractP, #touchZoom, #bMenu, #scanW, #bPause, #bHack, #wirePanel, #wireCard'))
         .map(p=>p.getBoundingClientRect()).filter(r=>r.width && r.height);
       const crosses=panels.some(r=>Math.min(from.x,to.x)<r.right && Math.max(from.x,to.x)>r.left &&
         Math.min(from.y,to.y)<r.bottom && Math.max(from.y,to.y)>r.top);

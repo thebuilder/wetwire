@@ -1,5 +1,5 @@
 import { agentStats } from './campaign';
-import { $, R, REDUCED, Rpick, Rr, SEED, clamp, lerp, setSEED } from './core';
+import { $, R, REDUCED, Rpick, Rr, SEED, clamp, lerp, portraitPhone, setSEED } from './core';
 import { GW, NEONS, WORLD, openCells, setBarrels, walk } from './world_head';
 import { CONT_COLS } from './city_fns';
 import { CX0, CX1, CZ0, CZ1, ROADX, ruskPost } from './world_build';
@@ -265,7 +265,10 @@ function setupCompound() {
   militia(117, 74.2, 'shotgun', { yaw: -0.2, postYaw: -0.2, guard: col, hp: 80, maxHp: 80 });
   MS.objs = [{ id: 'kill', text: 'Eliminate Colonel Rusk', st: 'open' }, { id: 'out', text: 'Return to the van', st: 'open' }];
   MS.alarm = 0; MS.radioJam = 0; MS.reinfT = -1; MS.reinfSent = false; MS.firstAlert = 0; MS.alertSince = -1;
-  camT.set(ROADX - 12, 0, vz - 28); setCamYaw(setCamYawTo(Math.PI / 4));
+  // Keep the van in the playable area above the portrait squad controls.
+  if (portraitPhone.matches) camT.set(ROADX - 4, 0, vz - 12);
+  else camT.set(ROADX - 12, 0, vz - 28);
+  setCamYaw(setCamYawTo(Math.PI / 4));
 }
 function setupCity(def) {
   const L = LEVEL, SP = L.spots, start = SP.start;

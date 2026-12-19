@@ -1,4 +1,4 @@
-import { $, clamp } from './core';
+import { $, clamp, portraitPhone } from './core';
 import { SAVE, store } from './campaign';
 import { MS, agents, fireMode, hackJob, hackOn, missionT, people, selected, stats, target } from './setup';
 import { paused, setPause } from './tactical';
@@ -12,7 +12,7 @@ const lead = $('#lessonPath');
 const terminal = $('#lessonEnd');
 
 // Look for a short, unobstructed lead in the rotated game's coordinate space.
-const panels = '#squadP, #contractP, #missionControls, #scanW, #bPause, #bHack, #recall, #wirePanel, #wireCard, #wireTip, .wirePin';
+const panels = '#squadP, #contractP, #touchZoom, #bMenu, #scanW, #bPause, #bHack, #recall, #wirePanel, #wireCard, #wireTip, .wirePin';
 function connectLesson(control: HTMLElement) {
   const app = $('#app'), w = app.clientWidth, h = app.clientHeight;
   const rect = (el: Element) => el.getBoundingClientRect();
@@ -24,7 +24,9 @@ function connectLesson(control: HTMLElement) {
   const siblings = Array.from(host.querySelectorAll('button'))
     .filter(b=>!control.contains(b)).map(rect).filter(r=>r.right>r.left && r.bottom>r.top);
   const width = lesson.offsetWidth, height = lesson.offsetHeight;
-  const gap = h<=500 ? 24 : 48, margin = h<=350 ? 6 : 10;
+  // Leave the street immediately above the squad clear for movement and boarding.
+  const gap = portraitPhone.matches && host.id==='squadP' ? Math.round(h*.33) : h<=500 ? 24 : 48;
+  const margin = h<=350 ? 6 : 10;
   let best = Infinity, path = '', end = '', left = 0, top = 0;
   // Approach the edge of a grouped panel in line with its highlighted control.
   // Never run the lead through the other buttons or labels inside that panel.
@@ -74,13 +76,19 @@ function cue(message = '', focus?: string) {
     el?.setAttribute('data-guide', '');
     marked = el;
   }
-  if (!el) {
+  if (!message || (focus && !el)) {
     if (!lesson.hidden) lesson.hidden = true;
     return;
   }
   if (lesson.firstElementChild.textContent !== message) lesson.firstElementChild.textContent = message;
   if (lesson.hidden) lesson.hidden = false;
-  connectLesson(el);
+  lesson.classList.toggle('untargeted', !el);
+  if (el) return connectLesson(el);
+
+  // Ground taps have no HUD target. Leave the street and agents unobstructed.
+  const bottom = (id: string) => $(id).getBoundingClientRect().bottom;
+  const edge = Math.max(bottom('#contractP'), bottom(portraitPhone.matches ? '#scanW' : '#squadP'));
+  lesson.style.transform = `translate(-50%, ${Math.round(edge)+12}px)`;
 }
 
 function pauseForLesson() {
@@ -159,7 +167,8 @@ export function tutorialTick() {
   }
   if (!guide.moved && !guide.contact) {
     if (!grouped) return regroup();
-    return cue(touch.matches ? 'Tap the ground to move.' : 'Click to move.\nDouble-click to run.', '#squad');
+    if (touch.matches) return cue('Tap the ground to move.');
+    return cue('Click to move.\nDouble-click to run.', '#squad');
   }
   if (paused) {
     // Both replacing a route and appending a waypoint count as a response.

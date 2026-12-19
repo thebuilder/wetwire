@@ -1,4 +1,4 @@
-import { $, clamp, ctx, REDUCED } from './core';
+import { $, clamp, ctx, portraitPhone, REDUCED } from './core';
 import { DPR, SW, SH, toScreen } from './engine';
 import { WORLD } from './world_head';
 import { MS, hackJob, target, time } from './setup';
@@ -68,6 +68,9 @@ export function drawNetwork(nodes, hover, plan) {
   const cw = card.offsetWidth, ch = card.offsetHeight;
   const compact = h <= 500;
   const top = 108;
+  const objectiveLeft = $('#contractP').getBoundingClientRect().left;
+  // The objective and menu share the entire top edge on portrait phones.
+  const portrait = portraitPhone.matches;
   const positions = new Map<object,number[]>();
   const items = [];
   function add(n, icon, name, selected, path = null) {
@@ -75,12 +78,12 @@ export function drawNetwork(nodes, hover, plan) {
     const x = p[0]/DPR, y = p[1]/DPR;
     const hub = icon === 'uplink';
     const important = selected || n === source || path && (icon==='fleet' || icon==='crane' || icon==='van' || icon==='junction' || name==='QUAY GRID');
-    if (!important && (x<42 || y<42 || x>w-42 || y>h-85 || x>w-295 && y<top)) return;
+    if (!important && (x<42 || y<42 || x>w-42 || y>h-85 || (portrait || x>objectiveLeft-28) && y<top)) return;
     // Give the moving target its own callout above the road. Other pins
     // stay on the device unless two touch targets would overlap.
     let px = clamp(x,60,w-60), py = clamp(y,52,h-103);
     if (icon==='van') { px=clamp(x-65,60,w-65); py=clamp(y-68,52,h-103); }
-    if (px>w-(compact ? 220 : 300)) py = Math.max(py,top);
+    if (portrait || px>objectiveLeft-28) py = Math.max(py,top);
     if (!compact && w>1050 && px<225) py=Math.min(py,h-225);
     if (icon==='junction' && source && Math.abs(px-pos(source)[0]/DPR)<84) px = Math.max(50,px-32);
     const edge = x<0 || y<0 || x>w || y>h;
@@ -88,7 +91,7 @@ export function drawNetwork(nodes, hover, plan) {
       const dx=px-prior.location[0]/DPR, dy=py-prior.location[1]/DPR;
       if (Math.abs(dx)<48 && Math.abs(dy)<56) {
         const shift = prior.location[1]/DPR - 73;
-        py = shift>50 ? shift : prior.location[1]/DPR + 73;
+        py = shift>(portrait ? top : 50) ? shift : prior.location[1]/DPR + 73;
       }
     }
     const pin = pins.get(key) || makePin(key,icon,()=>selectWire(hub ? {uplink:n} : n));
@@ -158,7 +161,7 @@ export function drawNetwork(nodes, hover, plan) {
   const anchor = !card.hidden && (preview || plan?.n);
   if (!anchor && !peek) return;
   // Lay out the action first. Hovering another node must never move a button.
-  const obstacles = [[w-(compact?215:300),0,w,top-34]];
+  const obstacles = [[objectiveLeft-8,0,w,top-34]];
   if (!compact && w>1050) obstacles.push([0,h-205,205,h]);
   if (anchor) {
     const at = device(anchor);

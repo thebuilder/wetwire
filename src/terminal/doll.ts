@@ -186,6 +186,27 @@ export function buildDoll(look: AgentLook, focus?: ModPart) {
   return { lv, hu };
 }
 
+// Crop the campaign sprite at the shoulders. Keep the saved face and implants,
+// with the agent's order colour in the collar and hair highlights.
+export function agentPortrait(look: AgentLook, accent: string) {
+  const { lv, hu } = buildDoll(look);
+  const c = document.createElement('canvas');
+  c.width = 34; c.height = 26; c.className = 'portrait';
+  c.setAttribute('aria-hidden', 'true');
+  const g = c.getContext('2d')!;
+  const skin = ['#191c2a','#5a3e44','#a36455','#d69576','#ffce9c','#ffead2'];
+  const trim = ['#090f1d','#19263b','#35465b','#507187','#86a3ae',accent];
+  for (let y=0; y<c.height; y++) for (let x=0; x<c.width; x++) {
+    const sx = x + (W-c.width)/2, i = y*W+sx;
+    if (lv[i]<0) continue;
+    const hair = HAIR[look.hair][y]?.[sx-25]?.trim();
+    const palette = hair || y>=20 ? trim : skin;
+    g.fillStyle = hu[i]===1 ? '#ff6584' : hu[i]===2 ? '#ffcc61' : palette[lv[i]];
+    g.fillRect(x,y,1,1);
+  }
+  return c;
+}
+
 const cache = new Map<string, HTMLCanvasElement>();
 /** The look as a bitmap with its brightness in each pixel's hue channel, ready for Term.pixels(). */
 export function dollBitmap(look: AgentLook, focus?: ModPart) {

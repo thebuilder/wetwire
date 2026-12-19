@@ -29,6 +29,7 @@ export const Rpick = (a) => a[Math.floor(R() * a.length)];
 export const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
 export const hex3 = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
 export const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const portraitPhone = matchMedia('(max-width:640px) and (orientation:portrait)');
 
 /* ================================================================ config */
 export const CFG = { scale: 0, zoom: 2, dither: 0.55, quant: 1, levels: 6, outlines: true, refl: 0.85, bloom: 0.85, rain: 1, crt: 0.5, exposure: 1, cut: true };

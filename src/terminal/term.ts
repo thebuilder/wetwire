@@ -20,7 +20,6 @@ export const PALETTES: Record<string, Palette> = {
 };
 
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
-export const SIDEWAYS = matchMedia('(max-width:640px) and (orientation:portrait)');   // index.html turns the game 90 degrees on an upright phone
 const FONT = 'VT323';
 const blank = (): Cell => ({ c: ' ', b: 0, inv: false, u: false, hue: 0 });
 
@@ -90,6 +89,7 @@ export class Term {
   private lastTick = 0;
   private drag: { y: number; moved: boolean } | null = null;
 
+  compact = false;
   constructor(private glass: HTMLElement, private canvas: HTMLCanvasElement, private draw: DrawFn, public minRows = 30, public minCols = 120) {
     const gl = canvas.getContext('webgl', { antialias: false });
     if (!gl) throw new Error('WebGL is not available');
@@ -128,7 +128,7 @@ export class Term {
     });
     canvas.addEventListener('pointerup', () => { if (this.drag) { if (!this.drag.moved) press(); this.drag = null; this.mouse = [-1, -1]; } });
     canvas.addEventListener('pointercancel', () => { this.drag = null; this.mouse = [-1, -1]; });
-    addEventListener('resize', () => this.resize());
+    new ResizeObserver(() => this.resize()).observe(glass);
     this.resize();
     if (document.fonts) document.fonts.load('20px ' + FONT).then(() => this.resize());
   }
@@ -138,16 +138,15 @@ export class Term {
   /** For tests: where a region of the last frame is on the page. */
   where(id: string) {
     const s = this.shown.find((q) => q.id === id), r = this.canvas.getBoundingClientRect(); if (!s) return null;
-    const x = (s.x + s.w / 2) * this.cw, y = (s.y + s.h / 2) * this.ch;
-    return SIDEWAYS.matches ? [r.right - y, r.top + x] : [r.left + x, r.top + y];
+    return [r.left + (s.x + s.w / 2) * r.width / this.cols, r.top + (s.y + s.h / 2) * r.height / this.rows];
   }
   /** For tests: the screen as lines of text. */
   screenText() { return [...this.cells.map((row) => row.map((c) => c.c).join('').trimEnd()), ...this.plates.map((p) => p.label)]; }
 
-  private localY(e: PointerEvent) { const r = this.canvas.getBoundingClientRect(); return SIDEWAYS.matches ? r.right - e.clientX : e.clientY - r.top; }
+  private localY(e: PointerEvent) { const r = this.canvas.getBoundingClientRect(); return (e.clientY - r.top) * this.rows * this.ch / r.height; }
   private track(e: PointerEvent) {
-    const r = this.canvas.getBoundingClientRect(), x = SIDEWAYS.matches ? e.clientY - r.top : e.clientX - r.left;
-    this.mouse = [Math.floor(x / this.cw), Math.floor(this.localY(e) / this.ch)];
+    const r = this.canvas.getBoundingClientRect();
+    this.mouse = [Math.floor((e.clientX-r.left)*this.cols/r.width), Math.floor((e.clientY-r.top)*this.rows/r.height)];
   }
   private regionAt(): Region | undefined {
     const [x, y] = this.mouse;
@@ -156,18 +155,24 @@ export class Term {
   }
 
   resize() {
-    const g = { width: this.glass.clientWidth, height: this.glass.clientHeight };   // its layout size, which a turned terminal's rectangle isn't
+    const g = { width: this.glass.clientWidth, height: this.glass.clientHeight };
+    if (!g.width || !g.height) return;
+    this.compact = g.width <= 640 && g.height >= g.width;
+    const minCols = this.compact ? 60 : this.minCols, minRows = this.compact ? 54 : this.minRows;
     this.dpr = Math.min(2, devicePixelRatio || 1);
-    let font = Math.max(10, Math.floor((g.height - 8) / (this.minRows * 1.05)));
+    let font = Math.max(10, Math.floor((g.height - 8) / (minRows * 1.05)));
     const measure = (f: number) => { this.ctx.font = f + 'px ' + FONT + ', monospace'; return Math.ceil(this.ctx.measureText('M').width); };
-    while (font > 10 && (g.width - 8) / measure(font) < this.minCols) font--;
+    while (font > 10 && (g.width - 8) / measure(font) < minCols) font--;
     this.font = font; this.cw = measure(font); this.ch = Math.round(font * 1.05);
-    this.cols = Math.max(this.minCols, Math.floor((g.width - 8) / this.cw));
-    this.rows = Math.max(this.minRows, Math.floor((g.height - 8) / this.ch));
+    this.cols = Math.max(minCols, Math.floor((g.width - 8) / this.cw));
+    this.rows = Math.max(minRows, Math.floor((g.height - 8) / this.ch));
     const w = this.cols * this.cw, h = this.rows * this.ch;
     this.text.width = this.canvas.width = Math.round(w * this.dpr);
     this.text.height = this.canvas.height = Math.round(h * this.dpr);
-    this.canvas.style.width = w + 'px'; this.canvas.style.height = h + 'px';
+    // On very short screens fit the last few rows without cropping the controls.
+    const fit = Math.min(1, g.width / w, g.height / h);
+    this.canvas.style.width = w * fit + 'px'; this.canvas.style.height = h * fit + 'px';
+    this.drag = null; this.mouse = [-1, -1];
     this.cells = Array.from({ length: this.rows }, () => Array.from({ length: this.cols }, blank));
   }
 

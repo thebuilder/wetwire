@@ -1,5 +1,4 @@
 import { $, clamp } from './core';
-import { SIDEWAYS } from './terminal/term';
 import { SAVE, store } from './campaign';
 import { MS, agents, fireMode, hackJob, hackOn, missionT, people, selected, stats, target } from './setup';
 import { paused, setPause } from './tactical';
@@ -16,12 +15,7 @@ const terminal = $('#lessonEnd');
 const panels = '#squadP, #contractP, #missionControls, #scanW, #touchZoom, #actions, #recall, #wirePanel, #wireCard, #wireTip, .wirePin';
 function connectLesson(control: HTMLElement) {
   const app = $('#app'), w = app.clientWidth, h = app.clientHeight;
-  const rect = (el: Element) => {
-    const r = el.getBoundingClientRect();
-    return SIDEWAYS.matches
-      ? { left:r.top, top:h-r.right, right:r.bottom, bottom:h-r.left }
-      : r;
-  };
+  const rect = (el: Element) => el.getBoundingClientRect();
   const host = control.closest(panels) || control;
   const frame = rect(host), target = rect(control);
   const cx = (target.left+target.right)/2, cy = (target.top+target.bottom)/2;

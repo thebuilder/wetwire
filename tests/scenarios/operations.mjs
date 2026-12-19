@@ -109,22 +109,34 @@ export default async ({ev, page, expect, shot}) => {
     w.showTerminal('contracts');
   });
   await page.waitForTimeout(250);
-  expect(await ev(()=>/complete\s+0415\s*\+\s*0416/i.test(window.__wetwire.term.screenText().join(''))),'Varga lists both requirements');
+  const contracts=()=>ev(()=>{
+    const w=window.__wetwire;
+    return w.MISSIONS.filter(m=>w.term.where('con-'+m.id)).map(m=>m.id).join();
+  });
+  const afterCompound='compound,courier,halden';
+  expect(await contracts()===afterCompound,'first win opens two jobs and keeps the replay');
+  expect(await ev(()=>window.__wetwire.termUI.conSel.id==='courier'),'a hidden selection falls back to the next open job');
+  await shot('contracts');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  expect(await ev(()=>window.__wetwire.termUI.conSel.id==='halden'),'arrows stop at the last unlocked job');
   await ev(()=>{
     const w=window.__wetwire;
     w.SAVE.done.halden=true;
     w.showTerminal('contracts');
   });
   await page.waitForTimeout(250);
-  expect(await ev(()=>/complete\s+0415/i.test(window.__wetwire.term.screenText().join(''))),'Varga still needs Courier');
+  expect(await contracts()===afterCompound,'Varga stays hidden without Courier');
   await ev(()=>{
     const w=window.__wetwire;
     w.SAVE.done={compound:true,courier:true};
     w.showTerminal('contracts');
   });
   await page.waitForTimeout(250);
-  expect(await ev(()=>/complete\s+0416/i.test(window.__wetwire.term.screenText().join(''))),'Varga still needs Halden');
+  expect(await contracts()===afterCompound,'Varga stays hidden without Halden');
   await ev(()=>{window.__wetwire.SAVE.done.halden=true;});
+  await click('con-varga');
+  expect(await contracts()===afterCompound+',varga','both missions reveal Varga');
   await click('pick');
   expect(await ev(()=>window.__wetwire.planDef?.id==='varga'),'both missions open Varga');
 };

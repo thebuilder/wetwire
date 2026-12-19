@@ -61,12 +61,12 @@ const UI = {
 const ui = (vol = 0.4, rate = 1) => sfx('ui', null, null, vol, rate);
 const deployedAlive = () => SAVE.agents.filter((r) => r.alive && r.deploy);
 const aliveIdx = (): number[] => SAVE.agents.map((r, i) => (r.alive ? i : -1)).filter((i) => i >= 0);
-const missionOf = (id) => MISSIONS.find((m) => m.id === id);
-const lockedM = (m) => {
-  if (m.id==='deadair' && SAVE.agents.some(a=>a.captive)) return;
-  if (SAVE.done[m.id] || (m.id === 'airfield' && SAVE.ops?.legacyAirfield) || (m.id === 'varga' && SAVE.ops?.legacyVarga)) return;
-  return [m.need, m.also].filter(id => id && !SAVE.done[id]).map(id => missionOf(id).code).join(' + ');
+const contractUnlocked = (m) => {
+  if (m.id === 'deadair' && SAVE.agents.some(a => a.captive)) return true;
+  if (SAVE.done[m.id] || (m.id === 'airfield' && SAVE.ops?.legacyAirfield) || (m.id === 'varga' && SAVE.ops?.legacyVarga)) return true;
+  return (!m.need || SAVE.done[m.need]) && (!m.also || SAVE.done[m.also]);
 };
+const visibleContracts = () => MISSIONS.filter(contractUnlocked);
 const clock = () => { const d = new Date(); return '2093-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + d.toTimeString().slice(0, 5); };
 export function tStatus(msg, cls?) { UI.msg = String(msg); UI.msgHue = cls === 'bad' ? 1 : cls === 'warn' ? 2 : 0; UI.msgT = performance.now(); }
 
@@ -213,7 +213,7 @@ function drawSelect(t: Term, now: number) {
       t.put(x + 7, y, FILE_NAMES[i], { b });
       t.right(x + w - 3, y, fmt(s.cash) + ' CR', { b, hue: 2 });
       t.put(x + 7, y + 1, s.done + ' CONTRACTS // ' + s.agents + ' AGENTS', { b: b * 0.65 });
-      if (s.when) t.right(x + w - 3, y + 1, s.when.slice(0, 10).replace(/^\d+/, '2093') + ' ' + s.when.slice(11, 16), { b: b * 0.65 });
+      if (s.when && w >= 56) t.right(x + w - 3, y + 1, s.when.slice(0, 10).replace(/^\d+/, '2093') + ' ' + s.when.slice(11, 16), { b: b * 0.65 });
     } else t.put(x + 7, y, 'EMPTY // NEW FILE', { b: b * 0.65 });
   }
   t.clip(null);
@@ -223,7 +223,7 @@ function drawSelect(t: Term, now: number) {
 function drawChrome(t: Term, now: number) {
   t.put(2, 0, 'KESSEL CO.', { b: 1, hue: 2 });
   t.put(13, 0, '// ' + FILE_NAMES[saveFile], { b: 0.5 });
-  t.right(t.cols - 2, 0, clock() + '  ' + fmt(SAVE.cash) + ' CR', { b: 0.9, hue: 2 });
+  t.right(t.cols - 2, 0, (t.compact ? '' : clock() + '  ') + fmt(SAVE.cash) + ' CR', { b: 0.9, hue: 2 });
   t.hline(0, 1, t.cols, '═', { b: 0.45 });
   let x = 2;
   const locked = UI.page === 'debrief';
@@ -265,7 +265,7 @@ export function deploy() {
 /* The one next step, always in the same place. */
 function nextStep(): { label: string; id: string; on: (() => void) | null } {
   const m = UI.page === 'contracts' ? currentContract() : null;
-  if (m && m !== planDef && !lockedM(m)) return { label: 'SELECT CONTRACT', id: 'pick', on: contractAction(m) };
+  if (m && m !== planDef) return { label: 'SELECT CONTRACT', id: 'pick', on: contractAction(m) };
   if (!planDef) return { label: 'SELECT CONTRACT', id: 'pick', on: m ? null : () => { ui(0.4, 1.4); openPage('contracts'); } };
   if (deployBlock() && UI.page !== 'squad') return { label: 'ASSEMBLE SQUAD', id: 'next', on: () => { ui(0.4, 1.4); openPage('squad'); } };
   return { label: 'DEPLOY', id: 'deploy', on: deployBlock() ? null : deploy };
@@ -277,6 +277,14 @@ function drawAction(t: Term, label: string, id: string, on: (() => void) | null)
 }
 function drawDeployBar(t: Term) {
   const dep = deployedAlive(), max = planDef ? planDef.max : 4, A = actionRect(t), y = A.y + 1;
+  if (t.compact) {
+    const step = nextStep(), block = step.id === 'deploy' && deployBlock();
+    if (block) {
+      wrapMark(block, A.x - 3, 1).forEach((line, i) => drawLineAt(t, 2, A.y + i, line));
+    } else t.put(2, y, 'TEAM ' + dep.length + '/' + max, { b: 0.7 });
+    drawAction(t, step.label, step.id, step.on);
+    return;
+  }
   let x = 2;
   if (planDef) x += t.put(x, y, planDef.code + ' ' + planDef.title.toUpperCase(), { b: 0.95, hue: 2 }) + 3;
   x += t.put(x, y, 'TEAM ' + Math.min(dep.length, max) + '/' + max + ' ', { b: 0.45 });
@@ -291,22 +299,33 @@ const contentRect = (t: Term): Rect => ({ x: 1, y: 3, w: t.cols - 2, h: t.rows -
 const inner = (r: Rect): Rect => ({ x: r.x + 2, y: r.y + 1, w: r.w - 4, h: r.h - 2 });
 
 /* ---------------------------------------------------------------- contracts */
-function currentContract() {
-  if (!UI.conSel) UI.conSel = planDef || MISSIONS.find(m=>!m.optional && !SAVE.done[m.id] && !lockedM(m)) || MISSIONS.find(m=>!SAVE.done[m.id] && !lockedM(m)) || MISSIONS[0];
+// Two-pane pages stack in the narrow terminal, keeping the detail pane below the list.
+function panes(t: Term, c: Rect, width: number, height: number): [Rect, Rect] {
+  return t.compact
+    ? [{ ...c, h: height }, { ...c, y: c.y + height, h: c.h - height }]
+    : [{ ...c, w: width }, { ...c, x: c.x + width, w: c.w - width }];
+}
+function currentContract(contracts = visibleContracts()) {
+  if (!contracts.includes(UI.conSel)) {
+    UI.conSel = contracts.includes(planDef) ? planDef :
+      contracts.find(m => !m.optional && !SAVE.done[m.id]) ||
+      contracts.find(m => !SAVE.done[m.id]) || contracts[0];
+    UI.scroll.con = 0;
+  }
   return UI.conSel;
 }
-const contractAction = (m) => (lockedM(m) ? null : () => { planDef = m; tStatus('CONTRACT ' + m.code + ' SELECTED'); ui(0.6, 1.2); openPage('squad'); });
+const contractAction = (m) => () => { planDef = m; tStatus('CONTRACT ' + m.code + ' SELECTED'); ui(0.6, 1.2); openPage('squad'); };
 function drawContracts(t: Term, c: Rect) {
-  const lw = Math.min(40, Math.floor(c.w * 0.3)), L = { x: c.x, y: c.y, w: lw, h: c.h }, D = { x: c.x + lw, y: c.y, w: c.w - lw, h: c.h }, m = currentContract(), lk = lockedM(m);
+  const contracts = visibleContracts(), m = currentContract(contracts);
+  const [L,D] = panes(t, c, Math.min(40, Math.floor(c.w * .3)), contracts.length * 2 + 2);
   t.box(L, 'CONTRACTS');
   const lr = inner(L);
-  MISSIONS.forEach((q, i) => {
-    const qlk = lockedM(q), st = q.id==='deadair' && SAVE.agents.some(a=>a.captive) ? 'RESCUE' : SAVE.done[q.id] ? 'DONE' : qlk ? 'NEEDS ' + qlk : q === planDef ? 'SELECTED' : q.optional ? 'SIDE' : 'OPEN';
-    listRow(t, lr, lr.y + i, 'con-' + q.id, q === m, qlk ? q.code : q.code + ' ' + q.title.toUpperCase(), st, !!qlk, st === 'SELECTED' ? 2 : 0, () => { if (UI.conSel !== q) UI.scroll.con = 0; UI.conSel = q; ui(); });
+  contracts.forEach((q, i) => {
+    const st = q.id==='deadair' && SAVE.agents.some(a=>a.captive) ? 'RESCUE' : SAVE.done[q.id] ? 'DONE' : q === planDef ? 'SELECTED' : q.optional ? 'SIDE' : 'OPEN';
+    listRow(t, lr, lr.y + i * (t.compact ? 2 : 1), 'con-' + q.id, q === m, q.code + ' ' + q.title.toUpperCase(), st, false, st === 'SELECTED' ? 2 : 0, () => { if (UI.conSel !== q) UI.scroll.con = 0; UI.conSel = q; ui(); });
   });
-  t.box(D, lk ? m.code + ' // LOCKED' : m.region.toUpperCase());
+  t.box(D, m.region.toUpperCase());
   const ir = inner(D);
-  if (lk) { t.put(ir.x, ir.y, 'Complete ' + lk + ' to unlock.', { b: 0.8, hue: 2 }); return; }
   const mapW = ir.w >= 74 ? Math.floor(ir.w * 0.42) : 0, tw = ir.w - (mapW ? mapW + 3 : 1), lab = 8;
   const captive = m.id==='deadair' && SAVE.agents.find(a=>a.captive);
   const brief = captive ? 'Tap the relay to release *'+captive.name+'*. Extract west.' : m.brief;
@@ -323,8 +342,11 @@ function drawContracts(t: Term, c: Rect) {
   for (const note of hasIntel(m) ? m.intel : m.intel.slice(0, 2)) lines.push(...wrapMark('- ' + note, tw, 0.8, '  '));
   if (!hasIntel(m)) lines.push([], [btn('BUY INTEL + TARGET LOCATION  ' + fmt(intelCost(m)) + ' CR', 'intel', SAVE.cash >= intelCost(m) ? () => { SAVE.cash -= intelCost(m); SAVE.intel = SAVE.intel || {}; SAVE.intel[m.id] = true; store(); tStatus('INTEL PURCHASED // ' + m.code); ui(0.6, 1.3); } : null)]);
   drawLines(t, { x: ir.x, y: ir.y, w: tw, h: ir.h }, lines, 'con');
-  if (mapW) {
-    const mr = { x: ir.x + tw + 2, y: ir.y, w: mapW, h: ir.h - 1 };
+  const below = ir.h - lines.length - 2;
+  if (mapW || (t.compact && below >= 9)) {
+    const mr = mapW
+      ? { x: ir.x + tw + 2, y: ir.y, w: mapW, h: ir.h - 1 }
+      : { x: ir.x, y: ir.y + lines.length + 1, w: ir.w, h: below };
     t.pixels(mr, briefBitmap(m, Math.round(mr.w * t.cw * t.dpr), Math.round(mr.h * t.ch * t.dpr)));
     let lx = mr.x; const leg = (c: string, s: string, hue: Hue) => { t.cell(lx, mr.y + mr.h, c, { b: 1, hue }); lx += 2; lx += t.put(lx, mr.y + mr.h, s, { b: 0.55 }) + 2; };
     leg('+', 'TARGET', 1); leg('□', 'UPLINK', 0); leg('■', 'START, EXTRACT', 2);
@@ -470,15 +492,16 @@ function drawGearTab(t: Term, c: Rect, r: any) {
     store(); ui(0.6); tStatus('TEAM RESTOCKED');
   } : null));
   const aw = acts.reduce((n, s) => n + s.t.length, 0);
+  if (aw > c.w - 24) y++;
   drawLineAt(t, c.x + c.w - aw, y, acts);
   y += 2;
-  const ids = shopIds(), it = shopItem(), lw = 28, list = { x: c.x, y, w: lw, h: c.h - 5 };
+  const ids = shopIds(), it = shopItem(), lw = t.compact ? 22 : 28, list = { x: c.x, y, w: lw, h: c.y + c.h - y };
   ids.forEach((id, i) => {
     const x = slot < 2 ? WEAPONS[id] : GEAR[id], lk = slot >= 2 && x.need && !resDone(x.need), eq = slot < 2 ? r.slots.includes(id) : r.gear === id;
     if (i < list.h) listRow(t, list, y + i, 'pick-' + id, id === UI.shopSel, x.name, eq ? 'EQUIPPED' : lk ? 'LOCKED' : x.cost ? fmt(x.cost) : 'FREE', !!lk, eq ? 2 : 0, () => { UI.shopSel = id; ui(); });
   });
-  const dx = c.x + lw + 2, dw = c.w - lw - 2, icon = icons[({quietUzi:'uzi',emp:'launcher'})[UI.shopSel] || UI.shopSel], statX = dx + Math.min(26, Math.floor(dw * 0.5));
-  if (icon) drawArt(t, icon, { x: dx, y, w: Math.min(25, Math.floor(dw * 0.5) - 1), h: 5 }, 2, true);
+  const dx = c.x + lw + 2, dw = c.w - lw - 2, icon = icons[({quietUzi:'uzi',emp:'launcher'})[UI.shopSel] || UI.shopSel], statX = dx + Math.min(26, Math.floor(dw * 0.5), dw - 18);
+  if (icon) drawArt(t, icon, { x: dx, y, w: statX - dx - 1, h: 5 }, 2, true);
   const stats: [string, number, number, string][] = slot >= 2 ? [['WEIGHT', it.w, 6, String(it.w)], ...(it.charges ? [['CHARGES', it.charges, 5, String(it.charges)], ['TRACE', it.trace, 1, Math.round(it.trace * 100) + '%']] as [string, number, number, string][] : [])]
     : it.kind === 'jack' ? [['RANGE', it.range, 28, it.range + 'M'], ['CHANNEL', 1, 2, it.chan + 'S'], ['NOISE', 1, 44, 'NONE'], ['WEIGHT', it.w, 6, String(it.w)]]
     : [['DAMAGE', it.dmg * (it.pellets || 1), 160, it.dmg + (it.pellets ? 'X' + it.pellets : '')], ['RANGE', it.range, 28, it.range + 'M'], ['RATE', it.rof, 15, it.rof + '/S'], ['NOISE', it.noise, 44, it.noise + 'M'], ['WEIGHT', it.w, 6, String(it.w)]];
@@ -556,30 +579,32 @@ function drawLookTab(t: Term, c: Rect, r: any) {
   });
 }
 function drawSquad(t: Term, c: Rect) {
-  const rw = 28, fw = 28, r = selectedRec(), sh = 9;
+  const rw = 28, fw = t.compact ? c.w - rw : 28, r = selectedRec(), sh = 9;
+  const [top, P] = panes(t, c, rw + fw, 22);
+  const figure = { x: c.x + rw, y: c.y, w: fw, h: top.h };
   if (UI.candidate) {
-    const n = UI.candidate, x = c.x + rw + fw, y = c.y + 2;
-    const list = inner({ x: c.x, y: c.y, w: rw, h: c.h });
-    t.box({ x: c.x, y: c.y, w: rw, h: c.h }, 'RECRUITS');
+    const n = UI.candidate, x = P.x, y = c.y + 2;
+    const list = inner({ ...top, w: rw });
+    t.box({ ...top, w: rw }, 'RECRUITS');
     UI.candidates.forEach((agent, i) => {
       const row = y + i * 4, active = agent === n;
       const kit = agent.gear || agent.slots[1];
       listRow(t, list, row, 'candidate-' + i, active, agent.name, fmt(hireCost(agent)), false, active ? 2 : 0, () => { UI.candidate = agent; ui(); });
       t.put(list.x + 2, row + 1, kit ? 'PISTOL + ' + kit.toUpperCase() : 'PISTOL', { b: 0.6 });
     });
-    drawFigure(t, { x: c.x + rw, y: c.y, w: fw, h: c.h }, n);
-    t.box({ x, y: c.y, w: c.w - rw - fw, h: c.h }, 'APPEARANCE');
-    drawLookTab(t, { x: x + 3, y, w: 28, h: 5 }, n);
+    drawFigure(t, figure, n);
+    t.box(P, 'APPEARANCE');
+    drawLookTab(t, { x: x + 3, y: P.y + 2, w: 28, h: 5 }, n);
     const balance = SAVE.cash - hireCost(n);
     t.put(x + 3, c.y + c.h - 5, n.deploy ? 'ACTIVE SQUAD' : 'RESERVE', { b: 0.9, hue: 2 });
     t.put(x + 3, c.y + c.h - 3, balance < 0 ? fmt(-balance) + ' CR SHORT' : fmt(balance) + ' CR LEFT', { b: 0.8, hue: balance < 0 ? 1 : 0 });
     return;
   }
-  drawRoster(t, { x: c.x, y: c.y, w: rw, h: c.h - sh });
+  drawRoster(t, { ...top, w: rw, h: top.h - sh });
   if (!r || !r.alive) return;
-  drawStats(t, { x: c.x, y: c.y + c.h - sh, w: rw, h: sh }, r);
-  drawFigure(t, { x: c.x + rw, y: c.y, w: fw, h: c.h }, r);
-  const P = { x: c.x + rw + fw, y: c.y, w: c.w - rw - fw, h: c.h }, ir = inner(P);
+  drawStats(t, { x: c.x, y: c.y + top.h - sh, w: rw, h: sh }, r);
+  drawFigure(t, figure, r);
+  const ir = inner(P);
   t.box(P, 'AGENT FILE');
   let x = ir.x;
   for (const [id, label] of [['gear', 'LOADOUT'], ['mods', 'CYBORG MODS'], ['look', 'LOOK']]) x += t.button(x, ir.y, ' ' + label + ' ', 'tab-' + id, () => { UI.sqTab = id; ui(0.4, 1.2); }, { inv: UI.sqTab === id, b: UI.sqTab === id ? 1 : 0.7 }) + 1;
@@ -611,7 +636,7 @@ function researchAction(x: typeof RESEARCH[number]): { label: string; on: (() =>
   } };
 }
 function drawResearch(t: Term, c: Rect) {
-  const lw = Math.min(46, Math.floor(c.w * 0.36)), L = { x: c.x, y: c.y, w: lw, h: c.h }, D = { x: c.x + lw, y: c.y, w: c.w - lw, h: c.h };
+  const [L,D] = panes(t, c, Math.min(46, Math.floor(c.w * .36)), 23);
   const lab = researchState(), x = selectedProject(), projects = visibleProjects();
   t.box(L, 'RESEARCH');
   const lr = inner(L);
@@ -656,7 +681,7 @@ function wipeCampaign() {
   setSAVE(freshSave()); store(); planDefReset(); tStatus('NEW CAMPAIGN STARTED', 'warn'); openPage('contracts');
 }
 function drawSystem(t: Term, c: Rect) {
-  const lw = Math.min(46, Math.floor(c.w * 0.36)), L = { x: c.x, y: c.y, w: lw, h: c.h }, D = { x: c.x + lw, y: c.y, w: c.w - lw, h: c.h };
+  const [L,D] = panes(t, c, Math.min(46, Math.floor(c.w * .36)), 15);
   t.box(L, 'SETTINGS');
   const ir = inner(L), PH = Object.keys(PALETTES);
   const row = (i: number, label: string, value: string, on: () => void, id: string) => { t.put(ir.x, ir.y + i, label, { b: 0.5 }); t.button(ir.x + 13, ir.y + i, ' ' + value + ' ', id, on, { b: 0.85 }); };
@@ -680,7 +705,7 @@ function drawSystem(t: Term, c: Rect) {
 /* ---------------------------------------------------------------- debrief */
 function drawDebrief(t: Term, c: Rect) {
   const D = DEBRIEF; if (!D) { openPage('contracts'); return; }
-  const win = D.res === 'win', mid = Math.floor(c.w / 2), A = { x: c.x, y: c.y, w: mid, h: c.h }, B = { x: c.x + mid, y: c.y, w: c.w - mid, h: c.h };
+  const win = D.res === 'win', [A,B] = panes(t, c, Math.floor(c.w / 2), D.rows.length + 4);
   t.box(A, D.title.toUpperCase(), { b: 0.6, hue: win ? 2 : 1 });
   const a = inner(A);
   t.put(a.x, a.y, D.sub.toUpperCase(), { b: 0.5 });
@@ -732,7 +757,7 @@ export function showTerminal(p) {
   $('#termS').hidden = false;
   if (was) { term.resize(); UI.powerT = performance.now(); }
   UI.screen = 'page';
-  if (planDef && lockedM(planDef)) planDef = null;
+  if (planDef && !contractUnlocked(planDef)) planDef = null;
   openPage(p || UI.page);
   playMusic('theme', 1.5);
 }
@@ -761,7 +786,11 @@ function primaryAction() {
 }
 function moveList(d: number) {
   if (UI.candidate) { UI.lookSel = clamp(UI.lookSel + d, 0, LOOK_ROWS.length - 1); return; }
-  if (UI.page === 'contracts') { const i = MISSIONS.indexOf(currentContract()); UI.conSel = MISSIONS[clamp(i + d, 0, MISSIONS.length - 1)]; UI.scroll.con = 0; }
+  if (UI.page === 'contracts') {
+    const contracts = visibleContracts(), i = contracts.indexOf(currentContract(contracts));
+    UI.conSel = contracts[clamp(i + d, 0, contracts.length - 1)];
+    UI.scroll.con = 0;
+  }
   else if (UI.page === 'research') {
     const projects = visibleProjects(), i = projects.indexOf(selectedProject());
     UI.resSel = RESEARCH.indexOf(projects[clamp(i + d, 0, projects.length - 1)]);

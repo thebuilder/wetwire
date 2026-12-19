@@ -29,7 +29,6 @@ function gameAudio(): Plugin {
 
 export default defineConfig({
   base: './',
-  publicDir: false,
   server: { port: 8765 },
   preview: { port: 8765 },
   build: { target: 'es2022', chunkSizeWarningLimit: 4000 },

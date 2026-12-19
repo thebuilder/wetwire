@@ -156,7 +156,7 @@
 #hud.wired #traceM.danger #traceNum { color:var(--pink) }
 #hud #ws2:disabled,#hud #wMed:disabled { display:none }
 #hud #weps { grid-template-columns:repeat(auto-fit,minmax(82px,1fr)) }
-@media (pointer:fine) {
+@media (pointer:fine) and (min-width:641px) {
   #hud #weps:has(#ws2:enabled) #wRel:has(+ #wMed:disabled),
   #hud #weps:has(#ws2:disabled) #wMed:enabled { grid-column:1/-1 }
 }
@@ -194,7 +194,7 @@
   #commandBar button { padding-inline:5px }
 }
 
-/* Map controls are projected into the rotated game viewport. */
+/* Map controls are projected into the game viewport. */
 #hud .agent.ordered .tag b { color:var(--route-color) }
 #hud .agent.ordered.sel .tag b { background:var(--route-color); color:var(--ink) }
 #hud:not(.wired) #wireWorld { display:none }
@@ -445,10 +445,20 @@
 #confirmTitle { font-size:28px; color:var(--amber) }
 #confirmNote { font:20px/1 var(--f-px); text-transform:none; color:#bcd8d4; margin:0 0 8px }
 @media (max-width:640px) and (orientation:portrait) {
-  #missionMenu {
-    inset:50% auto auto 50%; margin:0; transform:translate(-50%,-50%) rotate(90deg);
-    width:min(736px,94dvh); max-height:96dvw;
-  }
+  #missionMenu[open] { display:block }
+  #controlGuide { border:0; border-top:1px solid #284541 }
+  #hud #squadP { width:calc(100% - var(--l) - var(--r)) }
+  #hud #weps { width:auto; grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr) }
+  #hud #contractP { top:calc(var(--top) + 84px); width:calc(100% - var(--l) - var(--r) - 116px) }
+  #hud.wired #contractP { top:var(--top); width:196px }
+  #hud #bCar { font-size:16px; max-width:110px }
+  #hud #scanW,#scanW canvas { width:86px; height:86px }
+  #missionControls,#touchZoom { left:calc(var(--l) + 92px) }
+  #hud.wired #missionControls { left:var(--l) }
+  #hud.wired #commandBar { max-width:calc(100% - var(--l) - var(--r) - 100px) }
+  #actions #bHack { width:clamp(110px,36vw,144px); --eye:40px }
+  #bHack .wireLabel { font-size:20px }
+  #missionControls button { padding-inline:5px }
 }
 @media (max-width:750px),(max-height:380px) {
   #controlGuide { padding:10px; font-size:17px; gap:8px }

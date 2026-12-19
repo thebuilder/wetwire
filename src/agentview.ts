@@ -5,7 +5,6 @@ import { CAMD, DPR, M_COMP, PITCH, PPU, S, camYaw, mkRT, mkSceneRT, pass, qm, ve
 import { weatherScene, scene } from './models';
 import { agents, time, selected, hackOn } from './setup';
 import { uploadLights } from './present';
-import { SIDEWAYS } from './terminal/term';
 
 /* ================================================================ live agent views
    Each tile in the squad panel is a hole in the HUD, and the agent's view is drawn straight onto the game canvas behind it.
@@ -30,7 +29,7 @@ function measure() {
   rects = agents.map((a, i) => {
     const v = a === focused && rows[i] && rows[i].querySelector('.view'), r = v && v.getBoundingClientRect();
     if (!r || r.width <= 0) return null;
-    return SIDEWAYS.matches ? { left: r.top, top: innerWidth - r.right, width: r.height, height: r.width } : { left: r.left, top: r.top, width: r.width, height: r.height };
+    return r;
   });
 }
 function ensure(w: number, h: number) {

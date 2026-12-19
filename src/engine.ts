@@ -90,7 +90,7 @@ export function advanceZoom(dt: number, overview: number, pivot: [number, number
 export function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
   renderer.setPixelRatio(DPR);
-  renderer.setSize(glCanvas.clientWidth, glCanvas.clientHeight, false);   // not the window's size, as a phone can show the game turned
+  renderer.setSize(glCanvas.clientWidth, glCanvas.clientHeight, false);
   SW = glCanvas.width; SH = glCanvas.height;
   ov.width = SW; ov.height = SH;
   manualView = zoomTarget();
@@ -110,7 +110,7 @@ function disposeGrid(g: PixelGrid) {
 function applyZoom(animate = !REDUCED) {
   // Zoom sets how many metres fit on screen. Pixel size is then chosen to keep at least 10 pixels a metre: zooming out
   // uses smaller pixels rather than fewer per character, so people stay readable. The lab's pixel size overrides it.
-  const base = CFG.scale || Math.max(2, Math.round(SH / 330));
+  const base = CFG.scale || Math.max(2, Math.round(Math.min(SW, SH) / 330));
   // Fit at least 34 metres, even when the limit falls between two stops.
   VIEW = Math.min(manualView, Math.max(ZOOMS[0], SW / (34 * base)));
   // A small dead band keeps trackpad jitter from repeatedly rebuilding

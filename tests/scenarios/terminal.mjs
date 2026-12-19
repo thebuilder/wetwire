@@ -38,6 +38,12 @@ export default async ({ page, ev, shot, expect, log }) => {
   // pick a contract with the keyboard, then deploy through the bar
   await page.keyboard.press('1'); await wait();
   expect((await text()).includes('SELECT CONTRACT'), 'the plate offers the contract first');
+  expect(await ev(() => {
+    const w=window.__wetwire;
+    return w.MISSIONS.filter(m=>w.term.where('con-'+m.id)).map(m=>m.id).join()==='compound';
+  }), 'a new file shows only Militia Compound');
+  expect(!/NEEDS 04|0415/.test(await text()), 'future contracts leave no placeholders');
+  await page.keyboard.press('ArrowDown');
   expect(!/launcher/i.test(await text()), 'compound intel does not promise a launcher');
   await page.keyboard.press('Enter'); await wait();
   expect(await ev(() => window.__wetwire.planDef && window.__wetwire.planDef.id) === 'compound', 'enter selects the contract');

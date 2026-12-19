@@ -1,9 +1,30 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Wetwire</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Wetwire — Cyberpunk Squad Tactics</title>
+<meta name="description" content="Lead four agents through Harrow Bay. Pause to plan an ambush, hijack the city’s security network, then get your squad out alive. Play in your browser.">
+<meta name="theme-color" content="#071411">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+<link rel="canonical" href="https://wetwire.vercel.app/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Wetwire">
+<meta property="og:url" content="https://wetwire.vercel.app/">
+<meta property="og:title" content="Wetwire — Cyberpunk Squad Tactics">
+<meta property="og:description" content="Lead four agents through Harrow Bay. Pause to plan an ambush, hijack the city’s security network, then get your squad out alive. Play in your browser.">
+<meta property="og:image" content="https://wetwire.vercel.app/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The teal and pink Wetwire logo above the rain-soaked docks of Harrow Bay.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Wetwire — Cyberpunk Squad Tactics">
+<meta name="twitter:description" content="Lead four agents through Harrow Bay. Pause to plan an ambush, hijack the city’s security network, then get your squad out alive. Play in your browser.">
+<meta name="twitter:image" content="https://wetwire.vercel.app/og.png">
+<meta name="twitter:image:alt" content="The teal and pink Wetwire logo above the rain-soaked docks of Harrow Bay.">
 <style>
 /* Layout: full-bleed game canvas; bevelled hardware panels pinned to the corners. One dark look on purpose.
    Colours come from the game's own Harrow 37 palette so the UI and the world share pixels. */
@@ -23,7 +44,8 @@
 }
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;background:var(--void);color:var(--text);overflow:hidden;font-family:var(--f-body);font-weight:400;font-size:20px;line-height:1.3;font-variant-ligatures:none;font-feature-settings:'liga' 0;-webkit-font-smoothing:antialiased}
-#app{position:fixed;inset:0;overflow:hidden;background:var(--void)}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#app{position:fixed;inset:0;height:100dvh;overflow:hidden;background:var(--void);touch-action:manipulation}
 #gl,#ov{position:absolute;inset:0;width:100%;height:100%;display:block}
 #gl{touch-action:none;cursor:crosshair}
 #ov{pointer-events:none}
@@ -131,8 +153,9 @@ button:focus-visible,.dose:focus-visible{outline:none;filter:brightness(1.3)}
 #traceNum{color:var(--pink)}
 /* Full-screen terminal. The canvas retains its integer pixel grid. */
 .screen{position:absolute;inset:0;z-index:4;display:flex;background:#000}
+#termS{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #glass{flex:1;min-width:0;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center}
-#crt{display:block;touch-action:none}
+#crt{display:block;flex:none;touch-action:none}
 #fatal{position:absolute;inset:0;z-index:9;display:grid;place-items:center;padding:24px;text-align:center;background:#000;color:var(--pink);font-size:24px}
 @media (max-width:900px){
   .crt{height:auto;min-height:calc(100vh - 40px)}
@@ -211,15 +234,8 @@ button:focus-visible,.dose:focus-visible{outline:none;filter:brightness(1.3)}
   #hint{display:none}
 }
 @media (pointer:coarse){.wep b{display:none}}
-/* phones are played on their side. An upright one shows the whole game turned 90 degrees, and the player turns the phone */
-@media (max-width:640px) and (orientation:portrait){
-  :root{--top:6px;--bot:6px;--l:max(6px,env(safe-area-inset-top));--r:max(6px,env(safe-area-inset-bottom))}
-  #app{inset:auto;left:100vw;top:0;width:100vh;width:100dvh;height:100vw;transform-origin:0 0;transform:rotate(90deg)}
-}
-@media (max-height:500px) and (orientation:landscape){
-  :root{--top:6px;--bot:6px;--l:max(6px,env(safe-area-inset-left));--r:max(6px,env(safe-area-inset-right))}
-}
 @media (max-width:640px) and (orientation:portrait),(max-height:500px) and (orientation:landscape){
+  :root{--top:max(6px,env(safe-area-inset-top));--bot:max(6px,env(safe-area-inset-bottom));--l:max(6px,env(safe-area-inset-left));--r:max(6px,env(safe-area-inset-right))}
   #squadP .ph,#contractP .ph,.lbl,#scanW span,#tip,.wn{display:none}
   #deckM:not(.net){display:none}
   /* one strip of chips and no live views: .view has no box here, so agentview measures nothing and renders nothing */

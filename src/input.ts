@@ -6,7 +6,6 @@ import { executeWire, pickWire, selectWire } from './wirepanel';
 import { cmdAttack, cmdMedikit, cmdMove, cmdReload, fieldTeam, cmdPickup, undoOrder, pickAgent, pickEntity, pickPickup, selAlive, setHack, setSlot, toggleDiscipline, toggleCar, vehicleAction, towerUnder } from './commands';
 import { hudSquad, toggleLab } from './hud';
 import { missionMenu, openMenu } from './missionmenu';
-import { SIDEWAYS } from './terminal/term';
 import { paused, setPause } from './tactical';
 
 /* ================================================================ input */
@@ -106,10 +105,10 @@ export function zoom(d: number, at: [number, number] | null = null) {
   zoomPivot = null;
   if (!at) return;
   // Wheel events can originate on a network pin. Always use the game
-  // canvas as the reference, including its rotated phone layout.
+  // canvas as the reference.
   const r = glCanvas.getBoundingClientRect();
   const u = (at[0] - r.left) / r.width - .5, v = (at[1] - r.top) / r.height - .5;
-  zoomPivot = SIDEWAYS.matches ? [v, -u] : [u, v];
+  zoomPivot = [u, v];
 }
 export function selectAgent(i, add) {
   const a = agents[i]; if (!a || a.dead) return;

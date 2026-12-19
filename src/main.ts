@@ -18,7 +18,7 @@ import './chaos';
 import './missions';
 import './operations';
 import { missionMenu } from './missionmenu';
-import { $, CFG, Geo, R, REDUCED, U, angDiff, clamp, lerp, renderer, rng, rngState, seed, setRngState } from './core';
+import { $, CFG, Geo, R, REDUCED, U, angDiff, clamp, glCanvas, lerp, renderer, rng, rngState, seed, setRngState } from './core';
 import { G, GW, WORLD, barrels, opq, walk } from './world_head';
 import { FEATURES, FILLERS, LEVEL, LEVELS, PEDS, RN, ZONES, defineLevel, groundY } from './layout';
 import { briefBitmap } from './maps';
@@ -145,7 +145,16 @@ function frame(now) {
 
 /* ================================================================ boot */
 $('#scanW').addEventListener('pointerdown', scanClick);
-window.addEventListener('resize', resize);
+// Mobile browser chrome can change the canvas after the orientation event.
+function fitViewport() {
+  const scale = Math.min(window.devicePixelRatio || 1, 2);
+  if (scale === DPR && SW === Math.floor(glCanvas.clientWidth * scale) &&
+      SH === Math.floor(glCanvas.clientHeight * scale)) return;
+  resize();
+  if (missionMenu.open) renderFrame();
+}
+new ResizeObserver(fitViewport).observe(glCanvas);
+window.addEventListener('resize', fitViewport);
 setupAttract();
 resize();
 requestAnimationFrame(frame);

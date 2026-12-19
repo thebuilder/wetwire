@@ -1,4 +1,4 @@
-// Phones through a touch device. Upright, the whole game lies on its side; the terminal and the mission HUD fit and can be pressed either way.
+// Check the native phone layout, including orientation changes on the same page.
 export default async ({ page, log, expect }) => {
   const base = page.url(), browser = page.context().browser();
   for (const [name, width, height] of [['portrait', 390, 760], ['landscape', 844, 340]]) {
@@ -7,7 +7,34 @@ export default async ({ page, log, expect }) => {
     const ev = (f, a) => p.evaluate(f, a), shot = (s) => p.screenshot({ path: 'tests/shots/phone-' + name + '-' + s + '.png' });
     await p.waitForTimeout(600);
     await ev(() => { const w = window.__wetwire; w.openFile(0); w.showTerminal('contracts'); }); await p.waitForTimeout(500); await shot('contracts');
-    const tap = async (id) => { const at = await ev((q) => window.__wetwire.term.where(q), id); expect(at, name + ': ' + id + ' is on screen'); expect(at[0] >= 0 && at[1] >= 0 && at[0] <= width && at[1] <= height, name + ': ' + id + ' fits, at ' + at); await p.touchscreen.tap(at[0], at[1]); await p.waitForTimeout(250); };
+    const tap = async (id) => {
+      const at = await ev((q) => window.__wetwire.term.where(q), id), size = p.viewportSize();
+      expect(at, name + ': ' + id + ' is on screen');
+      expect(at[0] >= 0 && at[1] >= 0 && at[0] <= size.width && at[1] <= size.height, name + ': ' + id + ' fits, at ' + at);
+      await p.touchscreen.tap(...at);
+      await p.waitForTimeout(250);
+    };
+    const rotate = async (x,y,canvas) => {
+      await p.setViewportSize({width:x, height:y});
+      await p.waitForFunction(([x,y,canvas])=>{
+        const app=document.querySelector('#app').getBoundingClientRect();
+        const c=document.querySelector(canvas), r=c.getBoundingClientRect();
+        return app.width===x && app.height===y && visualViewport.scale===1 &&
+          r.left>=0 && r.top>=0 && r.right<=x && r.bottom<=y &&
+          (canvas==='#crt' ? window.__wetwire.term.compact===(y>x) : c.width===x*2 && c.height===y*2);
+      }, [x,y,canvas],{timeout:4000});
+    };
+    if (name==='portrait') {
+      await rotate(812,300,'#crt');
+      await p.waitForTimeout(250);
+      await tap('page-system');
+      expect(await ev(() => window.__wetwire.termUI.page) === 'system', 'tabs respond after rotation on short screens');
+      await tap('page-contracts');
+      await rotate(844,340,'#crt');
+      await shot('turned');
+      await rotate(width,height,'#crt');
+      await p.waitForTimeout(250);
+    }
     await tap('pick');
     expect(await ev(() => window.__wetwire.termUI.page) === 'squad', name + ': tapping select contract opens the squad');
     await p.waitForTimeout(300); await shot('squad');
@@ -35,10 +62,28 @@ export default async ({ page, log, expect }) => {
     const chip = await ev(() => ({ view: document.querySelector('.view').getBoundingClientRect().width, h: document.querySelector('.agent').offsetHeight, em: document.querySelector('.agent em').textContent }));
     expect(chip.view === 0 && chip.h >= 30 && chip.h <= 36, name + ': agents are a slim strip with no live view, ' + JSON.stringify(chip));
     expect(chip.em === 'RELOADING', name + ': a chip still shows status, ' + JSON.stringify(chip));
-    const beside = await ev(() => { const a = document.querySelector('#squad').getBoundingClientRect(), b = document.querySelector('#weps').getBoundingClientRect(), at = innerHeight > innerWidth ? [b.left + 8, a.bottom - 8] : [a.right - 8, b.top + 8]; return document.elementFromPoint(at[0], at[1]).id; });
-    expect(beside === 'gl', name + ': a tap beside the slots reaches the world, hit ' + beside);
-    // a tap on the world lands where it looks, turned or not
-    const spot = await ev(() => { const w = window.__wetwire, a = w.agents[3], o = [0, 0, 0]; a.x += 7; a.path = null; w.camT.x = a.x; w.camT.z = a.z; w.renderFrame(); w.toScreen(a.x, w.groundY(a.x, a.z) + 0.9, a.z, o); const k = window.__wetwire.pixelDPR ? w.pixelDPR() : Math.min(devicePixelRatio, 2), x = o[0] / k, y = o[1] / k, turned = innerHeight > innerWidth; return turned ? [innerWidth - y, x] : [x, y]; });
+    const checkStrip = async () => {
+      const aligned = await ev(() => {
+        const a = document.querySelector('#squad').getBoundingClientRect(), b = document.querySelector('#weps').getBoundingClientRect();
+        return a.left === b.left && a.right === b.right;
+      });
+      expect(aligned, 'the portrait weapon strip fits the squad panel');
+    };
+    if (name === 'portrait') await checkStrip();
+    else {
+      const beside = await ev(() => {
+        const a = document.querySelector('#squad').getBoundingClientRect(), b = document.querySelector('#weps').getBoundingClientRect();
+        return document.elementFromPoint(a.right - 8, b.top + 8).id;
+      });
+      expect(beside === 'gl', name + ': a tap beside the slots reaches the world, hit ' + beside);
+      await rotate(320,568,'#gl');
+      await checkStrip();
+      await shot('small');
+      await rotate(390,760,'#gl');
+      await rotate(width,height,'#gl');
+    }
+    // A tap on the world lands where it looks after rotating.
+    const spot = await ev(() => { const w = window.__wetwire, a = w.agents[3], o = [0, 0, 0]; a.x += 7; a.path = null; w.camT.x = a.x; w.camT.z = a.z; w.renderFrame(); w.toScreen(a.x, w.groundY(a.x, a.z) + 0.9, a.z, o); const k = window.__wetwire.pixelDPR ? w.pixelDPR() : Math.min(devicePixelRatio, 2), x = o[0] / k, y = o[1] / k; return [x, y]; });
     await p.touchscreen.tap(spot[0], spot[1]); await p.waitForTimeout(150);
     expect(await ev(() => { const w = window.__wetwire; return w.selected.has(w.agents[3]); }), name + ': tapping an agent in the world selects them, at ' + spot);
     await ev(() => {

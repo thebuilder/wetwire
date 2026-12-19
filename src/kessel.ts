@@ -131,7 +131,7 @@ function radioApproach() {
 
 // A footpath from the roadside terminal to the breach. Keep its centre
 // clear of trees, including around the blind turn behind the watchtower.
-const trail=[[109.3,184],[105,183],[96,179],[89,178],[78,180],[69,179],[54,171],
+export const trail=[[109.3,184],[105,183],[96,179],[89,178],[78,180],[69,179],[54,171],
   [49,166],[48,158],[49,148],[48,139],[51,114],[52,102],[53,99],[56,97.6],[60,97.5]];
 
 export function onForestTrack(x:number,z:number) {

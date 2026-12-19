@@ -2,7 +2,7 @@ import { agentStats } from './campaign';
 import { $, R, REDUCED, Rpick, Rr, SEED, clamp, lerp, setSEED } from './core';
 import { GW, NEONS, WORLD, openCells, setBarrels, walk } from './world_head';
 import { CONT_COLS } from './city_fns';
-import { CX0, CX1, CZ0, CZ1, ROADX } from './world_build';
+import { CX0, CX1, CZ0, CZ1, ROADX, ruskPost } from './world_build';
 import { LEVEL, LEVELS, PEDS, RN, edgeOf, inPlay, nearestPed, pedPos, randomPed } from './layout';
 import { outfits } from './agentmodel';
 import { parts, tracers } from './models';
@@ -257,7 +257,7 @@ function setupCompound() {
   militia(72, 96, 'shotgun', { state: 'patrol', wp: [[72, 96], [98, 96], [98, 105], [72, 105]], wi: 1 });
   militia(141, 66, 'pistol', { sheltered:true, yaw: Math.PI * 0.2, postYaw: Math.PI * 0.2 });
   militia(113, 54, 'pistol', { yaw: Math.PI, postYaw: Math.PI });
-  const col = mkPerson({ kind: 'colonel', fac: 'corp', state: 'post', x: 113, z: 73.6, postX: 113, postZ: 73.6, yaw: 0, postYaw: 0, hp: 120, maxHp: 120, weapon: 'pistol', mag: 13,
+  const col = mkPerson({ kind: 'colonel', fac: 'corp', state: 'post', x: ruskPost[0], z: ruskPost[1], postX: ruskPost[0], postZ: ruskPost[1], yaw: 0, postYaw: 0, hp: 120, maxHp: 120, weapon: 'pistol', mag: 13,
     color: [.58,.47,.29], skin: SKINS[1], rim: [1, 0.2, 0.15], coat: 2, armed: 1, speed: 1.4, scale: 1.08 });
   target = col;
   militia(109, 74.2, 'shotgun', { yaw: 0.2, postYaw: 0.2, guard: col, hp: 80, maxHp: 80 });

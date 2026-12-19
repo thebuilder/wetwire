@@ -5,6 +5,8 @@ import { DISTRICT, addLight, solid } from './city_fns';
 
 /* ---------------------------------------------------------------- compound (mission 1) */
 export const CX0 = 60, CX1 = 166, CZ0 = 50, CZ1 = 150, ROADX = 113;
+export const compoundVan = [ROADX + 1.5, 196] as const;
+export const ruskPost = [113, 73.6] as const;
 function rroad(x0, z0, x1, z1, center, axis) { G.quad([x0, 0.02, z1], [x1, 0.02, z1], [x1, 0.02, z0], [x0, 0.02, z0], [0, 1, 0], [1, 1, 1], [K.RROAD, 0, center, axis]); }
 export function fenceRun(ax, c, a0, a1) {
   // ax 'x': runs along x at z=c; ax 'z': runs along z at x=c
@@ -148,6 +150,20 @@ function watchtower(x, z, manned, base) {
   WORLD.towers.push(t);
   return t;
 }
+export function compoundTrees(b: number[], place: (x: number, z: number, size: number) => void) {
+  let placed = 0;
+  for (let i = 0; i < 900 && placed < 240; i++) {
+    setSEED(hashSeed(7123, 'tree ' + i));   // a new prop or exclusion can't re-roll the woods
+    const x = rr(-30, b[2] + 30), z = rr(-30, b[3] + 30);
+    if (x > CX0 - 7 && x < CX1 + 7 && z > CZ0 - 7 && z < CZ1 + 7) continue;
+    if (Math.abs(x - ROADX) < 9) continue;
+    if (Math.abs(x - 54) < 4 && Math.abs(z - 100) < 6) continue;
+    if (Math.hypot(x - ROADX, z - 194) < 16) continue;
+    if (!onForestTrack(x,z)) place(x, z, rr(0.8, 1.35));
+    placed++;
+  }
+}
+
 export function genCompound(b: number[]) {
   setSEED(7123);
   const ext = 400;
@@ -212,18 +228,7 @@ export function genCompound(b: number[]) {
   for (const [x, z, w, d] of [[124, 100, 6, 2.4], [124, 103, 6, 2.4], [100, 128, 2.4, 6], [134, 124, 6, 2.4], [140, 124, 6, 2.4], [84, 136, 6, 2.4], [150, 108, 2.4, 6], [104, 98, 2.4, 6]]) container(x, z, w, d, pick(CC));
   // floodlights
   for (const [x, z] of [[100, 140], [126, 140], [113, 94], [82, 100], [146, 100], [100, 52.5], [126, 52.5]]) floodPole(x, z, 7, [1, 0.72, 0.38]);
-  // forest
-  let placed = 0;
-  for (let i = 0; i < 900 && placed < 240; i++) {
-    setSEED(hashSeed(7123, 'tree ' + i));   // a new prop or exclusion can't re-roll the woods
-    const x = rr(-30, b[2] + 30), z = rr(-30, b[3] + 30);
-    if (x > CX0 - 7 && x < CX1 + 7 && z > CZ0 - 7 && z < CZ1 + 7) continue;
-    if (Math.abs(x - ROADX) < 9) continue;
-    if (Math.abs(x - 54) < 4 && Math.abs(z - 100) < 6) continue;
-    if (Math.hypot(x - ROADX, z - 194) < 16) continue;
-    if (!onForestTrack(x,z)) tree(x, z, rr(0.8, 1.35));
-    placed++;
-  }
+  compoundTrees(b, tree);
   // power poles along the road, with a junction box (uplinks)
   for (let z = -30; z < b[3] + 30; z += 24) { if (z > CZ0 - 2 && z < CZ1 + 2) continue; G.box(ROADX + 6 - 0.12, 0, z - 0.12, ROADX + 6 + 0.12, 8, z + 0.12, [0.2, 0.17, 0.13], AB); G.box(ROADX + 4.8, 7.4, z - 0.08, ROADX + 7.2, 7.55, z + 0.08, [0.2, 0.17, 0.13], AB); blockCells(ROADX + 5.8, z - 0.2, ROADX + 6.2, z + 0.2); }
   const ubox = (x, z, label, r?) => {
@@ -234,7 +239,7 @@ export function genCompound(b: number[]) {
   };
   ubox(107, 181, 'ROADSIDE JUNCTION'); ubox(54, 100, 'POWER POLE 7'); ubox(80, 67, 'GENERATOR PANEL'); ubox(134, 76, 'MOTOR POOL TERMINAL');
   // van (start and extraction)
-  WORLD.van = [ROADX + 1.5, 196];
+  WORLD.van = [...compoundVan];
   // camp lamps on the road outside
   floodPole(ROADX - 6, 166, 6, [1, 0.72, 0.38]); floodPole(ROADX - 6, 34, 6, [1, 0.72, 0.38]);
   checkpointDetails();

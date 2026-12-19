@@ -7,7 +7,7 @@ import { agentStats, practice, CAP, GEAR, MISSIONS, MOD_COST, MOD_NEED, MOD_ORDE
 import { startMission, restartMission } from './setup';
 import { openCombatSim } from './combatsim';
 import { hasIntel, intelCost } from './missions';
-import { briefBitmap } from './maps';
+import { briefBitmap, plotBrief } from './maps';
 import { ICON_IMG } from './icons';
 import { fmt, freeName } from './flow';
 import { type Luma, drawArt, loadImage, toLuma } from './terminal/art';
@@ -315,7 +315,8 @@ function currentContract(contracts = visibleContracts()) {
   return UI.conSel;
 }
 const contractAction = (m) => () => { planDef = m; tStatus('CONTRACT ' + m.code + ' SELECTED'); ui(0.6, 1.2); openPage('squad'); };
-function drawContracts(t: Term, c: Rect) {
+let plotted: HTMLCanvasElement | null = null, plotTime = 0;
+function drawContracts(t: Term, c: Rect, now: number) {
   const contracts = visibleContracts(), m = currentContract(contracts);
   const [L,D] = panes(t, c, Math.min(40, Math.floor(c.w * .3)), contracts.length * 2 + 2);
   t.box(L, 'CONTRACTS');
@@ -342,14 +343,14 @@ function drawContracts(t: Term, c: Rect) {
   for (const note of hasIntel(m) ? m.intel : m.intel.slice(0, 2)) lines.push(...wrapMark('- ' + note, tw, 0.8, '  '));
   if (!hasIntel(m)) lines.push([], [btn('BUY INTEL + TARGET LOCATION  ' + fmt(intelCost(m)) + ' CR', 'intel', SAVE.cash >= intelCost(m) ? () => { SAVE.cash -= intelCost(m); SAVE.intel = SAVE.intel || {}; SAVE.intel[m.id] = true; store(); tStatus('INTEL PURCHASED // ' + m.code); ui(0.6, 1.3); } : null)]);
   drawLines(t, { x: ir.x, y: ir.y, w: tw, h: ir.h }, lines, 'con');
-  const below = ir.h - lines.length - 2;
+  const below = ir.h - lines.length - 1;
   if (mapW || (t.compact && below >= 9)) {
     const mr = mapW
-      ? { x: ir.x + tw + 2, y: ir.y, w: mapW, h: ir.h - 1 }
+      ? { x: ir.x + tw + 2, y: ir.y, w: mapW, h: ir.h }
       : { x: ir.x, y: ir.y + lines.length + 1, w: ir.w, h: below };
-    t.pixels(mr, briefBitmap(m, Math.round(mr.w * t.cw * t.dpr), Math.round(mr.h * t.ch * t.dpr)));
-    let lx = mr.x; const leg = (c: string, s: string, hue: Hue) => { t.cell(lx, mr.y + mr.h, c, { b: 1, hue }); lx += 2; lx += t.put(lx, mr.y + mr.h, s, { b: 0.55 }) + 2; };
-    leg('+', 'TARGET', 1); leg('□', 'UPLINK', 0); leg('■', 'START, EXTRACT', 2);
+    const map = briefBitmap(m, Math.round(mr.w * t.cw * t.dpr), Math.round(mr.h * t.ch * t.dpr));
+    if (map !== plotted) { plotted = map; plotTime = now; }
+    t.pixels(mr, REDUCED ? map : plotBrief(m, map, now - plotTime));
   }
 }
 
@@ -745,7 +746,7 @@ function draw(t: Term, now: number) {
   if (UI.screen === 'select') return drawSelect(t, now);
   drawChrome(t, now);
   const c = contentRect(t);
-  ({ contracts: drawContracts, squad: drawSquad, research: drawResearch, system: drawSystem, debrief: drawDebrief })[UI.page](t, c);
+  ({ contracts: drawContracts, squad: drawSquad, research: drawResearch, system: drawSystem, debrief: drawDebrief })[UI.page](t, c, now);
 }
 export const term = new Term($('#glass'), $('#crt'), draw);
 term.onPress = wake;
@@ -764,6 +765,7 @@ export function showTerminal(p) {
 export function openPage(p) {
   UI.candidate = null;
   if (UI.page !== p) UI.wipeArm = 0;
+  if (p === 'contracts') plotted = null;
   UI.page = p; UI.cmd = '';
 }
 /* Skips straight to the file select. */

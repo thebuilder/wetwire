@@ -10,7 +10,7 @@ export default async ({page, ev, shot, expect}) => {
       const length=path.getTotalLength();
       if (!length) throw new Error('Empty tutorial connector for '+selector);
       const from=path.getPointAtLength(0), to=path.getPointAtLength(length);
-      const panels=Array.from(document.querySelectorAll('#squadP, #contractP, #missionControls, #scanW, #actions, #wirePanel, #wireCard'))
+      const panels=Array.from(document.querySelectorAll('#squadP, #contractP, #missionControls, #scanW, #bPause, #bHack, #wirePanel, #wireCard'))
         .map(p=>p.getBoundingClientRect()).filter(r=>r.width && r.height);
       const crosses=panels.some(r=>Math.min(from.x,to.x)<r.right && Math.max(from.x,to.x)>r.left &&
         Math.min(from.y,to.y)<r.bottom && Math.max(from.y,to.y)>r.top);
@@ -47,7 +47,7 @@ export default async ({page, ev, shot, expect}) => {
   await guided('#bPause');
   expect((await page.innerText('#lesson')).includes('Shift-click'),'first order teaches queuing');
   await key('Space');
-  await guided('#actions');
+  await guided('#bHack');
   await shot('wetwire');
   await key('h');
   await guided('#wireLink');
@@ -71,7 +71,7 @@ export default async ({page, ev, shot, expect}) => {
   await start();
   await guided('#squad');
   await page.mouse.click(640,360);
-  await guided('#actions');
+  await guided('#bHack');
   expect(!await isPaused(), 'first live order advances the lesson without interruption');
   await ev(()=>window.__wetwire.cmdMove(113,148,true));
   await page.waitForFunction(()=>window.__wetwire.MS.tutorial.contact,null,{timeout:18000});

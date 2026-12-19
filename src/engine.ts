@@ -354,7 +354,7 @@ export function nearestRoad(x, z) {
 }
 
 /* ================================================================ audio */
-export const AU = { volume: 0.9, ctx: null, master: null, music: null, sfx: null, buf: {}, on: false, cur: null, src: null, gain: null, pending: null, loaded: false, act: {}, set: null };
+export const AU = { volume: 0.9, ctx: null, master: null, music: null, tactical: null, sfx: null, buf: {}, on: false, cur: null, src: null, gain: null, pending: null, loaded: false, act: {}, set: null };
 // one loop split into layers that always play in sync: only their volumes follow the mission. mix[level][layer]
 export const MUSIC_SETS = {
   // level 2 is its own faster song, cut to on a beat: a tempo change can't be a layer
@@ -382,9 +382,21 @@ export function audioInit() {
   AU.sfx = AU.ctx.createGain(); AU.sfx.gain.value = 0.75;
   const lim = AU.ctx.createDynamicsCompressor(); lim.threshold.value = -10; lim.ratio.value = 8; lim.attack.value = 0.002; lim.release.value = 0.12;   // a firefight stacks shots
   AU.sfx.connect(lim); lim.connect(AU.master);
-  const names = [...new Set(Object.keys(SONGS).concat(SFXN, SFX_FILES, Object.values(MUSIC_SETS).flatMap((m) => [...m.layers, m.combat.song])))];
+  const names = [...new Set(Object.keys(SONGS).concat('tactical', SFXN, SFX_FILES, Object.values(MUSIC_SETS).flatMap((m) => [...m.layers, m.combat.song])))];
   Promise.all(names.map((n) => fetch('audio/' + n + '.ogg').then((r) => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); })
-    .then((ab) => AU.ctx.decodeAudioData(ab)).then((b) => { AU.buf[n] = b; if (AU.pending === n) { AU.cur = null; playMusic(n); } }).catch(() => {})))
+    .then((ab) => AU.ctx.decodeAudioData(ab)).then((b) => {
+      AU.buf[n] = b;
+      if (n === 'tactical') {
+        const loop = AU.ctx.createBufferSource();
+        loop.buffer = b; loop.loop = true;
+        AU.tactical = AU.ctx.createGain();
+        AU.tactical.gain.value = 0;
+        loop.connect(AU.tactical); AU.tactical.connect(wireFilter);
+        loop.start();
+        if (planning) tacticalAudio(true);
+      }
+      if (AU.pending === n) { AU.cur = null; playMusic(n); }
+    }).catch(() => {})))
     .then(() => { AU.loaded = true; });
 }
 export function setSound(on) {
@@ -484,6 +496,15 @@ export function labSync() {
   $('#vZoom').textContent = +fieldPPU.toFixed(1) + ' px/m';
 }
 
+// Crossfade the music buses without restarting the mission layers or muting order feedback.
+let planning = false;
+export function tacticalAudio(on: boolean) {
+  planning = on;
+  if (!AU.tactical) return;
+  const t = AU.ctx.currentTime;
+  AU.music.gain.setTargetAtTime(on ? 0 : 0.5, t, 0.085);
+  AU.tactical.gain.setTargetAtTime(on ? 0.32 : 0, t, on ? 0.18 : 0.08);
+}
 let wireFilter: BiquadFilterNode | null = null;
 export function wireAudio(on:boolean) {
   if (wireFilter) wireFilter.frequency.setTargetAtTime(on ? 850 : 20000, AU.ctx.currentTime, .09);

@@ -294,13 +294,12 @@ button:focus-visible,.dose:focus-visible{outline:none;filter:brightness(1.3)}
       </div>
       <button id="bCar" aria-keyshortcuts="F" hidden><kbd>F</kbd><span></span></button>
     </section>
-    <div id="touchZoom">
-      <button id="bZout" aria-label="Zoom out">−</button>
-      <button id="bZin" aria-label="Zoom in">+</button>
-    </div>
     <div id="missionControls">
-      <button id="bPause" aria-keyshortcuts="Space"><kbd>SPC</kbd><span>Pause</span></button>
-      <button id="bMenu" aria-label="Mission options" aria-keyshortcuts="Escape" aria-haspopup="dialog">☰</button>
+      <div id="touchZoom">
+        <button id="bZout" aria-label="Zoom out"></button>
+        <button id="bZin" aria-label="Zoom in"></button>
+      </div>
+      <button id="bMenu" aria-label="Mission menu" aria-keyshortcuts="Escape" aria-haspopup="dialog">Menu</button>
     </div>
 
     <section class="panel" id="contractP" aria-label="Contract">
@@ -366,6 +365,7 @@ button:focus-visible,.dose:focus-visible{outline:none;filter:brightness(1.3)}
         <button id="wireDrop">UNLINK</button>
       </section>
       <div id="actions">
+        <button id="bPause" aria-keyshortcuts="Space"><span class="pause"><span>Tactical </span>Pause</span><span class="resume">Resume</span><kbd>SPC</kbd></button>
         <button id="bHack" aria-keyshortcuts="H" aria-controls="wireWorld wirePanel">
           <svg aria-hidden="true" viewBox="0 0 36 23" preserveAspectRatio="none" shape-rendering="crispEdges">
             <!-- Brow, lower lid and cheek implant -->

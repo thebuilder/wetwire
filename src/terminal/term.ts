@@ -127,6 +127,8 @@ export class Term {
       for (let i = this.shown.length - 1; i >= 0; i--) { const r = this.shown[i]; if (r.wheel && x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h) { r.wheel(-Math.sign(d)); return; } }
     });
     canvas.addEventListener('pointerup', () => { if (this.drag) { if (!this.drag.moved) press(); this.drag = null; this.mouse = [-1, -1]; } });
+    // Pointerup can replace the terminal with the HUD before the browser synthesizes a click.
+    canvas.addEventListener('touchend', e => e.preventDefault(), { passive: false });
     canvas.addEventListener('pointercancel', () => { this.drag = null; this.mouse = [-1, -1]; });
     new ResizeObserver(() => this.resize()).observe(glass);
     this.resize();

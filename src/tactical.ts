@@ -1,7 +1,7 @@
 import { $, TAU, ctx } from './core';
 import { WORLD } from './world_head';
 import { groundY } from './layout';
-import { DPR, sfx, toScreen } from './engine';
+import { DPR, sfx, tacticalAudio, toScreen } from './engine';
 import { SAVE, WEAPONS, store } from './campaign';
 import { MS, agents, missionT, people, pickups, state, time, turrets } from './setup';
 import { deckOf, wallDist } from './sim';
@@ -14,7 +14,9 @@ export function setPause(on) {
   if (state !== 'play') on = false;
   if (on === paused) return;
   if (!on && MS?.tutorial) MS.tutorial.autoPaused = false;
-  paused = on; $('#bPause span').textContent = on ? 'Resume' : 'Pause'; $('#bPause').classList.toggle('on', on);
+  paused = on;
+  tacticalAudio(on);
+  $('#bPause').classList.toggle('on', on);
   sfx('ui', null, null, 0.6, on ? 0.8 : 1.2);
 }
 const TIPS = {

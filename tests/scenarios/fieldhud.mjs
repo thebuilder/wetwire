@@ -6,15 +6,29 @@ export default async ({ page, ev, expect, shot }) => {
   const click = id => page.click(id, { timeout: 5000 });
   const roster = () => ev(() => [...document.querySelectorAll('#squad .agent')].map(b => b.offsetHeight).join());
   await page.waitForFunction(()=>window.__wetwire.missionT>0);
-  expect(await page.isVisible('#bPause:not(.on)') && await page.textContent('#bPause span')==='Pause', 'practice starts live with pause available');
+  expect(await page.isVisible('#bPause:not(.on)') && await page.innerText('#bPause .pause')==='TACTICAL PAUSE', 'practice starts live with tactical pause available');
   await click('#bPause');
   const frozen = await ev(()=>window.__wetwire.missionT);
   await page.waitForTimeout(250);
-  expect(await ev(()=>window.__wetwire.missionT)===frozen && await page.textContent('#bPause span')==='Resume', 'pause holds the clock');
+  expect(await ev(()=>window.__wetwire.missionT)===frozen && await page.isVisible('#bPause .resume'), 'pause holds the clock');
+  await ev(() => window.__wetwire.setSound(true));
+  await page.waitForFunction(() => window.__wetwire.AU.loaded);
+  const mix = () => ev(() => {
+    const { music, tactical } = window.__wetwire.AU;
+    return [music.gain.value, tactical.gain.value];
+  });
+  await page.waitForTimeout(800);
+  const [mission, cue] = await mix();
+  expect(mission < 0.01 && cue > 0.25 && cue < 0.4, 'tactical pause fades to the quieter loop, including when sound starts paused');
+  await press('Space');
+  await page.waitForTimeout(600);
+  const [live, faded] = await mix();
+  expect(live > 0.49 && faded < 0.01, 'resuming restores the original mission mix');
+  await press('Space');
   const initial = await roster();
   await press('1');
   expect(initial === await roster(), 'selecting one agent leaves all rows in place');
-  expect(await ev(() => [...document.querySelectorAll('#actions button')].filter(el=>el.offsetWidth).map(b=>b.id).join() === 'bHack'), 'only Wetwire in the desktop action strip');
+  expect(await ev(() => [...document.querySelectorAll('#actions button')].filter(el=>el.offsetWidth).map(b=>b.id).join() === 'bPause,bHack'), 'tactical pause and Wetwire share the action strip');
   await ev(()=>{
     const w=window.__wetwire;
     w.setFastEnd(true);

@@ -3,7 +3,7 @@
 import { $, REDUCED, clamp, glCanvas } from './core';
 import { WEATHER } from './world_load';
 import { AU, audioInit, playMusic, setSound, sfx } from './engine';
-import { agentStats, practice, CAP, GEAR, MISSIONS, MOD_COST, MOD_NEED, MOD_ORDER, MOD_TXT, RESEARCH, SAVE, SAVE_FILES, WEAPONS, ammoCost, chargeCost, derive, fileInfo, freshSave, fullAmmo, lookOf, mkRec, openFile, recWeight, refill, resDone, saveFile, setSAVE, store } from './campaign';
+import { agentStats, practice, CAP, GEAR, MISSIONS, MOD_COST, MOD_NEED, MOD_ORDER, MOD_TXT, RESEARCH, SAVE, SAVE_FILES, WEAPONS, ammoCost, chargeCost, derive, fileInfo, freshSave, fullAmmo, lookOf, mkRec, openFile, recWeight, refill, resDone, researchUnlocked, saveFile, setSAVE, store } from './campaign';
 import { startMission, restartMission } from './setup';
 import { openCombatSim } from './combatsim';
 import { hasIntel, intelCost } from './missions';
@@ -23,6 +23,7 @@ export function setDEBRIEF(v: typeof DEBRIEF) { return DEBRIEF = v; }
 export function renderPage() {}
 
 const PAGES = ['contracts', 'squad', 'research', 'system'];
+const availablePages = () => researchUnlocked() ? PAGES : ['contracts', 'squad', 'system'];
 const BOOT = ['KESSEL CO. MU-7 ROM 4.1', 'RAM 640K .......... OK', 'CRYO LINK ......... OK', 'UPLINK HARROW BAY .. OK', 'OPERATOR FILE ...... OK'];
 const LOGIN_TIME = 2.8;
 const FILE_NAMES = ['NODE 7', 'NODE 3', 'NODE 12'];
@@ -227,7 +228,7 @@ function drawChrome(t: Term, now: number) {
   t.hline(0, 1, t.cols, '═', { b: 0.45 });
   let x = 2;
   const locked = UI.page === 'debrief';
-  PAGES.forEach((p, i) => {
+  availablePages().forEach((p, i) => {
     const on = p === UI.page, label = ' ' + (i + 1) + ' ' + p.toUpperCase() + ' ';
     x += (locked ? t.put(x, 2, label, { b: 0.25 }) : t.button(x, 2, label, 'page-' + p, () => { ui(0.4, 1.4); openPage(p); }, { inv: on, b: on ? 1 : 0.7 })) + 1;
   });
@@ -277,23 +278,32 @@ function drawAction(t: Term, label: string, id: string, on: (() => void) | null)
 }
 function drawDeployBar(t: Term) {
   const dep = deployedAlive(), max = planDef ? planDef.max : 4, A = actionRect(t), y = A.y + 1;
+  const step = nextStep(), block = step.id === 'deploy' && deployBlock();
+  const project = step.on === deploy && (UI.page === 'squad' || UI.page === 'contracts') && researchUnlocked() && !SAVE.res?.active
+    ? visibleProjects().find(p => !resDone(p.id) && p.cost <= SAVE.cash) : null;
+  let bx = A.x;
+  if (project) {
+    const r = { x: A.x - 20, y: A.y, w: 18, h: A.h };
+    const hot = t.hover === 'suggest-research';
+    t.box(r, '', { b: hot ? 1 : 0.65 });
+    t.center(r, y, ' START RESEARCH ', { b: 1, inv: hot });
+    t.region(r, 'suggest-research', () => openProject(project));
+    bx = r.x;
+  }
+  drawAction(t, step.label, step.id, step.on);
   if (t.compact) {
-    const step = nextStep(), block = step.id === 'deploy' && deployBlock();
     if (block) {
       wrapMark(block, A.x - 3, 1).forEach((line, i) => drawLineAt(t, 2, A.y + i, line));
-    } else t.put(2, y, 'TEAM ' + dep.length + '/' + max, { b: 0.7 });
-    drawAction(t, step.label, step.id, step.on);
+    } else if (!project) t.put(2, y, 'TEAM ' + dep.length + '/' + max, { b: 0.7 });
     return;
   }
   let x = 2;
   if (planDef) x += t.put(x, y, planDef.code + ' ' + planDef.title.toUpperCase(), { b: 0.95, hue: 2 }) + 3;
   x += t.put(x, y, 'TEAM ' + Math.min(dep.length, max) + '/' + max + ' ', { b: 0.45 });
-  const step = nextStep(), block = step.id === 'deploy' && deployBlock(), bx = A.x;
   t.clip({ x, y, w: bx - x - (block ? block.length + 3 : 2), h: 1 });
   if (UI.page !== 'squad') t.put(x, y, dep.slice(0, max).map((r) => r.name).join(' ') || '--', { b: 0.7 });
   t.clip(null);
   if (block) t.right(bx - 2, y, block, { b: 0.7, hue: 2 });
-  drawAction(t, step.label, step.id, step.on);
 }
 const contentRect = (t: Term): Rect => ({ x: 1, y: 3, w: t.cols - 2, h: t.rows - 10 });
 const inner = (r: Rect): Rect => ({ x: r.x + 2, y: r.y + 1, w: r.w - 4, h: r.h - 2 });
@@ -451,13 +461,11 @@ function shopItem() {
 }
 type SquadAction = { label: string; on: (() => void) | null; project?: string };
 function researchLink(id: string): SquadAction {
+  if (!researchUnlocked()) return { label: 'AFTER MILITIA COMPOUND', on: null };
   const target = RESEARCH.find(p => p.id === id);
   const next = target.parent && !resDone(target.parent) && researchState().active !== id
     ? RESEARCH.find(p => p.id === target.parent) : target;
-  return { label: 'RESEARCH ' + next.name.toUpperCase(), project: next.id, on: () => {
-    UI.resSel = RESEARCH.indexOf(next);
-    openPage('research'); ui();
-  } };
+  return { label: 'RESEARCH ' + next.name.toUpperCase(), project: next.id, on: () => openProject(next) };
 }
 /* What the buy button does for the selected item: a label, and a handler unless it can't be done. */
 function shopAction(r): SquadAction {
@@ -617,6 +625,10 @@ function drawSquad(t: Term, c: Rect) {
 }
 
 /* ---------------------------------------------------------------- research */
+function openProject(project: typeof RESEARCH[number]) {
+  UI.resSel = RESEARCH.indexOf(project);
+  openPage('research'); ui();
+}
 function researchState() { return SAVE.res || (SAVE.res = { done: {}, active: null, left: 0 }); }
 function visibleProjects() {
   const active = researchState().active;
@@ -629,7 +641,7 @@ function selectedProject() {
 }
 function researchAction(x: typeof RESEARCH[number]): { label: string; on: (() => void) | null } {
   const lab = researchState();
-  if (lab.done[x.id] || lab.active === x.id) return { label: '', on: null };
+  if (!researchUnlocked() || lab.done[x.id] || lab.active === x.id) return { label: '', on: null };
   const label = 'FUND ' + fmt(x.cost) + ' CR';
   return { label, on: lab.active || SAVE.cash < x.cost || (x.parent && !resDone(x.parent)) ? null : () => {
     if (lab.active || lab.done[x.id] || SAVE.cash < x.cost) return;
@@ -764,6 +776,10 @@ export function showTerminal(p) {
   playMusic('theme', 1.5);
 }
 export function openPage(p) {
+  if (p === 'research' && !researchUnlocked()) {
+    tStatus('COMPLETE MILITIA COMPOUND TO UNLOCK RESEARCH', 'warn');
+    return;
+  }
   UI.candidate = null;
   if (UI.page !== p) UI.wipeArm = 0;
   if (p === 'contracts') plotted = null;
@@ -775,7 +791,6 @@ export const termShown = () => !$('#termS').hidden;
 export { UI as termUI };
 
 /* ---------------------------------------------------------------- keyboard and commands */
-const HELP = PAGES.join(' ').toUpperCase() + ' // SELECT DEPLOY MARK BUY GEAR MODS LOOK REFILL SOUND LOGOUT';
 function primaryAction() {
   if (UI.candidate) { hire(); return; }
   if (UI.page === 'debrief') return DEBRIEF?.retry ? retryDebrief() : continueDebrief();
@@ -830,7 +845,7 @@ function runCommand(raw: string) {
   else if (c === 'phosphor' && PALETTES[arg]) { prefs.phosphor = arg; applyPhosphor(); savePrefs(); }
   else if (c === 'logout') logOut();
   else if (c === 'sim') openCombatSim();
-  else if (c === 'help') tStatus(HELP);
+  else if (c === 'help') tStatus(availablePages().join(' ').toUpperCase() + ' // SELECT DEPLOY MARK BUY GEAR MODS LOOK REFILL SOUND LOGOUT');
   else tStatus('UNKNOWN COMMAND: ' + c.toUpperCase() + ' // TRY HELP', 'bad');
 }
 window.addEventListener('keydown', (e) => {
@@ -855,7 +870,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); moveList(e.key === 'ArrowDown' ? 1 : -1); return; }
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { moveSide(e.key === 'ArrowRight' ? 1 : -1); return; }
   if (locked) return;
-  const page = PAGES[Number(e.key) - 1];
+  const page = availablePages()[Number(e.key) - 1];
   if (!UI.cmd && page) { ui(0.4, 1.4); openPage(page); return; }
   if (e.key === ' ' && !UI.cmd) { e.preventDefault(); if (UI.page === 'squad' && !UI.candidate && selectedRec()) toggleDeploy(UI.armSel); return; }
   if (e.key.length === 1 && UI.cmd.length < 60) UI.cmd += e.key;

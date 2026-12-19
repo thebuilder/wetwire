@@ -100,8 +100,8 @@
   display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:flex-end; gap:var(--gap);
   font:18px/1 var(--f-px); color:var(--teal); pointer-events:none;
 }
-#actions,#wirePanel { display:flex; align-items:stretch; gap:var(--gap) }
-#actions { justify-content:flex-end; flex-wrap:wrap; max-width:100% }
+#wirePanel { display:flex; gap:var(--gap) }
+#actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--gap); max-width:100%; width:430px }
 #commandBar button {
   background:var(--ink); border:1px solid var(--line); color:var(--teal); box-shadow:0 2px 0 #0009;
   white-space:nowrap; padding:4px 11px; min-height:var(--btn); pointer-events:auto; text-transform:uppercase;
@@ -112,7 +112,7 @@
   --base:#080f23; --shade:#24274b; --mid:#6b3b62; --rim:#e47876;
   --eye:72px;
   display:flex; align-items:center; position:relative; overflow:hidden;
-  width:212px; height:var(--btn); padding:0 10px 0 0;
+  height:var(--btn); padding:0 10px 0 0;
   border-color:#518f8e; background:linear-gradient(110deg,var(--base) 42%,#0d2b32);
   box-shadow:0 0 0 2px #030c12,0 3px 0 #0009;
 }
@@ -126,15 +126,15 @@
   border-color:var(--teal); background:linear-gradient(110deg,var(--base) 38%,#104538);
 }
 #bHack.on .wireLabel { font-size:19px; color:var(--teal); text-shadow:.5px 0 currentColor,1px 2px #031512 }
-#actions #bHack:active { box-shadow:inset 0 0 0 2px var(--teal); transform:translateY(1px) }
+#actions :is(#bHack,#bPause):active { box-shadow:inset 0 0 0 2px currentColor }
 @media (prefers-reduced-motion:no-preference) {
-  #bHack:is(:hover,:focus-visible)::after {
+  #bHack:not([data-guide]):is(:hover,:focus-visible)::after {
     content:""; position:absolute; left:0; width:var(--eye); height:2px; background:#bcfff2;
     pointer-events:none; animation:irisScan .32s steps(23) forwards;
   }
   @keyframes irisScan { from { top:-2px } to { top:100% } }
 }
-#hud .wep.touch,#touchZoom,#hud:not(.wired) #bHack .exit { display:none }
+#hud .wep.touch,#missionControls,#hud:not(.wired) #bHack .exit { display:none }
 #hud.wired #squadP,#hud.wired #tip,#hud.wired #hint,#hud.wired #touchZoom { display:none }
 #deckStock { color:var(--green); font:20px/1 var(--f-px); white-space:nowrap; padding-left:2px }
 #deckStock #deckLeft { color:inherit; font-size:25px }
@@ -169,10 +169,6 @@
   #hud .dead .hp { align-self:center; margin:-4px 3px 4px }
   #hud .dead .view em { height:19px; line-height:19px; font-size:13px; padding:0 }
   #commandBar { max-width:calc(100% - var(--l) - var(--r) - 106px) }
-  #actions kbd { display:none }
-  #actions #bHack { width:144px; --eye:54px; padding:0 }
-  #bHack .wireLabel { font-size:23px }
-  #bHack.on .wireLabel { font-size:16px }
   #hud.wired #contractP { width:196px }
   #hud.wired #log div { font-size:15px }
   #deckUnit { display:none }
@@ -279,59 +275,71 @@
 #hud .obj li.escape { color:#ff99ad }
 #hud .obj li.escape .num { display:inline; color:inherit }
 
-#missionControls {
-  position:absolute; top:var(--top); left:50%; transform:translateX(-50%);
-  display:flex; gap:4px; pointer-events:none; font:18px/1 var(--f-px);
+#actions #bPause {
+  display:flex; align-items:center; justify-content:center; gap:9px;
+  height:var(--btn); padding:0 8px; border-color:#518f8e;
+  background:linear-gradient(110deg,#081622,#0d2b32);
+  box-shadow:0 0 0 2px #030c12,0 3px 0 #0009;
 }
-#missionControls button,#touchZoom button {
-  display:none; align-items:center; gap:8px; background:var(--ink); color:var(--teal);
-  text-transform:uppercase; border:1px solid var(--line); padding:4px 10px; min-height:32px; pointer-events:auto;
+#hud #bPause kbd { color:var(--teal) }
+#bPause > span { font-size:21px; line-height:.9; text-align:center }
+#bPause.on .pause,#bPause:not(.on) .resume { display:none }
+#bPause::before {
+  content:""; flex:none; width:12px; height:16px; transform:skewX(-9deg);
+  background:linear-gradient(90deg,currentColor 4px,transparent 4px 8px,currentColor 8px);
 }
-#missionControls #bPause { display:flex; justify-content:center }
-#hud #bPause kbd { color:var(--teal); order:1 }
-#bPause span { min-width:6ch; text-align:center }
-#missionControls #bPause::before {
-  content:""; width:3px; height:12px; background:currentColor; box-shadow:5px 0 currentColor; margin-right:5px;
-}
-#missionControls #bPause.on { color:var(--amber); border-color:currentColor; background:#322515 }
-#missionControls #bPause.on::before {
-  width:0; height:0; border:6px solid transparent; border-left:9px solid currentColor;
-  border-right:0; margin-right:0; background:none; box-shadow:none;
-}
+#actions #bPause.on { background:#322515; color:var(--amber); border-color:currentColor }
+#bPause.on::before { background:currentColor; clip-path:polygon(0 0,100% 50%,0 100%) }
+#actions #bHack[data-guide] { overflow:visible }
 @media (pointer:coarse) {
-  #missionControls button,#touchZoom button { display:flex; justify-content:center; min-height:44px; touch-action:manipulation }
-  #missionControls #bMenu { width:44px; padding:0; font-size:22px }
+  #bPause .pause span { display:none }
+  #missionControls {
+    --key:48px; width:calc(2 * var(--key) + 4px); display:grid; gap:4px; position:absolute; bottom:var(--bot); left:202px;
+    font:18px/1 var(--f-px); color:var(--teal);
+  }
+  #missionControls button {
+    display:flex; justify-content:center; align-items:center; height:var(--key);
+    background:var(--ink); border:1px solid var(--line); text-transform:uppercase;
+    pointer-events:auto; touch-action:manipulation;
+  }
+  #touchZoom { display:flex; gap:4px }
+  #touchZoom button { width:var(--key) }
+  #touchZoom button::before,#bMenu::before { content:""; width:16px; height:2px; background:currentColor }
+  #touchZoom #bZin::after { content:""; position:absolute; width:2px; height:16px; background:currentColor }
+  #bMenu::before { width:14px; box-shadow:0 -5px,0 5px; margin-right:8px }
+  #touchZoom button:disabled { color:var(--line) }
+  #missionControls button:enabled:active { background:#173832 }
   #hud .wep.touch { display:flex }
   #hud #bFire.on { background:#52202c; color:#ffb6c5 }
-  #touchZoom { position:absolute; display:flex; bottom:var(--bot); left:202px; gap:4px }
-  #touchZoom button { width:44px; font-size:24px }
-  #touchZoom button:disabled { color:var(--line) }
-  #touchZoom button:enabled:active,#missionControls button:active { background:#173832 }
   #hud kbd,#hud .wep b,#missionMenu kbd { display:none }
   #hud #weps { grid-template-columns:repeat(auto-fit,minmax(54px,1fr)) }
   #hud #bCar { min-height:40px }
   #hud .wep { height:34px; font-size:15px }
 }
 @media (max-height:500px),(max-width:640px) and (orientation:portrait) {
-  #missionControls { top:auto; bottom:var(--bot); left:calc(var(--l,6px) + 108px); transform:none }
-  #missionControls button { padding:4px 7px; font-size:16px }
-  #missionControls kbd { display:none }
-  #hud.wired #commandBar { max-width:calc(100% - var(--l) - var(--r) - 213px) }
+  #missionControls { left:calc(var(--l,6px) + 108px) }
+  #commandBar { --gap:4px; --btn:48px }
   #hud #squadP { background:none; border:none; box-shadow:none }
-  #touchZoom { bottom:calc(var(--bot) + 52px); left:calc(var(--l,6px) + 108px) }
   #hud #weps { width:min(288px,86%) }
   #hud #bAll { order:4 }
   #hud #bCar { min-height:34px; top:calc(100% + 2px) }
 }
-@media (pointer:coarse) and (max-height:500px),(pointer:coarse) and (max-width:640px) and (orientation:portrait) {
-  #missionControls,#touchZoom { width:128px; height:48px }
-  #touchZoom button,#missionControls #bPause,#missionControls #bMenu { flex:1; padding:0; gap:4px }
-  #commandBar { --btn:48px }
-  #hud.wired #commandBar { max-width:calc(100% - var(--l) - var(--r) - 242px) }
+@media (max-width:760px) and (min-height:501px) {
+  #missionControls { left:138px }
 }
-@media (min-height:501px) and (min-width:641px) and (max-width:780px){
-  #missionControls { left:calc(50% - 24px) }
-  #missionControls button { padding:3px 6px }
+@media (pointer:coarse) and (max-width:1050px),(pointer:coarse) and (max-height:550px) {
+  #hud.wired #missionControls { left:var(--l,10px) }
+  #hud.wired #commandBar { max-width:calc(100% - var(--l,10px) - var(--r,10px) - 108px) }
+}
+@media (pointer:coarse) and (max-width:820px),(max-width:740px),(max-height:500px) {
+  #actions { width:292px }
+  #actions #bPause { gap:6px; padding:0 4px }
+  #bPause > span { font-size:19px }
+  #bPause .pause span { display:none }
+  #actions kbd { display:none }
+  #actions #bHack { --eye:54px; padding:0 }
+  #bHack .wireLabel { font-size:23px }
+  #bHack.on .wireLabel { font-size:16px }
 }
 
 /* Tutorial placement follows the available space around the active panel. */
@@ -463,21 +471,26 @@
   #hud #contractP { top:calc(var(--top) + 84px); width:calc(100% - var(--l) - var(--r) - 116px) }
   #hud.wired #contractP { top:var(--top); width:196px }
   #hud #bCar { font-size:16px; max-width:110px }
+}
+@media (max-width:640px) and (orientation:portrait),(max-width:530px) and (orientation:landscape) {
+  #hud { --actions-width:min(240px,100% - var(--l) - var(--r) - 98px) }
   #hud #scanW,#scanW canvas { width:92px; height:92px }
-  #missionControls,#touchZoom { left:calc(var(--l) + 98px); height:44px }
-  #touchZoom { bottom:calc(var(--bot) + 48px) }
-  #commandBar { --btn:44px }
-  #hud.wired #missionControls { left:var(--l) }
-  #hud.wired #commandBar { max-width:calc(100% - var(--l) - var(--r) - 134px) }
-  #actions #bHack { width:clamp(110px,100vw - 244px,144px); --eye:40px }
-  #bHack .wireLabel { font-size:20px }
-  #missionControls button { padding-inline:5px }
+  #missionControls { --key:44px }
+  #hud:not(.wired) #missionControls {
+    left:auto; right:var(--r); bottom:calc(var(--bot) + 48px);
+    width:var(--actions-width); grid-template-columns:92px 1fr;
+  }
+  #commandBar,#hud.wired #commandBar { --btn:44px; max-width:var(--actions-width); width:100% }
+  #commandBar #recall { bottom:calc(100% + 52px) }
+  #actions { grid-template-columns:92px 1fr; width:100%; gap:4px }
+  #actions #bHack { --eye:40px }
+  #bHack .wireLabel { font-size:21px }
 }
-@media (pointer:coarse) and (max-width:355px) and (orientation:portrait) {
-  #missionControls,#touchZoom { width:92px }
-  #bPause span { position:absolute; clip-path:inset(50%); min-width:0 }
-  #hud.wired #commandBar { max-width:calc(100% - var(--l) - var(--r) - 98px) }
+@media (max-width:355px) {
+  #actions #bHack.on { --eye:30px }
+  #bHack.on .wireLabel { font-size:15px }
 }
+
 @media (max-width:750px),(max-height:380px) {
   #controlGuide { padding:10px; font-size:17px; gap:8px }
   #controlGuide dl { column-gap:6px }

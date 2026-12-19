@@ -3,7 +3,7 @@ import { WORLD } from './world_head';
 import { LEVEL, RN, inPlay } from './layout';
 import { loadWorld } from './world_load';
 import { camT, playMusic, playSet } from './engine';
-import { GEAR, NAMES, RESEARCH, SAVE, WEAPONS, ammoCost, chargeCost, fullAmmo, mkRec, refill, store, unlocksOf } from './campaign';
+import { GEAR, NAMES, RESEARCH, SAVE, WEAPONS, ammoCost, chargeCost, fullAmmo, mkRec, refill, researchUnlocked, store, unlocksOf } from './campaign';
 import { MS, agents, clearMission, heat, heatPeak, lastCombat, missionT, mkCar, setAgents, setMS, setMissionT, setObj, setState, setTarget, spawnCiv, spawnFlyers, state, stats, target, time } from './setup';
 import { squadCenter } from './sim';
 import { setHack } from './commands';
@@ -145,6 +145,7 @@ function settle(res) {
     if (r.gear === 'medikit' && a.gearUsed) r.gear = null;
   }
   for (const r of SAVE.agents) if (r.alive) for (const id of r.slots) if (id && WEAPONS[id].ammo === 0) refill(r, id);   // free to reload, so nobody has to ask
+  const hadResearch = researchUnlocked();
   if (res === 'win') SAVE.done[def.id] = true;
   if (res === 'win') for (const id of unlocksOf(def)) if (!SAVE.avail.includes(id)) { SAVE.avail.push(id); MS.captured.push(id); }
   restock(add, rows, Math.max(0, SAVE.cash + total));
@@ -155,7 +156,7 @@ function settle(res) {
   }
   SAVE.cash = Math.max(0, SAVE.cash + total);
   if (!SAVE.agents.some((r) => r.alive)) { SAVE.agents.push(mkRec(freeName(), R() < 0.5 ? 'm' : 'f')); rows.push(['Company replacement // one agent, pistol', 0]); }
-  return { rows, total, lost, captured: MS.captured.slice() };
+  return { rows, total, lost, captured: MS.captured.slice(), unlockedResearch: !hadResearch && researchUnlocked() };
 }
 function showEnd(res, L, retry) {
   $('#hud').hidden = true;
@@ -165,6 +166,7 @@ function showEnd(res, L, retry) {
   else rows.push(['Alarm raised', MS.alarm >= 2 ? 'YES' : 'NO'], ['Reinforcements', MS.reinfSent ? 'YES' : 'NO']);
   rows.push(['Minds jacked', stats.jacked], ['Network hacks', stats.hacks], ['Shots fired', stats.shots]);
   const bits = [];
+  if (L.unlockedResearch) bits.push('*Research unlocked.* Projects take one mission.');
   if (res === 'win' && MS.def.win) bits.push(MS.def.win);
   else if (res === 'win') bits.push({ compound: 'Rusk is dead and the north road is quiet.', courier: 'The case is ours. Meridian\'s limo specs show a military-grade exploit in their armour systems.', halden: 'Dr. Halden is in a Kessel lab. Her optics work is already on the bench.', varga: 'Varga is gone. Meridian will need a new executive.' }[MS.def.id]);
   if (res === 'fail' && MS.def.fail) bits.push(MS.def.fail);

@@ -12,7 +12,7 @@ const lead = $('#lessonPath');
 const terminal = $('#lessonEnd');
 
 // Look for a short, unobstructed lead in the rotated game's coordinate space.
-const panels = '#squadP, #contractP, #missionControls, #scanW, #touchZoom, #actions, #recall, #wirePanel, #wireCard, #wireTip, .wirePin';
+const panels = '#squadP, #contractP, #missionControls, #scanW, #bPause, #bHack, #recall, #wirePanel, #wireCard, #wireTip, .wirePin';
 function connectLesson(control: HTMLElement) {
   const app = $('#app'), w = app.clientWidth, h = app.clientHeight;
   const rect = (el: Element) => el.getBoundingClientRect();
@@ -175,7 +175,7 @@ export function tutorialTick() {
   if (guide.contact || target.alerted) return cue();
   if (!grouped && !ordered) return regroup();
   if (!guide.wired && missionT < 12 && deckAgent()?.charges && !jeepUnavailable()) {
-    return cue('Wetwire can disable the getaway jeep.', '#actions');
+    return cue('Wetwire can disable the getaway jeep.', '#bHack');
   }
   cue();
 }

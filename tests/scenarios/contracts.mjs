@@ -28,7 +28,8 @@ export default async ({ expect, log }) => {
     expect(!records(id, 'vandal').some((r) => r.error) && !records(id, 'win').some((r) => r.error), id + ' threw');
   }
   expect(!unused.size, 'gaps naming no plan: ' + [...unused]);
-  expect(records("courier", "win").every(r => r.pass && r.stats.hacks === 1 && !r.stats.shots && !r.agentsLost && !r.peakHeat), "quiet crane handoff stays viable on every seed");
+  // The campaign squad has the starter deck here. The researched MK2's silent hack is covered in wetwire.mjs.
+  expect(records("courier", "win").every(r => r.pass && r.stats.hacks === 1 && !r.stats.shots && !r.agentsLost && r.peakHeat === 12), "starter deck crane handoff triggers one security alert on every seed");
 
   // She dies after the jack: the contract is lost, and the squad can still get out to end it.
   for (const r of records('halden', 'softlock')) {

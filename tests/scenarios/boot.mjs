@@ -3,6 +3,9 @@ export default async ({ page, ev, shot, expect }) => {
   const n = await ev(() => window.__wetwire.MISSIONS.length);
   expect(n >= 6, 'at least 6 missions, got ' + n);
   await ev(() => window.__wetwire.showTerminal('contracts'));
+  await page.keyboard.press('3');
+  expect(await ev(() => window.__wetwire.termUI.page === 'system'), 'fresh companies skip the locked research tab');
+  await ev(() => { window.__wetwire.SAVE.done.compound = true; });
   for (const k of ['1', '2', '3', '4']) {
     await page.keyboard.press(k); await page.waitForTimeout(250);
     const p = await ev(() => window.__wetwire.termUI.page);

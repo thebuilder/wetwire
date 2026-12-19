@@ -36,6 +36,8 @@ export const RESEARCH = [
   { id: 'mods3', parent: 'mods2', name: 'V3 implants', cost: 5000, jobs: 1, icon: 'jack', desc: 'Unlock *V3* for all six cyborg mods.' },
 ];
 export const resDone = (id) => !!(SAVE.res && SAVE.res.done && SAVE.res.done[id]);
+// Older campaigns could fund projects before the first contract.
+export const researchUnlocked = () => !practice && (!!SAVE.done.compound || !!SAVE.res?.active || Object.values(SAVE.res?.done || {}).some(Boolean));
 export const GEAR = {
   medikit: { name: 'MEDIKIT', cost: 300, w: 0.5, desc: 'Press G in the field. Heals 60% over two seconds. One use.' },
   deck:    { name: 'DECK', cost: 1500, w: 1, charges: 3, desc: 'Wetwire access. 150 CR per charge.' },

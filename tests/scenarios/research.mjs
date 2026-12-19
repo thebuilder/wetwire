@@ -2,6 +2,7 @@
 export default async ({ page, ev, shot, expect }) => {
   const wait = () => page.waitForTimeout(200);
   const click = async id => {
+    await page.waitForFunction(key => window.__wetwire.term.where(key), id, { timeout: 5000 });
     expect(await ev(key => window.__wetwire.term.click(key), id), 'can click ' + id);
     await wait();
   };
@@ -15,12 +16,38 @@ export default async ({ page, ev, shot, expect }) => {
     }, result);
     await wait();
   };
+  await ev(() => window.__wetwire.showTerminal('contracts'));
+  await page.waitForFunction(() => window.__wetwire.term.where('pick'));
+  expect(!await visible('page-research'), 'a fresh company has no research tab');
+  await page.keyboard.type('research'); await page.keyboard.press('Enter');
+  expect(await ev(() => window.__wetwire.termUI.page === 'contracts'), 'the terminal command respects the lock');
+  await click('pick');
+  await click('slot2'); await click('pick-deck2');
+  expect(!await visible('research-firmware') && !await visible('suggest-research'), 'no research shortcuts on the first deployment');
+  await ev(() => window.__wetwire.setFastEnd(true));
+  await finish('abort');
+  await finish('fail');
+  expect(!await visible('page-research') && !await visible('fund'), 'ending a contract without winning does not unlock research');
   await ev(() => {
-    const w=window.__wetwire;
-    w.setFastEnd(true);
-    w.SAVE.cash=40000;
-    w.showTerminal('research');
+    const w = window.__wetwire;
+    w.setFastEnd(false);
+    w.startMission(w.MISSIONS[0]);
+    w.endMission('win');
   });
+  await page.waitForFunction(() => window.__wetwire.term.screenText().some(line => line.includes('Research unlocked')));
+  await shot('unlock');
+  await click('continue');
+  expect(await visible('page-research'), 'first win opens the lab');
+  await click('con-courier'); await click('pick');
+  expect(await visible('deploy') && await visible('suggest-research'), 'research is suggested without blocking deployment');
+  await shot('suggestion');
+  await ev(() => { window.__wetwire.SAVE.cash = 2499; });
+  await wait();
+  expect(!await visible('suggest-research'), 'no suggestion without an affordable project');
+  await ev(() => { const w = window.__wetwire; w.setFastEnd(true); w.SAVE.cash = 40000; });
+  await wait();
+  await click('suggest-research');
+  expect(await ev(() => window.__wetwire.planDef.id === 'courier' && !window.__wetwire.SAVE.res.active), 'opening the lab preserves the contract without funding');
   await page.waitForFunction(() => window.__wetwire.term.shown.some(r => r.id === 'res-firmware'));
   expect(!await visible('res-deck2') && !await visible('res-cells'), 'only the roots are initially available');
   await page.waitForTimeout(600); await shot('start');
@@ -28,6 +55,9 @@ export default async ({ page, ev, shot, expect }) => {
   await click('research-firmware');
   expect(await ev(() => window.__wetwire.SAVE.cash===40000 && window.__wetwire.termUI.page==='research'), 'locked gear opens its prerequisite without spending credits');
   await click('fund');
+  await click('page-squad');
+  expect(await visible('deploy') && !await visible('suggest-research'), 'an active project clears the reminder');
+  await click('page-research');
   await click('res-loaders');
   expect(!await visible('fund'), 'only one project can be active');
   await finish('abort');
@@ -67,9 +97,12 @@ export default async ({ page, ev, shot, expect }) => {
     const w = window.__wetwire;
     w.openFile(0);
     if (!w.SAVE.res.done.deck2 || !w.SAVE.res.done.mods3) return false;
-    const pending = {...w.SAVE, cash:1234, res:{done:{mods2:true},active:'mods3',left:2}};
+    const pending = {...w.SAVE, done:{}, cash:1234, res:{done:{mods2:true},active:'mods3',left:2}};
     localStorage.setItem('wetwire.save.v2.3', JSON.stringify(pending));
     w.openFile(2);
+    w.openPage('contracts');
+    w.openPage('research');
+    if (w.termUI.page !== 'research') return false;
     if (w.SAVE.cash!==1234 || w.SAVE.res.left!==1 || w.SAVE.res.active!=='mods3') return false;
     const old = {...w.SAVE,done:{compound:true,halden:true}};
     delete old.researchTree;

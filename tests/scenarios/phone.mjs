@@ -197,9 +197,35 @@ export default async ({ page, log, expect }) => {
       await session.detach();
     }
     await p.tap('#bCar');
-    expect(await ev(() => window.__wetwire.agents.some(a=>a.inCar)) && await p.innerText('#bCar')==='EXIT VAN', name + ': tap boards the van');
+    expect(await ev(() => {
+      const {agents,MS} = window.__wetwire;
+      return MS.van.occ.length===4 && agents.every(a=>a.inCar===MS.van);
+    }) && await p.innerText('#bCar')==='EXIT VAN', name + ': tap boards all four agents');
+    if (name==='portrait') {
+      // Reproduce a fast WebKit release on the label before canvas capture.
+      await ev(()=>document.querySelector('#bCar').addEventListener('pointerdown', e=>{
+        document.querySelector('#gl').releasePointerCapture(e.pointerId);
+      },{once:true}));
+    }
     await p.tap('#bCar');
-    expect(await ev(() => window.__wetwire.agents.every(a=>!a.inCar)), name + ': tap exits the van');
+    expect(await ev(() => {
+      const {agents,MS} = window.__wetwire;
+      return !MS.van.occ.length && agents.every(a=>!a.inCar) && new Set(agents.map(a=>[a.x,a.z].join(','))).size===4;
+    }) && await p.innerText('#bCar')==='ENTER VAN', name + ': all four exit to separate positions');
+    // A directed attack stays ordered, but the next tap is a normal move.
+    await p.tap('#bPause');
+    const guard = await ev(() => {
+      const w=window.__wetwire, g=w.people.find(a=>a.kind==='militia' && !a.elev);
+      w.camT.x=g.x; w.camT.z=g.z; w.renderFrame();
+      const [x,y]=w.toScreen(g.x,w.groundY(g.x,g.z)+1,g.z,[]);
+      return {x:x/2,y:y/2,id:g.id};
+    });
+    await p.tap('#bFire');
+    await p.touchscreen.tap(guard.x,guard.y);
+    await p.waitForSelector('#bFire[aria-pressed=false]:not(.on)');
+    expect(await ev(id=>window.__wetwire.agents.every(a=>a.ftarget?.kind==='militia' && a.ftarget.id===id),guard.id), name + ': Fire targets the guard once');
+    await p.touchscreen.tap(width/2,height/2+55);
+    expect(await ev(()=>window.__wetwire.agents.every(a=>!a.ftarget && a.orders[0]?.kind==='move')), name + ': next tap moves the squad');
     await ev(() => window.__wetwire.endMission('win'));
     await p.waitForFunction(() => window.__wetwire.term.where('continue'));
     await tap('continue');

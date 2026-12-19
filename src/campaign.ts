@@ -39,7 +39,7 @@ export const resDone = (id) => !!(SAVE.res && SAVE.res.done && SAVE.res.done[id]
 // Older campaigns could fund projects before the first contract.
 export const researchUnlocked = () => !practice && (!!SAVE.done.compound || !!SAVE.res?.active || Object.values(SAVE.res?.done || {}).some(Boolean));
 export const GEAR = {
-  medikit: { name: 'MEDIKIT', cost: 300, w: 0.5, desc: 'Press G in the field. Heals 60% over two seconds. One use.' },
+  medikit: { name: 'MEDIKIT', cost: 300, w: 0.5, desc: 'Restores 60% health over 2 seconds. One use.' },
   deck:    { name: 'DECK', cost: 1500, w: 1, charges: 3, desc: 'Wetwire access. 150 CR per charge.' },
   deck2:   { name: 'DECK MK2', cost: 4000, w: 1, charges: 5, need: 'deck2', desc: 'First two-charge hack each mission is silent.' },
 };

@@ -1,6 +1,6 @@
 import { $, CFG, clamp, glCanvas, portraitPhone } from './core';
 import { AU, DPR, PITCH, PPU, S, SH, SW, camT, camYaw, camYawTo, groundAt, manualView, pinchView, setCamYawTo, setSound, setZoomStop, sfx, toScreen } from './engine';
-import { agents, fireMode, hackOn, lastKey, lastKeyT, selected, setLastKey, setLastKeyT, setSelected, state } from './setup';
+import { agents, fireMode, hackOn, lastKey, lastKeyT, selected, setFireMode, setLastKey, setLastKeyT, setSelected, state } from './setup';
 import { hackables } from './sim';
 import { executeWire, pickWire, selectWire } from './wirepanel';
 import { cmdAttack, cmdMedikit, cmdMove, cmdReload, fieldTeam, cmdPickup, undoOrder, pickAgent, pickEntity, pickPickup, selAlive, setHack, setSlot, toggleDiscipline, toggleCar, vehicleAction, towerUnder } from './commands';
@@ -97,7 +97,10 @@ glCanvas.addEventListener('pointermove', (e) => {
     camT.x = ptr.cam0.x - rx * dx + fx * dy; camT.z = ptr.cam0.z - rz * dx + fz * dy;
   }
 });
-glCanvas.addEventListener('pointerup', (e) => {
+// WebKit can release a quick tap on the button label before canvas capture.
+glCanvas.addEventListener('pointerup', pointerUp);
+$('#bCar').addEventListener('pointerup', pointerUp);
+function pointerUp(e: PointerEvent) {
   if (pinch) {
     const {a,b} = pinch;
     if (e.pointerId !== a.id && e.pointerId !== b.id) return;
@@ -129,7 +132,11 @@ glCanvas.addEventListener('pointerup', (e) => {
     selectWire(pickWire(p.x,p.y,hackables(),p.touch));
     return;
   }
-  if (p.b === 2 || (p.touch && fireMode)) { cmdAttack(p.x, p.y); return; }
+  if (p.b === 2 || (p.b === 0 && fireMode)) {
+    if (fireMode) setFireMode(false);
+    cmdAttack(p.x, p.y);
+    return;
+  }
   if (p.b !== 0) return;
   const e2 = pickAgent(p.x, p.y, p.touch ? 20 : 9);
   if (e2) { if (!e.shiftKey) selected.clear(); selected.add(e2); sfx('ui', null, null, 0.4, 1.2); hudSquad(); return; }
@@ -148,7 +155,7 @@ glCanvas.addEventListener('pointerup', (e) => {
   const now = performance.now(), dbl = now - lastClick.t < 330 && Math.hypot(p.x - lastClick.x, p.y - lastClick.y) < 16 * DPR;
   lastClick = dbl ? { t: 0, x: 0, y: 0 } : { t: now, x: p.x, y: p.y };
   const tw = towerUnder(p.x, p.y), g = tw ? [tw.x, tw.z] : groundAt(p.x, p.y); cmdMove(g[0], g[1], dbl, e.shiftKey, [p.x,p.y]);
-});
+}
 function cancelPointers() { ptr = null; pinch = null; holdFire = false; }
 function cancelPointer(e: PointerEvent) {
   if (ptr?.id === e.pointerId || pinch?.a.id === e.pointerId || pinch?.b.id === e.pointerId) cancelPointers();

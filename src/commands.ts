@@ -3,7 +3,7 @@ import { WORLD, barrels, cellOk } from './world_head';
 import { groundY } from './layout';
 import { spawnP } from './models';
 import { wireAudio, DPR, PPU, S, findPath, groundAt, nearestNode, nearestOpen, sfx, toScreen } from './engine';
-import { MS, agents, cars, driveTo, hackOn, people, pickups, selected, setHackOn, spawnCiv, state, target, time, turrets } from './setup';
+import { CAR_HALF, MS, agents, cars, driveTo, hackOn, people, pickups, selected, setHackOn, spawnCiv, state, target, time, turrets } from './setup';
 import { addHeat, agentWeapon, boardedInSight, deckOf, dropLink, pathRoundCars, policeArrive, say, startReload } from './sim';
 import { planCover } from './cover';
 import { hover, setHover } from './input';
@@ -309,7 +309,17 @@ export function vehicleAction(sel = selAlive()) {
     }
   }
   if (!car) return null;
-  return { car, exit:false, riders:free.filter(a => Math.hypot(a.x-car.x,a.z-car.z) < 10) };
+  // Keep the interaction range unchanged. Measure nearby squadmates from
+  // the hull so the far end of a formation can reach the same vehicle.
+  const [width, length] = CAR_HALF[car.model] || CAR_HALF.sedan;
+  const cs = Math.cos(car.yaw), sn = Math.sin(car.yaw);
+  const riders = free.filter(a => {
+    const dx = a.x - car.x, dz = a.z - car.z;
+    const side = Math.max(0, Math.abs(dx * cs - dz * sn) - width);
+    const end = Math.max(0, Math.abs(dx * sn + dz * cs) - length);
+    return Math.hypot(side, end) < 10;
+  });
+  return { car, exit:false, riders };
 }
 
 export function toggleCar() {
@@ -318,7 +328,13 @@ export function toggleCar() {
   const { car:best, riders } = action;
   if (action.exit) {
     const c = best;
-    c.occ.forEach((a, i) => { const sp = nearestOpen(c.x + Math.cos(c.yaw) * 1.8 * (i % 2 ? 1 : -1), c.z - Math.sin(c.yaw) * 1.8 * (i % 2 ? 1 : -1), 4) || [c.x, c.z]; a.inCar = null; a.x = sp[0]; a.z = sp[1]; a.path = null; });
+    const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw);
+    c.occ.forEach((a, i) => {
+      const side = i % 2 ? 1.8 : -1.8;
+      const row = c.occ.length <= 2 ? 0 : i < 2 ? 1 : -1;
+      const sp = nearestOpen(c.x + cs * side + sn * row, c.z - sn * side + cs * row, 4) || [c.x, c.z];
+      a.inCar = null; a.x = sp[0]; a.z = sp[1]; a.path = null;
+    });
     c.orders = []; c.occ = []; c.driver = 'none'; c.parked = true; c.route = null;
     c.speed = 0; c.idle = true; c.pass = c.lane = null;
     say('SQUAD ON FOOT', ''); sfx('door', c.x, c.z, 0.7); hudSquad(); return;

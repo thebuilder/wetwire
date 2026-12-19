@@ -51,6 +51,9 @@ let pinch: ReturnType<typeof startPinch> | null = null;
 glCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
 function pointerDown(e: PointerEvent) {
   if (state !== 'play' && state !== 'won' && state !== 'lost') return;
+  // A new primary touch starts with no other fingers down. A Wetwire pin may
+  // have kept the last release before canvas capture took effect.
+  if (isTouch(e) && e.isPrimary && (ptr?.touch || pinch)) cancelPointers();
   if (pinch) return;
   glCanvas.setPointerCapture(e.pointerId);
   const rect = glCanvas.getBoundingClientRect();
@@ -134,7 +137,11 @@ glCanvas.addEventListener('pointerup', (e) => {
   const tw = towerUnder(p.x, p.y), g = tw ? [tw.x, tw.z] : groundAt(p.x, p.y); cmdMove(g[0], g[1], dbl, e.shiftKey, [p.x,p.y]);
 });
 function cancelPointers() { ptr = null; pinch = null; holdFire = false; }
-glCanvas.addEventListener('pointercancel', cancelPointers);
+function cancelPointer(e: PointerEvent) {
+  if (ptr?.id === e.pointerId || pinch?.a.id === e.pointerId || pinch?.b.id === e.pointerId) cancelPointers();
+}
+glCanvas.addEventListener('lostpointercapture', cancelPointer);
+window.addEventListener('pointercancel', cancelPointer, true);
 window.addEventListener('blur', () => { cancelPointers(); fieldPointer = false; keys.clear(); cursor = null; });
 function wheelZoom(e: WheelEvent) {
   e.preventDefault();

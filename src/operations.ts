@@ -292,9 +292,8 @@ function counterHack(dt:number) {
   MS.jam+=dt;
   if(MS.jam<8) return;
   MS.jam=0;
-  link.interference=35;
   alertNpc(op,link.x,link.z,'seen');
-  say('COUNTER-HACK // +35 TRACE','warn');
+  say('COUNTER-HACK // UPLINK LOCATED','warn');
 }
 
 MISSIONS.push({...city,id:'severance',code:'0424',title:'Severance',region:'Meridian // switching station',

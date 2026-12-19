@@ -44,8 +44,14 @@ export default async ({ page, log, expect }) => {
     await tap('page-squad');
     await ev(() => { const w = window.__wetwire; w.SAVE.agents.forEach((a) => a.deploy = a.alive); w.seed(1); w.startMission(w.MISSIONS[0]); }); await p.waitForTimeout(1200);
     await p.evaluate(() => document.querySelector('#tipX') && document.querySelector('#tipX').click()); await p.waitForTimeout(200); await shot('mission');
+    await p.tap('#bPause:not(.on)');
+    const frozen = await ev(()=>window.__wetwire.missionT);
+    await p.waitForTimeout(250);
+    expect(frozen>0 && frozen===await ev(()=>window.__wetwire.missionT), name + ': tap freezes a live mission');
+    await p.tap('#bPause.on');
+    await p.waitForFunction(t=>window.__wetwire.missionT>t,frozen);
     const fit = await ev(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(), W = innerWidth, H = innerHeight;
-      const on = ['#squadP', '#contractP', '#actions', '#scanW'], out = {}, clash = [];
+      const on = ['#squadP', '#contractP', '#actions', '#scanW', '#missionControls'], out = {}, clash = [];
       for (const s of on) { const b = r(s); out[s] = [b.left, b.top, b.right, b.bottom].map(Math.round); if (b.left < 0 || b.top < 0 || b.right > W || b.bottom > H) clash.push(s + ' leaves the screen'); }
       for (let i = 0; i < on.length; i++) for (let j = i + 1; j < on.length; j++) { const a = r(on[i]), b = r(on[j]); if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) clash.push(on[i] + ' overlaps ' + on[j]); }
       const small = [...document.querySelectorAll('#actions button, #weps button')].filter((b) => b.offsetParent && b.getBoundingClientRect().height < 30).map((b) => b.id);
@@ -92,6 +98,16 @@ export default async ({ page, log, expect }) => {
     });
     await p.tap('#bHack'); await p.tap('#wireLink');
     await ev(()=>{ const w=window.__wetwire; for(let i=0;i<1050;i++) w.step(1/30); w.hudTick(); });
+    await p.tap('[data-wire="crane"]');
+    await p.waitForTimeout(300);
+    expect(await p.textContent('#wireRisk')==='Alerts security' && await ev(()=>{
+      const box=s=>document.querySelector(s).getBoundingClientRect();
+      const card=box('#wireCard'), button=box('#wireExecute');
+      return card.left>=0 && card.right<=innerWidth && card.top>=0 && card.bottom<=innerHeight &&
+        document.elementFromPoint(button.x+button.width/2,button.y+button.height/2).id==='wireExecute';
+    }),name + ': crane warning and action are in reach');
+    await shot('risk');
+    await p.tap('#wireBack');
     await p.tap('[data-wire="grid"]');
     await p.waitForTimeout(500); await shot('wetwire');
     await p.tap('#wireExecute');

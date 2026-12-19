@@ -93,8 +93,7 @@ export function startTutorial(guided: boolean) {
   cue();
   if (!guided || MS.def.id !== 'compound' || SAVE.tipsOn === false || SAVE.tips?.compound) return;
   if (SAVE.done.compound && !SAVE.tips?.replayCompound) return;
-  MS.tutorial = { contact:false, wired:false, networkDone:false, autoPaused:false };
-  pauseForLesson();
+  MS.tutorial = { moved:false, contact:false, wired:false, networkDone:false, autoPaused:false };
 }
 
 export function endTutorial(remember: boolean) {
@@ -149,10 +148,7 @@ export function tutorialTick() {
   const ordered = live.some(a => a.orders?.length || a.inCar);
   const grouped = selected.size >= live.length;
   const regroup = () => cue(touch.matches ? 'Tap Squad to select everyone.' : 'Press 0 to select everyone.', touch.matches ? '#bAll' : '#squad');
-  if (guide.autoPaused && !guide.contact && !ordered && !linked) {
-    if (!grouped) return regroup();
-    return cue(touch.matches ? 'Tap the ground to move.' : 'Click to move.\nDouble-click to run.', '#squad');
-  }
+  if (ordered || linked || guide.wired || stats.shots) guide.moved = true;
   // Give the player time to react once, before suspicion becomes an alarm.
   if (!guide.contact && (MS.firstAlert || people.some(p => !p.dead && p.fac === 'corp' && !p.check && p.sus > .3))) {
     guide.contact = true;
@@ -161,14 +157,18 @@ export function tutorialTick() {
       pauseForLesson();
     }
   }
+  if (!guide.moved && !guide.contact) {
+    if (!grouped) return regroup();
+    return cue(touch.matches ? 'Tap the ground to move.' : 'Click to move.\nDouble-click to run.', '#squad');
+  }
   if (paused) {
     // Both replacing a route and appending a waypoint count as a response.
     if (guide.autoPaused && guide.beforeContact && live.every(a => a.orders?.at(-1) === guide.beforeContact.get(a))) {
       if (touch.matches) return cue(fireMode ? 'Tap a guard to attack.' : 'Use Fire to target a guard.', '#bFire');
       return cue('Right-click a guard to attack, or move away.', '#tierName');
     }
-    if (!guide.autoPaused) return cue();
     const waypoint = !guide.contact && !touch.matches && live.some(a => a.orders?.length === 1 && a.orders[0].kind === 'move');
+    if (!guide.autoPaused && !waypoint) return cue();
     return cue(waypoint ? 'Shift-click to queue.\nResume to move.' : 'Resume to carry out orders.', '#bPause');
   }
   if (linked && !hackJob && !guide.networkDone) return cue('Unlink to free your agent.', '#recall');

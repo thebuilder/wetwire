@@ -679,7 +679,7 @@ const FXL_VS = `attribute vec3 aCol; varying vec3 vC; void main(){ vC = aCol; gl
 const FXL_FS = `precision highp float; layout(location=0) out vec4 oColor; layout(location=1) out vec4 oNormal; varying vec3 vC;
 void main(){ oColor = vec4(vC, 1.); oNormal = vec4(0.); }`;
 export const RAIN_TILE = 80;
-const WEATHER_VS = `attribute vec4 seed; uniform float uTime; uniform float uRain; uniform vec3 uRainTiles; varying float vA;
+const WEATHER_VS = `attribute vec4 seed; uniform float uRainTime; uniform float uRain; uniform vec3 uRainTiles; varying float vA;
 vec2 tile() {
   int cols = int(uRainTiles.z);
   return uRainTiles.xy + vec2(gl_InstanceID % cols, gl_InstanceID / cols);
@@ -691,7 +691,7 @@ vec2 weatherPoint(vec2 uv) {
 export const RAIN_VS = WEATHER_VS + `
 void main(){
   float sp = 34. * (0.85 + 0.3*seed.w);
-  float y = mod(seed.y*46. - uTime*sp, 46.) - 2.;
+  float y = mod(seed.y*46. - uRainTime*sp, 46.) - 2.;
   vec2 xz = weatherPoint(seed.xz) + y*vec2(.12,.05);
   vec3 p = vec3(xz.x,y,xz.y);
   if (gl_VertexID % 2 == 1) p += vec3(0.12, 1.25, 0.05);
@@ -701,7 +701,7 @@ void main(){
 export const SPL_VS = WEATHER_VS + `uniform float uPPU;
 float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
 void main(){
-  float t = uTime*1.7 + seed.w*7.;
+  float t = uRainTime*1.7 + seed.w*7.;
   float slot = floor(t); float life = fract(t);
   vec2 xz = weatherPoint(vec2(h(seed.xy + slot), h(seed.zx + slot*1.3)));
   vec3 p = vec3(xz.x,0.18,xz.y);
@@ -898,7 +898,7 @@ export const U = {
   uBlack: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
   uP: { value: 36 }, uRW: { value: 10 }, uPad: { value: 0 }, uPadC: { value: new THREE.Vector2() }, uBounds: { value: new THREE.Vector4() },
   uPPU: { value: 10 }, uCamR: { value: new THREE.Vector3(1, 0, 0) }, uCamU: { value: new THREE.Vector3(0, 1, 0) }, uSnap: { value: new THREE.Vector2() },
-  uRainTiles: { value: new THREE.Vector3() }, uRain: { value: 1 }, uWeatherDepth: { value: null as THREE.DepthTexture | null },
+  uRainTime: { value: 0 }, uRainTiles: { value: new THREE.Vector3() }, uRain: { value: 1 }, uWeatherDepth: { value: null as THREE.DepthTexture | null },
   uSky: { value: new THREE.Vector3(0.045, 0.055, 0.1) }, uKey: { value: new THREE.Vector3(0.09, 0.11, 0.19) },
 };
 const wMat = (defines) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: U, vertexShader: WVS, fragmentShader: WFS, defines: defines || {} });

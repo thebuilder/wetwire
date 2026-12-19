@@ -5,12 +5,11 @@ import { GEAR, resDone } from './campaign';
 import { MS, agents, hackJob, lanePoint, people, selected, target, time } from './setup';
 
 export const HLEVEL = {
-  civil: { dur: 1.2, trace: 9, cost: 1 },
-  sec: { dur: 2.6, trace: 17, cost: 1 },
-  mil: { dur: 4.5, trace: 18, cost: 2 },
+  civil: { dur: 1.2, cost: 1 },
+  sec: { dur: 2.6, cost: 1 },
+  mil: { dur: 4.5, cost: 2 },
 };
 export const RELAY_RANGE = 42;
-export const TRACE = { lock:50, alert:75, burn:100 } as const;
 export const RELAY_TTL = 60;
 export const GRID_RADIUS = 26;
 export const MANIFEST_TTL = 30;
@@ -107,7 +106,7 @@ export function effectPreview(n, p: Program, catchesVan = false): [string, strin
 }
 export function inspectHack(n, program: Program = 'run', source = null) {
   const path = routeTo(n, source), u = path?.[0], a = u?.agent;
-  const stats = hackEstimate(n, program, a, u);
+  const stats = hackEstimate(n, program, a);
   const error = !deckOf(a) ? WORLD.uplinks.some(online) ? 'OUT OF RANGE' : 'LINK REQUIRED' :
     !online(u) ? 'LINK OFFLINE' : stats.error;
   return { n, program, path, u, a, ...stats, error };
@@ -115,13 +114,15 @@ export function inspectHack(n, program: Program = 'run', source = null) {
 
 // A preview can use the runner's deck before a link exists. Only inspectHack
 // checks the live route and provides a plan that can be executed.
-export function hackEstimate(n, program: Program, a, u) {
+export function hackEstimate(n, program: Program, a) {
   const deck = deckOf(a);
-  const L = program === 'splice' ? { dur: 2, trace: 13, cost: 1 } :
-    program === 'signal' ? { dur: .8, trace: 7, cost: 1 } : n.type === 'crane' ? { dur: 4, trace: 18, cost: 2 } : HLEVEL[n.level];
+  const L = program === 'splice' ? { dur: 2, cost: 1 } :
+    program === 'signal' ? { dur: .8, cost: 1 } : n.type === 'crane' ? { dur: 4, cost: 2 } : HLEVEL[n.level];
   const patched = device(n).patched || 0;
-  const dur = L.dur * (1 + .4 * patched) / (a?.d.hack || 1);
-  const rate = L.trace * (deck?.trace || 1) * (a?.d.traceMul || 1) * (resDone('firmware') ? .8 : 1) * (1 + .5 * patched);
+  const dur = L.dur * (1 + .4 * patched) / ((a?.d.hack || 1) * (resDone('firmware') ? 1.2 : 1));
+  // Decide once per upload. Only a completed hack uses the MK2's silent upload.
+  const masked = a?.gear === 'deck2' && (!a.gearUsed || resDone('ghostDeck'));
+  const detection = L.cost < 2 ? 'none' : masked ? 'silent' : 'alert';
   const lure = n.type==='cam' && program==='signal';
   const cd = lure ? (n.lureUntil || 0)-time : mobile(n) ? n.ref.hackCd : n.cd;
   const modes = programs(n);
@@ -131,14 +132,12 @@ export function hackEstimate(n, program: Program, a, u) {
     n.dead || n.ref?.dead || n.ref?.wreck || n.ref?.gone || n.ref?.driver === 'player' || n.ref?.alt > 3 ? 'DEVICE OFFLINE' :
     (n.type === 'crane' || n.ref === target && MS.def.id === 'courier') && (MS.caseDropped || MS.courierOut || MS.transfer || MS.spooked && n.type === 'crane') ? 'HANDOFF CLOSED' :
     program === 'splice' && wired(n) ? 'RELAY LIVE' :
-    program === 'splice' && u?.trace >= TRACE.lock ? 'NEED TRACE BELOW '+TRACE.lock+'%' :
     program !== 'splice' && cd > 0 ? 'COOLDOWN ' + Math.ceil(cd) + 'S' :
     lure && !people.some(p=>lureCandidate(p,n)) ? 'NO GUARD NEARBY' :
     a.charges < L.cost ? 'NEED ' + L.cost + ' CHARGE' + (L.cost === 1 ? '' : 'S') : '';
-  // Both relay types check the trace lock at upload start. A live relay keeps its timer.
   const relaySeconds = program === 'splice' ? RELAY_TTL :
-    modes.includes('splice') && !wired(n) && u?.trace < TRACE.lock ? a?.d.relaySeconds || 0 : 0;
-  return { dur, rate, cost: L.cost, peak: (u?.trace || 0) + rate * dur, relaySeconds, error };
+    modes.includes('splice') && !wired(n) ? a?.d.relaySeconds || 0 : 0;
+  return { dur, detection, cost: L.cost, relaySeconds, error };
 }
 
 // Use the same lane offsets as pickNext. Show the next lap when the van has

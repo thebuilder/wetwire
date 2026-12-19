@@ -4,7 +4,7 @@ import { WORLD } from './world_head';
 import { MS, hackJob, hackOn, hackT, state, target, time } from './setup';
 import { hackables, orderJack, say, startHack, uplinkAgent } from './sim';
 import { paused } from './tactical';
-import { deckAgent, device, mobile, deviceName, rangePreview, routeTo, effectPreview, hackEstimate, inspectHack, intercept, type Program, programName, programs, distance, MANIFEST_TTL, RELAY_RANGE, RELAY_TTL, TRACE } from './wetwire';
+import { deckAgent, device, mobile, deviceName, rangePreview, routeTo, effectPreview, hackEstimate, inspectHack, intercept, type Program, programName, programs, distance, MANIFEST_TTL, RELAY_RANGE, RELAY_TTL } from './wetwire';
 import { freeAgent, setHack } from './commands';
 
 
@@ -29,7 +29,7 @@ export function networkSource() {
 
 function previewUplink(n) {
   if (MS.wirePreview && routeTo(n, MS.wirePreview)) return MS.wirePreview;
-  return WORLD.uplinks.filter(u=>!(u.burn > 0) && routeTo(n,u))
+  return WORLD.uplinks.filter(u=>routeTo(n,u))
     .sort((a,b)=>distance(a,device(n))-distance(b,device(n)))[0];
 }
 
@@ -51,34 +51,36 @@ function showCost(el:HTMLElement, amount:number, status = '') {
   text(el,status || amount + (amount === 1 ? ' charge' : ' charges'));
 }
 
+function detectionLabel(detection: ReturnType<typeof hackEstimate>['detection']) {
+  return detection === 'alert' ? 'Alerts security' : detection === 'silent' ? 'Silent' : '';
+}
+
 export function describePin(n, hub:boolean) {
   const a = deckAgent();
   const u = hub ? n : (a?.link || a?.jackTo) ? networkSource() : previewUplink(n);
   const runner = u && (u.agent || (a?.jackTo === u ? a : uplinkAgent(u)));
-  let cost = '', cells = 0, short = false, trace = '', danger = false;
+  let cost = '', cells = 0, short = false, detection = '';
   const program = programs(n)[0];
   const [effect,value] = hoverEffect(n,hub,program);
-  if (u?.burn > 0) cost = 'Offline '+Math.ceil(u.burn)+'s';
-  else if (!u || !hub && !routeTo(n,u)) cost = 'Out of range';
+  if (!u || !hub && !routeTo(n,u)) cost = 'Out of range';
   else if (!runner) cost = a ? 'Exit vehicle' : 'No deck';
   else if (hub) cost = u.agent ? 'Connected' : sentence(runner.name)+' · '+Math.ceil(distance(runner,u))+'m';
   else {
-    const stats = hackEstimate(n,program,runner,u);
+    const stats = hackEstimate(n,program,runner);
     if (stats.error) {
       cost = sentence(stats.error);
       short = runner.charges < stats.cost;
     } else {
       cells = stats.cost;
-      danger = stats.peak >= TRACE.alert;
-      trace = stats.peak >= TRACE.burn ? 'Link burns' : '+'+Math.round(stats.rate*stats.dur)+'% trace';
+      detection = stats.detection;
     }
   }
   text($('#wireTipEffect'),effect);
   text($('#wireTipValue'),value);
   showCost($('#wireTipCost'),cells,cost);
   $('#wireTipCost').classList.toggle('short',short);
-  text($('#wireTipTrace'),trace);
-  $('#wireTipTrace').classList.toggle('danger',danger);
+  text($('#wireTipRisk'),detectionLabel(detection));
+  $('#wireTipRisk').classList.toggle('danger',detection === 'alert');
 }
 
 function frameNode(n) {
@@ -160,7 +162,7 @@ $('#wireDrop').onclick = () => {
 };
 function connect() {
   const u = MS.wirePreview;
-  if (!u || hackJob || u.burn > 0) return;
+  if (!u || hackJob) return;
   orderJack(u);
   const a = deckAgent();
   if (a?.jackTo !== u) return;
@@ -219,15 +221,6 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('[data-program]')) 
   MS.program = b.dataset.program; MS.morePrograms = false; wireTick();
 };
 
-function nextConsequence(u, peak:number) {
-  if (!u) return '';
-  // Once located, a cooling uplink cannot alert security again until below 50%.
-  const [limit, effect] = u.trace < TRACE.lock ? [TRACE.lock, 'Extend locked']
-    : !u.hunted && u.trace < TRACE.alert ? [TRACE.alert, 'Security alerted']
-    : [TRACE.burn, 'Link burns'];
-  return u.trace >= limit-10 || peak >= limit ? limit+'% · '+effect : '';
-}
-
 function text(el, str) { if (el.textContent !== str) el.textContent = str; }
 export function wireTick() {
   const a = deckAgent(), u = a?.link, courier = MS.def.id === 'courier';
@@ -246,7 +239,7 @@ export function wireTick() {
   if (!recall.hidden) text(recall, 'UNLINK ' + a.name);
   if (!hackOn) return;
   const j = plan(), n = j?.n, program = j?.program;
-  const source = a?.jackTo || u, trace = Math.round(u?.trace || 0);
+  const source = a?.jackTo || u;
   const preview = MS.wirePreview;
   const label = !a ? 'NO DECK' : a.jackTo ? (paused ? 'PAUSED · ' : '') + a.name + ' → ' + source.label + ' · ' +
     (a.linkT > 0 ? 'CONNECTING '+Math.floor(a.linkT/3*100)+'%' : Math.ceil(distance(a,source))+'M') :
@@ -262,11 +255,11 @@ export function wireTick() {
   link.hidden = !preview;
   if (preview) {
     const runner = uplinkAgent(preview);
-    link.disabled = !runner || preview.burn > 0;
+    link.disabled = !runner;
     text(link.querySelector('span'), MS.pendingDevice ? 'Connect → '+deviceName(MS.pendingDevice) : 'Connect');
     const name = preview.label === 'QUAY RD' ? 'Quay Rd' : preview.label;
     const walk = runner && Math.ceil(distance(runner,preview))+'m';
-    text(link.querySelector('small'), preview.burn > 0 ? 'Offline · '+Math.ceil(preview.burn)+'s' :
+    text(link.querySelector('small'),
       !runner ? (a ? 'Exit the vehicle first' : 'No deck') :
       'Send '+runner.name+' · '+walk);
     if (link.disabled) link.removeAttribute('aria-label');
@@ -276,13 +269,6 @@ export function wireTick() {
   $('#wireRack').hidden = !n;
   $('#wireCard').hidden = !n && !preview;
   $('#wirePanel').hidden = status.hidden && $('#wireDrop').hidden;
-  const peak = j && !j.error ? j.peak : 0;
-  const risk = peak >= TRACE.burn || (!u?.hunted && peak >= TRACE.alert);
-  $('#traceM').hidden = courier && (!u || (!trace && !j));
-  $('#traceM').classList.toggle('danger', risk || trace>=TRACE.alert);
-  const projected = peak ? '→' + Math.min(TRACE.burn,Math.round(peak)) : '';
-  text($('#traceNum'), !u ? '--' : trace + projected + '%');
-  text($('#traceNext'), nextConsequence(u,peak));
   if (!n) return;
   const modes = programs(n), more = !hackJob && modes.length>1;
   $('#wireMore').hidden = !more;
@@ -297,11 +283,10 @@ export function wireTick() {
   const run = $('#wireExecute');
   $('#wireBack').hidden = !!hackJob;
   run.disabled = !!j.error && !hackJob;
-  text(run, hackJob ? 'ABORT' : j.peak >= TRACE.burn ? 'BURN LINK' : programName(n, program));
+  text(run, hackJob ? 'ABORT' : programName(n, program));
   const hit = live && intercept(j);
   const eta = hit && n.ref !== target && (!hit.open || hit.eta > j.dur - (j.t || 0))
     ? (hit.open ? 'VAN ~' : 'WAIT · VAN ~') + Math.ceil(hit.eta) + 's' : '';
-  const warning = j.error || (risk ? peak >= TRACE.burn ? 'LINK BURNS' : 'ALERTS SECURITY' : '');
   let [outcome, duration] = effectPreview(n,program,!!hit?.open);
   if (program==='splice' && !j.error) {
     const additions=rangePreview(j,hackables());
@@ -316,8 +301,9 @@ export function wireTick() {
   $('#wireCost').hidden = !!hackJob || !!j.error;
   showCost($('#wireCost'), j.cost);
   const relay = j.relaySeconds && program !== 'splice' ? '+ RANGE ' + j.relaySeconds + 's' : '';
-  text($('#wireRisk'),warning || eta || relay);
-  $('#wireCard').classList.toggle('danger', !!warning);
+  text($('#wireRisk'),j.error || detectionLabel(j.detection));
+  text($('#wireExtra'),j.error ? '' : eta || relay);
+  $('#wireCard').classList.toggle('danger', !!j.error || j.detection === 'alert');
   $('#wireProgress').style.width = (hackJob ? j.t/j.dur*100 : 0)+'%';
 }
 $('#recall').onclick = release;

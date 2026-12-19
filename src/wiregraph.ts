@@ -94,11 +94,11 @@ export function drawNetwork(nodes, hover, plan) {
     const pin = pins.get(key) || makePin(key,icon,()=>selectWire(hub ? {uplink:n} : n));
     seen.add(key);
     const bright = selected || focus===key || (hover && (hover.uplink || device(hover))===key);
-    const color = icon==='van' || n.burn>0 ? pink : selected || bright ? amber : mint;
-    const label = name + (n.burn>0 ? ' OFFLINE' : wired(n) ? ' '+Math.ceil(n.relayUntil-time)+'S' : '');
+    const color = icon==='van' ? pink : selected || bright ? amber : mint;
+    const label = name + (wired(n) ? ' '+Math.ceil(n.relayUntil-time)+'S' : '');
     if (pin.lastElementChild.textContent!==label) pin.lastElementChild.textContent=label;
     if (pin.dataset.wire!==icon) pin.dataset.wire=icon;
-    const named = (hub && !active) || n.burn>0 || wired(n) || bright || !icons[icon];
+    const named = (hub && !active) || wired(n) || bright || !icons[icon];
     const classes = ['wirePin', named ? 'named' : '', selected ? 'selected' : '', n===source ? 'source' : '', path || n===source ? 'connected' : '', edge ? 'edge' : ''].join(' ');
     if (pin.className!==classes) pin.className=classes;
     if (pin.dataset.name!==name) pin.dataset.name=name;

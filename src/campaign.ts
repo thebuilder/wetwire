@@ -24,11 +24,11 @@ export const RESEARCH = [
   { id: 'quietUzi', parent:'silenced', name:'Suppressed Uzi', cost:4500, jobs:1, icon:'uzi', desc:'Unlock a suppressed Uzi. Audible within *6 m*.', unlock:'quietUzi' },
   { id: 'minigun', parent: 'loaders', name: 'Minigun', cost: 8000, jobs: 1, icon: 'minigun', desc: 'Unlock a *500-round* minigun. Requires *Arms V1*.', unlock: 'minigun' },
   { id:'emp', parent:'loaders', name:'EMP grenade', cost:4000, jobs:1, icon:'launcher', desc:'Disable machines in an *8 m* radius for *12s*.', unlock:'emp' },
-  { id: 'firmware', name: 'Deck firmware', cost: 3000, jobs: 1, icon: 'deck', desc: 'All decks generate *20% less trace*.' },
+  { id: 'firmware', name: 'Deck firmware', cost: 3000, jobs: 1, icon: 'deck', desc: 'All decks upload *20% faster*.' },
   { id: 'fastlink', parent: 'firmware', name: 'Quick connect', cost: 2500, jobs: 1, icon: 'deck', desc: 'Connect to uplinks in *half the time*.' },
   { id:'remote', parent:'fastlink', name:'Remote link', cost:5000, jobs:1, icon:'deck', desc:'Connect to an uplink from *8 m* away.' },
-  { id: 'deck2', parent: 'firmware', name: 'Deck MK2', cost: 2000, jobs: 1, icon: 'deck2', desc: 'Unlock a *5-charge* deck with *30% less trace*.' },
-  { id:'ghostDeck', parent:'deck2', name:'Ghost deck', cost:5500, jobs:1, icon:'deck2', desc:'An idle link sheds *6 trace/s*.' },
+  { id: 'deck2', parent: 'firmware', name: 'Deck MK2', cost: 2000, jobs: 1, icon: 'deck2', desc: '*5 charges*. First two-charge hack each mission is *silent*.' },
+  { id:'ghostDeck', parent:'deck2', name:'Ghost deck', cost:5500, jobs:1, icon:'deck2', desc:'*Deck MK2* hides every two-charge hack.' },
   { id: 'mods2', name: 'V2 implants', cost: 2500, jobs: 1, icon: 'jack', desc: 'Unlock *V2* for all six cyborg mods.' },
   { id: 'cells', parent: 'mods2', name: 'Fast-charge cells', cost: 4000, jobs: 1, icon: 'laser', desc: 'Lasers and mind-jacks recharge *60% faster*.' },
   { id:'insulation', parent:'cells', name:'EMP resistance', cost:3000, jobs:1, icon:'deck', desc:'Shield agents and occupied vehicles from EMP.' },
@@ -38,8 +38,8 @@ export const RESEARCH = [
 export const resDone = (id) => !!(SAVE.res && SAVE.res.done && SAVE.res.done[id]);
 export const GEAR = {
   medikit: { name: 'MEDIKIT', cost: 300, w: 0.5, desc: 'Press G in the field. Heals 60% over two seconds. One use.' },
-  deck:    { name: 'DECK', cost: 1500, w: 1, charges: 3, trace: 1, desc: 'Wetwire access. 150 CR per charge.' },
-  deck2:   { name: 'DECK MK2', cost: 4000, w: 1, charges: 5, trace: 0.7, need: 'deck2', desc: 'Wetwire access. 30% less trace.' },
+  deck:    { name: 'DECK', cost: 1500, w: 1, charges: 3, desc: 'Wetwire access. 150 CR per charge.' },
+  deck2:   { name: 'DECK MK2', cost: 4000, w: 1, charges: 5, need: 'deck2', desc: 'First two-charge hack each mission is silent.' },
 };
 export const MOD_ORDER = ['arms', 'legs', 'chest', 'eyes', 'heart', 'brain'];
 export const MOD_TXT = {
@@ -48,7 +48,7 @@ export const MOD_TXT = {
   chest: 'Metal chest cage. Takes 30% / 50% / 65% less damage.',
   eyes: 'Vision enhancer. Longer range, better aim, sees in the dark.',
   heart: 'Heart stimulator. Heals wounds when out of combat, faster per version.',
-  brain: 'Below *50% trace*, hacking fixed devices extends your range. Faster reactions, faster hacks, less trace.',
+  brain: 'Hacking fixed devices extends your *range*. Faster reactions and uploads.',
 };
 export const MOD_COST = [0, 2000, 4000, 7500];
 export const MOD_NEED = [null, null, 'mods2', 'mods3'];
@@ -57,13 +57,13 @@ const CHARGE_COST = 150;
 export function derive(m) {
   return { cap: CAP[m.arms], steady: [1, 0.85, 0.7, 0.55][m.arms], speed: [1, 1.25, 1.5, 1.75][m.legs], armor: [1, 0.7, 0.5, 0.35][m.chest],
     range: [1, 1.15, 1.3, 1.45][m.eyes], aim: [1, 0.85, 0.7, 0.6][m.eyes], night: m.eyes > 0, drain: 1, rec: 1, regen: [0, 0.012, 0.025, 0.045][m.heart],
-    react: [1, 0.7, 0.5, 0.35][m.brain], hack: [1, 1.35, 1.7, 2.1][m.brain], traceMul: [1, 0.85, 0.7, 0.55][m.brain],
+    react: [1, 0.7, 0.5, 0.35][m.brain], hack: [1, 1.35, 1.7, 2.1][m.brain],
     relaySeconds: m.brain * 20 };
 }
 export function agentStats(rec) {
   const d=derive(rec.mods);
   for(const trait of rec.traits || []) {
-    if(trait==='Ghost') d.traceMul*=.9;
+    if(trait==='Ghost') d.hack*=1.1;
     if(trait==='Steady hands') d.steady*=.9;
     if(trait==='Survivor') d.armor*=.94;
   }

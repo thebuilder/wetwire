@@ -1,9 +1,12 @@
 // A paused camera pan should translate the street and its rain by the same pixels.
 export default async ({ page, ev, expect, shot, log }) => {
   await page.setViewportSize({ width: 1160, height: 840 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(page.url() + '?practice=courier');
   await page.waitForFunction(() => window.__wetwire?.state === 'play');
+  await ev(()=>window.__wetwire.setPause(true));
   await shot('docks');
+  expect(await ev(()=>window.__wetwire.MS.rainDrift===0),'reduced motion freezes precipitation during pause');
   const metrics = await ev(() => {
     const w = window.__wetwire, gl = document.querySelector('#gl');
     const canvas = document.createElement('canvas');

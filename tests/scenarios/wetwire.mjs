@@ -43,8 +43,8 @@ export default async function wetwire({page,ev,shot,expect}) {
       expect(await labelOpacity()==='0' && await page.innerText('#wireTipEffect')==='Unload case within' &&
         await page.innerText('#wireTipValue')==='30s',
         'hover leads with the effect');
-      expect(await page.innerText('#wireTipCost')==='2 charges' && await page.innerText('#wireTipTrace')==='+72% trace',
-        'pre-link hover calculates cost and trace for the runner');
+      expect(await page.innerText('#wireTipCost')==='2 charges' && await page.innerText('#wireTipRisk')==='Alerts security',
+        'pre-link hover shows the deck cost and security risk');
       await page.mouse.move(350,200);
       await page.waitForSelector('#wireTip',{state:'hidden',timeout:3000});
       const grid = page.locator('#wirePins [data-name="QUAY GRID"]');
@@ -52,7 +52,7 @@ export default async function wetwire({page,ev,shot,expect}) {
       await page.keyboard.press('Tab');
       await page.keyboard.press('Shift+Tab');
       await page.waitForSelector('[data-name="QUAY GRID"][aria-describedby="wireTip"]',{timeout:3000});
-      expect(await page.innerText('#wireTipTrace')==='+11% trace','keyboard focus previews a hack before linking');
+      expect(await page.innerText('#wireTipCost')==='1 charge','keyboard focus previews a hack before linking');
       await click('#wirePins [data-name="PAYPHONE 111"]');
       await page.waitForSelector('#wirePins .source[data-name="PAYPHONE 111"]',{timeout:3000});
       expect(!(await page.isVisible('#wirePins [data-name="CRANE 02"].connected')),'pier phone cannot reach crane');
@@ -124,7 +124,7 @@ export default async function wetwire({page,ev,shot,expect}) {
     return tip.height<=pin.height && (tip.left===pin.right || tip.right===pin.left);
   }),'the readout sits flush with the grid icon');
   expect(await page.innerText('#wireTipValue')==='25s' && await page.innerText('#wireTipCost')==='1 charge' &&
-    await page.innerText('#wireTipTrace')==='+11% trace','grid hover highlights duration, cost and added trace');
+    !await page.isVisible('#wireTipRisk'),'routine grid hover only shows duration and cost');
   expect(await ev(()=>!window.__wetwire.hackJob && !window.__wetwire.MS.wireNode),'hover only previews');
   await click('#wirePins [data-name="QUAY GRID"]');
   await capture('grid');
@@ -145,8 +145,6 @@ export default async function wetwire({page,ev,shot,expect}) {
   expect(await page.innerText('#wireCost')==='1 charge' && !await page.isVisible('#wireRisk'),
     'one charge and no redundant in-range message');
   expect(linked.link==='QUAY RD','carrier holds link through group move');
-  expect((await page.textContent('#traceNum')).includes('11%'),'trace prediction');
-  expect(!await page.isVisible('#traceNext'),'low-risk uploads leave the meter quiet');
   await click('#wireExecute');
   const held=await advance(5.5);
   await capture('blackout');
@@ -154,7 +152,9 @@ export default async function wetwire({page,ev,shot,expect}) {
   await click('#wireDrop');
   expect(!(await advance(1)).link && !(await page.isVisible('#wirePanel')),'return to squad');
 
+  fresh.agents[0].gear='deck2'; fresh.agents[0].charges=5;
   await start();
+  fresh.agents[0].gear='deck'; fresh.agents[0].charges=3;
   await page.keyboard.press('h');
   await click('#wirePins [data-name="CRANE 02"]');
   expect((await page.textContent('#wireLink')).includes('CRANE 02'),'selecting a device first finds its uplink');
@@ -167,11 +167,12 @@ export default async function wetwire({page,ev,shot,expect}) {
   expect(await page.getAttribute('#wireCost','data-cells')==='2','crane shows two cost cells');
   expect(await page.innerText('#wireCost')==='2 charges' && await page.innerText('#wireDuration')==='30s WINDOW',
     'crane shows the cost and handoff window');
-  expect((await page.textContent('#wireRisk')).includes('VAN ~'),'arrival preview');
+  expect((await page.textContent('#wireExtra')).includes('VAN ~'),'arrival preview');
   await click('#wireExecute');
-  expect((await advance(4.1)).charges===1,'manifest costs two charges');
-  expect(await page.innerText('#deckLeft')==='1' && await page.innerText('#deckUnit')==='charge' &&
-    await page.locator('#deckPips i.on').count()===1,'deck count follows the actual charge spend');
+  const quiet=await advance(4.1);
+  expect(quiet.charges===3 && !quiet.heat,'MK2 silently diverts the case for two charges');
+  expect(await page.innerText('#deckLeft')==='3' && await page.innerText('#deckUnit')==='charges' &&
+    await page.locator('#deckPips i.on').count()===3,'deck count follows the actual charge spend');
   await advance(10);
   await capture('handoff');
   await click('#wireDrop');
@@ -214,7 +215,7 @@ export default async function wetwire({page,ev,shot,expect}) {
   await advance(1);
   await click('#wireExecute');
   const abort=await advance(4);
-  expect(!abort.link && !abort.hacks && !abort.heat,'abort closes the link before the trace');
+  expect(!abort.link && !abort.hacks && !abort.heat,'abort closes the link without detection');
   await start();
   await page.keyboard.press('h');
   await click('#wirePins [data-name="PAYPHONE 111"]');
@@ -253,12 +254,9 @@ export default async function wetwire({page,ev,shot,expect}) {
   });
   expect(await approach()===0,'north approach starts out of range');
   expect(await ev(()=>{
-    const w=window.__wetwire, u=w.agents[0].link, grid=w.WORLD.nodes.find(n=>n.type==='grid' && Math.hypot(n.x-187,n.z-134)<1);
-    u.trace=50;
-    const locked=w.inspectHack(grid).relaySeconds;
-    u.trace=0;
-    return !locked && w.inspectHack(grid).relaySeconds===20 && w.inspectHack(grid,'splice').relaySeconds===60;
-  }),'Brain relay respects trace lock and leaves manual range extension intact');
+    const w=window.__wetwire, grid=w.WORLD.nodes.find(n=>n.type==='grid' && Math.hypot(n.x-187,n.z-134)<1);
+    return w.inspectHack(grid).relaySeconds===20 && w.inspectHack(grid,'splice').relaySeconds===60;
+  }),'Brain relay leaves manual range extension intact');
   await click('#wirePins [data-name="QUAY GRID"]');
   await click('#wireExecute');
   const chained=await advance(1.2);
@@ -267,22 +265,65 @@ export default async function wetwire({page,ev,shot,expect}) {
   expect(await approach()===0,'Brain relay expires');
 
   await start(); await link();
-  await ev(()=>{ window.__wetwire.agents[0].link.trace=52; });
   await page.hover('[data-wire="crane"]');
-  await page.waitForSelector('#wireTipTrace.danger',{timeout:3000});
-  expect(await page.innerText('#wireTipTrace')==='Link burns','hover warns if trace would break the link');
+  await page.waitForSelector('#wireTipRisk.danger',{timeout:3000});
+  expect(await page.innerText('#wireTipRisk')==='Alerts security','hover warns before detection');
   await click('[data-wire="crane"]');
-  expect((await page.textContent('#wireRisk')).includes('BURNS'),'burn warning before commit');
+  await shot('alert');
+  expect(await page.textContent('#wireRisk')==='Alerts security','security warning before commit');
   await click('#wireExecute');
-  const burned=await advance(3);
-  expect(burned.heat>0 && !burned.link && !burned.hacks,'trace response and link loss');
-  expect(await ev(()=>window.__wetwire.WORLD.uplinks.some(u=>u.burn>0)),'burn locks the uplink');
+  expect(!(await advance(3)).heat,'no response during upload');
+  const detected=await advance(1.1);
+  expect(detected.heat>0 && detected.link && detected.hacks===1 && await ev(()=>window.__wetwire.cars.some(c=>c.driver==='police')),'security responds on completion without severing the link');
+
+  fresh.agents[0].gear='deck2'; fresh.agents[0].charges=5;
+  await start(); await link();
+  await click('[data-wire="crane"]');
+  expect(await page.textContent('#wireRisk')==='Silent','MK2 shows silent upload');
+  await click('#wireExecute');
+  await advance(1);
+  await click('#wireExecute');
+  expect(await ev(()=>{
+    const w=window.__wetwire, a=w.agents[0];
+    return !a.gearUsed && a.charges===5 && !a.link;
+  }),'aborting preserves the silent upload');
+  const repeat = await ev(()=>{
+    const w=window.__wetwire, a=w.agents[0], u=w.WORLD.uplinks.find(u=>u.label==='QUAY RD');
+    const step=t=>{for(let i=0;i<t*30;i++) w.step(1/30);};
+    w.orderJack(u); step(4);
+    const node=level=>({type:'control',level,x:u.x,z:u.z,onHack(){}});
+    w.startHack(node('civil')); step(1.3);
+    w.startHack(node('mil')); step(4.6);
+    const first=a.charges===2 && !w.heat && a.gearUsed;
+    document.querySelector('#wireDrop').click();
+    if (a.link) throw new Error('unlink failed');
+    w.orderJack(u); step(4);
+    const next=node('mil'), risk=w.inspectHack(next).detection;
+    w.startHack(next); step(4.6);
+    return {first,risk,heat:w.heat,hacks:w.stats.hacks};
+  });
+  expect(repeat.first && repeat.risk==='alert' && repeat.heat>0 && repeat.hacks===3,
+    'only the first risky hack is masked, even across reconnects '+JSON.stringify(repeat));
+  fresh.res={done:{ghostDeck:true},active:null,left:0};
+  await start(); await link();
+  expect(await ev(()=>{
+    const w=window.__wetwire, a=w.agents[0], u=a.link;
+    if (a.gearUsed) return false;
+    for(let i=0;i<2;i++){
+      const n={type:'control',level:'mil',x:u.x,z:u.z,onHack(){}};
+      if(w.inspectHack(n).detection!=='silent') return false;
+      w.startHack(n);
+      for(let j=0;j<140;j++) w.step(1/30);
+    }
+    return w.stats.hacks===2 && a.charges===1 && !w.heat;
+  }),'a new mission resets masking and Ghost Deck hides both MK2 uploads');
 
   await ev(()=>localStorage.setItem('wetwire.save.v2',JSON.stringify({agents:[],cash:789})));
   await page.goto(page.url()+'?practice=courier');
   await page.waitForFunction(()=>window.__wetwire?.state==='play');
   expect(await ev(()=>window.__wetwire.agents.length===4 && window.__wetwire.MS.def.id==='courier'),'practice squad');
   await page.setViewportSize({width:844,height:390});
+  await ev(()=>window.__wetwire.setPause(true));
   const compact = await controlPositions();
   await click('#bHack');
   expect(await controlPositions() === compact,'compact mode keeps both controls anchored');
@@ -297,22 +338,17 @@ export default async function wetwire({page,ev,shot,expect}) {
   });
   expect(await page.isVisible('#deckStock.empty') && await page.innerText('#deckLeft')==='0' &&
     await page.locator('#deckPips i').count()===5 && await page.isDisabled('#wireExecute'),'empty upgraded deck');
-  for (const [value,message] of [[40,'50% · Extend locked'],[68,'75% · Security alerted'],[95,'100% · Link burns']]) {
-    await ev(v=>{
-      const w=window.__wetwire, a=w.agents.find(a=>a.link);
-      a.charges=5; a.link.trace=v; w.hudTick();
-    },value);
-    expect(await page.innerText('#traceNext')===message && await ev(()=>document.querySelector('#traceNext').offsetHeight<=20),
-      'compact meter shows only the next consequence at '+value);
-  }
-  expect(await ev(()=>{
-    const box=s=>document.querySelector(s).getBoundingClientRect();
-    return box('#deckStock').right < box('#traceM').left && box('#traceM').right <= box('#contractP').right &&
-      box('#traceNum').height<=21;
-  }),'five cells and projected trace fit the compact HUD');
   await ev(()=>{
     const w=window.__wetwire, a=w.agents.find(a=>a.link);
-    a.gear='deck'; a.charges=3; a.link.trace=0; w.hudTick();
+    a.charges=5; w.hudTick();
+  });
+  expect(await ev(()=>{
+    const box=s=>document.querySelector(s).getBoundingClientRect();
+    return box('#deckStock').right <= box('#contractP').right && document.querySelectorAll('#deckPips i.on').length===5;
+  }),'five cells fit the compact HUD');
+  await ev(()=>{
+    const w=window.__wetwire, a=w.agents.find(a=>a.link);
+    a.gear='deck'; a.charges=3; w.hudTick();
   });
   expect(await ev(()=>document.querySelector('#wireEffect').offsetHeight<=24),
     'compact outcome and duration fit a single row');

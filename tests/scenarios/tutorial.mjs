@@ -34,15 +34,15 @@ export default async ({page, ev, shot, expect}) => {
   const isPaused = () => page.locator('#bPause').evaluate(b=>b.classList.contains('on'));
   const start = () => ev(()=>{
     const w=window.__wetwire;
-    w.setPause(false);
     w.startMission(w.MISSIONS[0],true);
   });
   await guided('#squad');
   await shot('opening');
-  expect(await isPaused() && await ev(()=>window.__wetwire.missionT===0),'starts before the clock runs');
+  expect(!await isPaused() && await ev(()=>window.__wetwire.missionT>0),'tutorial starts live');
   await key('1');
   await page.waitForFunction(()=>document.querySelector('#lesson').textContent.includes('everyone'));
   await key('0');
+  await click('#bPause');
   await page.mouse.click(640,360);
   await guided('#bPause');
   expect((await page.innerText('#lesson')).includes('Shift-click'),'first order teaches queuing');
@@ -69,7 +69,10 @@ export default async ({page, ev, shot, expect}) => {
   await click('#wireDrop');
   expect(await ev(()=>window.__wetwire.MS.jeepLocked),'the real network can lock the jeep');
   await start();
-  await key('Space');
+  await guided('#squad');
+  await page.mouse.click(640,360);
+  await guided('#actions');
+  expect(!await isPaused(), 'first live order advances the lesson without interruption');
   await ev(()=>window.__wetwire.cmdMove(113,148,true));
   await page.waitForFunction(()=>window.__wetwire.MS.tutorial.contact,null,{timeout:18000});
   await guided('#tierName');
@@ -87,7 +90,6 @@ export default async ({page, ev, shot, expect}) => {
   await ev(()=>{window.__wetwire.SAVE.tips={};});
   await start();
   await guided('#squad');
-  await key('Space');
   await key('Space');
   await key('h');
   await guided('#wireLink');

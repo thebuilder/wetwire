@@ -235,7 +235,7 @@ export function genCompound(b: number[]) {
     G.box(x - 0.35, 0, z - 0.25, x + 0.35, 1.5, z + 0.25, [0.24, 0.25, 0.27], AB);
     G.box(x - 0.2, 1.0, z + 0.25, x + 0.2, 1.25, z + 0.27, [0.3, 1, 0.85], [K.LAMP, 1.8, 0, 0]);
     blockCells(x - 0.35, z - 0.25, x + 0.35, z + 0.25);
-    WORLD.uplinks.push({ x, z: z + 0.9, r: r || 48, label, trace: 0, burn: 0, agent: null });
+    WORLD.uplinks.push({ x, z: z + 0.9, r: r || 48, label, agent: null });
   };
   ubox(107, 181, 'ROADSIDE JUNCTION'); ubox(54, 100, 'POWER POLE 7'); ubox(80, 67, 'GENERATOR PANEL'); ubox(134, 76, 'MOTOR POOL TERMINAL');
   // van (start and extraction)

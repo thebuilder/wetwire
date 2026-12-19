@@ -102,7 +102,7 @@ const nodeOf = (ph: Phase) => { const m = ph.node; return hackables().find((n) =
 function uplinkFor(ph: Phase) {
   if (ph.uplink) return WORLD.uplinks.find((u) => u.label.includes(ph.uplink));
   const [x, z] = squadCenter();
-  return nearest({ x, z }, WORLD.uplinks.filter((u) => !(u.burn > 0)));
+  return nearest({ x, z }, WORLD.uplinks);
 }
 function sendDeck(ph: Phase, u: any, st: any) {
   if (agents.some((a) => a.jackTo === u) || time < (st.next || 0)) return;
@@ -124,7 +124,7 @@ const PHASES: Record<PhaseKind, (ph: Phase, st: any, elapsed: number) => boolean
   link(ph, st) {
     const u = uplinkFor(ph); if (!u) return false;
     if (u.agent && !u.agent.dead && u.agent.link === u) return true;
-    if (!(u.burn > 0)) sendDeck(ph, u, st);
+    sendDeck(ph, u, st);
     return false;
   },
   /* links the nearest uplink that reaches the node if none does yet, as a player would */
@@ -134,7 +134,7 @@ const PHASES: Record<PhaseKind, (ph: Phase, st: any, elapsed: number) => boolean
     if (hackJob) return false;
     const n = nodeOf(ph); if (!n) return false;
     if (connectedUplinkFor(n)) { if (!(n.cd > 0) && time >= (st.next || 0)) { startHack(n); st.next = time + 1; } return false; }
-    const [x, z] = squadCenter(), u = nearest({ x, z }, WORLD.uplinks.filter((q) => !(q.burn > 0) && dist(q, n.x, n.z) <= q.r));
+    const [x, z] = squadCenter(), u = nearest({ x, z }, WORLD.uplinks.filter((q) => dist(q, n.x, n.z) <= q.r));
     if (u) sendDeck(ph, u, st);
     return false;
   },

@@ -322,7 +322,7 @@ export function uploadVec() {
   const put = (x, y, z, c, s, sh) => { if (n >= VN_MAX) return; vnPos[n * 3] = x; vnPos[n * 3 + 1] = y; vnPos[n * 3 + 2] = z; vnCol[n * 3] = c[0]; vnCol[n * 3 + 1] = c[1]; vnCol[n * 3 + 2] = c[2]; vnSize[n] = s; vnShape[n] = sh; n++; };
   for (const u of WORLD.uplinks) {
     const hv = hover && hover.uplink === u;
-    put(u.x, 1.2, u.z, u.burn > 0 ? [0.5, 0.12, 0.18] : u.agent ? [1, 1, 1] : [0.53, 0.98, 0.87], hv ? 24 : u.agent ? 18 : 14, 1);
+    put(u.x, 1.2, u.z, u.agent ? [1, 1, 1] : [0.53, 0.98, 0.87], hv ? 24 : u.agent ? 18 : 14, 1);
   }
   for (const nd of hackList) {
     const hv = hover && !hover.uplink && hover.label === nd.label;

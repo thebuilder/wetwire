@@ -423,7 +423,7 @@ function drawStats(t: Term, r: Rect, a: any) {
   const rows: [string, string, boolean][] = [
     ['CONTRACTS', String(a.missions), false], ['KILLS', String(a.kills), false],
     ['SPEED', Math.round(d.speed * 100) + '%', d.speed > 1], ['ARMOUR', d.armor < 1 ? Math.round((1 - d.armor) * 100) + '%' : 'NONE', d.armor < 1],
-    ['HACK', Math.round(d.hack * 100) + '%', d.hack > 1], ['TRACE', Math.round(d.traceMul * 100) + '%', d.traceMul < 1],
+    ['HACK', Math.round(d.hack * 100) + '%', d.hack > 1],
   ];
   if (a.traits?.length) {
     rows.splice(0, 2, ['JOBS / KILLS', a.missions + ' / ' + a.kills, false]);
@@ -503,12 +503,13 @@ function drawGearTab(t: Term, c: Rect, r: any) {
   });
   const dx = c.x + lw + 2, dw = c.w - lw - 2, icon = icons[({quietUzi:'uzi',emp:'launcher'})[UI.shopSel] || UI.shopSel], statX = dx + Math.min(26, Math.floor(dw * 0.5), dw - 18);
   if (icon) drawArt(t, icon, { x: dx, y, w: statX - dx - 1, h: 5 }, 2, true);
-  const stats: [string, number, number, string][] = slot >= 2 ? [['WEIGHT', it.w, 6, String(it.w)], ...(it.charges ? [['CHARGES', it.charges, 5, String(it.charges)], ['TRACE', it.trace, 1, Math.round(it.trace * 100) + '%']] as [string, number, number, string][] : [])]
+  const stats: [string, number, number, string][] = slot >= 2 ? [['WEIGHT', it.w, 6, String(it.w)], ...(it.charges ? [['CHARGES', it.charges, 5, String(it.charges)]] as [string, number, number, string][] : [])]
     : it.kind === 'jack' ? [['RANGE', it.range, 28, it.range + 'M'], ['CHANNEL', 1, 2, it.chan + 'S'], ['NOISE', 1, 44, 'NONE'], ['WEIGHT', it.w, 6, String(it.w)]]
     : [['DAMAGE', it.dmg * (it.pellets || 1), 160, it.dmg + (it.pellets ? 'X' + it.pellets : '')], ['RANGE', it.range, 28, it.range + 'M'], ['RATE', it.rof, 15, it.rof + '/S'], ['NOISE', it.noise, 44, it.noise + 'M'], ['WEIGHT', it.w, 6, String(it.w)]];
   const barW = Math.max(4, c.x + c.w - statX - 14);
   stats.forEach(([k, v, m, s], i) => { t.put(statX, y + i, k, { b: 0.45 }); drawBar(t, statX + 8, y + i, barW, v, m, 0.85, 2); t.right(c.x + c.w, y + i, s, { b: 0.75 }); });
-  const lines = [...wrapMark(it.desc, dw - 1, 0.75)];
+  const desc = it === GEAR.deck2 && resDone('ghostDeck') ? 'All two-charge hacks are silent.' : it.desc;
+  const lines = [...wrapMark(desc, dw - 1, 0.75)];
   if (slot < 2 && it.kind !== 'jack') lines.push([seg(it.energy != null ? it.energy + '% PER SHOT // RECHARGES' : it.mag + ' RDS x ' + it.mags + (it.ammo ? '   REFILL ' + fmt(it.ammo) + ' CR' : ''), 0.6)]);
   drawLines(t, { x: dx, y: y + 6, w: dw - 1, h: Math.max(1, c.y + c.h - y - 8) }, lines, 'shop');
   const act = shopAction(r);

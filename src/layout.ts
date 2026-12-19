@@ -235,14 +235,14 @@ function placeUplinks(L) {
     G.box(x - 0.25, 0.15, z - 0.25, x + 0.25, 1.9, z + 0.25, [0.18, 0.19, 0.22], AB);
     G.box(x - 0.18, 1.2, z - 0.27, x + 0.18, 1.6, z + 0.27, [0.3, 1, 0.85], [K.LAMP, 1.6, 0, 0]);
     blockCells(x - 0.25, z - 0.25, x + 0.25, z + 0.25);
-    WORLD.uplinks.push({ x: x - ox * 0.9, z: z - oz * 0.9, r: 42, label: (L.uplinkName || 'PAYPHONE') + ' ' + (110 + k++), trace: 0, burn: 0, agent: null });
+    WORLD.uplinks.push({ x: x - ox * 0.9, z: z - oz * 0.9, r: 42, label: (L.uplinkName || 'PAYPHONE') + ' ' + (110 + k++), agent: null });
   });
   for (const tap of L.uplinks || []) {
     const {x,z} = tap;
     G.box(x-.28,.12,z-1.08,x+.28,1.7,z-.7,[.16,.22,.24],AB);
     G.box(x-.2,1.1,z-.71,x+.2,1.5,z-.68,[.2,1,.8],[K.LAMP,2,0,0]);
     blockCells(x-.28,z-1.08,x+.28,z-.7);
-    WORLD.uplinks.push({ ...tap, trace: 0, burn: 0, agent: null });
+    WORLD.uplinks.push({ ...tap, agent: null });
   }
   cand.forEach((ni, i) => { const n = RN.nodes[ni]; WORLD.nodes.push({ type: 'grid', level: 'civil', x: n.x, y: 5.5, z: n.z, label: 'GRID LUM-' + (10 + i) }); });
 }

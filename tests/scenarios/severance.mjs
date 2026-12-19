@@ -27,10 +27,11 @@ export default async ({ev,expect,log})=>{
     w.orderJack(u); step(3.2);
     w.MS.lockdown=true;
     step(8.1);
-    r.jam=u.trace;
+    r.jam=w.MS.operator.lastKnown?.[0]===u.x && w.MS.operator.lastKnown?.[1]===u.z;
+    w.MS.operator.lastKnown=null;
     w.MS.operator.dead=true;
     step(8.1);
-    r.after=u.trace;
+    r.after=w.MS.operator.lastKnown;
     start();
     const m=role('medic'), down=w.people.find(p=>p.fac==='corp' && !p.role);
     at(down,48,74); at(m,49,74);
@@ -70,5 +71,5 @@ export default async ({ev,expect,log})=>{
   log(JSON.stringify(result));
   for (const k of ['roles','cover','siren','down','revive','pinned','hunted','support','mixed','core'])
     expect(result[k],k+' '+JSON.stringify(result));
-  expect(result.jam>30 && result.after<15,'operator interferes only while alive');
+  expect(result.jam && !result.after,'live operator locates the active uplink during lockdown');
 };

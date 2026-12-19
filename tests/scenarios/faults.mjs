@@ -100,14 +100,13 @@ export default async ({ ev, page, shot, expect, log }) => {
   expect(gate.lamp, 'the gate sign lights the guards');
   expect(gate.g.length === 2 && gate.g.every((q) => !q.under || q.head > q.sign), 'the gate sign crosses no guard: ' + JSON.stringify(gate.g));
 
-  // The squad's deck shows its charges all the time, and trace only in the network view or on a link.
+  // Deck charges remain visible in both views.
   await ev(() => window.__wetwire.hudTick());
-  const deck = await ev(() => { const on = [...document.querySelectorAll('#deckPips i.on')], r = on[0] && on[0].getBoundingClientRect(); return { on: on.length, w: r && r.width, h: r && r.height, trace: !document.getElementById('traceM').hidden, panel: document.getElementById('contractP').getBoundingClientRect().bottom }; });
+  const deck = await ev(() => { const on = [...document.querySelectorAll('#deckPips i.on')], r = on[0] && on[0].getBoundingClientRect(); return { on: on.length, w: r && r.width, h: r && r.height, panel: document.getElementById('contractP').getBoundingClientRect().bottom }; });
   log('deck pips ' + JSON.stringify(deck));
   expect(deck.on === 3 && deck.w === 10 && deck.h === 10, 'three lit pips of 10 by 10, got ' + JSON.stringify(deck));
-  expect(!deck.trace, 'no trace row off the network');
   await shot('deck');
   await ev(() => { window.__wetwire.setHack(true); window.__wetwire.hudTick(); });
-  expect(await ev(() => !document.getElementById('traceM').hidden), 'the trace row shows in the network view');
+  expect(await ev(() => document.querySelector('#deckStock').offsetHeight>0 && !document.querySelector('#traceM')), 'network view shows only deck charges');
   await ev(() => { const w = window.__wetwire; w.setHack(false); w.endMission('abort'); });
 };

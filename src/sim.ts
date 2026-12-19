@@ -1,4 +1,4 @@
-import { canInvestigate, lureCandidate, jeepUnavailable, type Program, GRID_RADIUS, MANIFEST_TTL, TRACE, deckOf, distance, inspectHack, wired } from './wetwire';
+import { canInvestigate, lureCandidate, jeepUnavailable, type Program, GRID_RADIUS, MANIFEST_TTL, deckOf, distance, inspectHack, wired } from './wetwire';
 export { HLEVEL, deckOf, connectedUplinkFor } from './wetwire';
 import { $, R, Rpick, Rr, TAU, U, angDiff, clamp, lerp } from './core';
 import { GW, WORLD, barrels, cellOk, openCells, opq, walk } from './world_head';
@@ -107,7 +107,7 @@ export function alertNpc(p, x, z, why) {
   if (p.kind === 'cop') { p.armed = 1; addHeat(7); if (time - (MS.copSaid || -99) > 6) { MS.copSaid = time; say('OFFICER ALERTED // HEAT RISING', 'warn'); } }
   if (p.kind === 'militia' && !p.raider) {
     p.shoutT = 0.8;
-    if (!MS.firstAlert) { MS.firstAlert = time; say(why === 'body' ? 'A GUARD FOUND A BODY' : why === 'light' ? 'SEARCHLIGHT CONTACT' : why === 'heard' ? 'GUARDS HEARD GUNFIRE' : why === 'car' ? 'A GUARD SPOTTED THE VEHICLE' : 'A GUARD SPOTTED THE SQUAD', 'warn'); }
+    if (!MS.firstAlert) { MS.firstAlert = time; say(why === 'uplink' ? 'UPLINK DETECTED' : why === 'body' ? 'A GUARD FOUND A BODY' : why === 'light' ? 'SEARCHLIGHT CONTACT' : why === 'heard' ? 'GUARDS HEARD GUNFIRE' : why === 'car' ? 'A GUARD SPOTTED THE VEHICLE' : 'A GUARD SPOTTED THE SQUAD', 'warn'); }
   }
 }
 export function hurt(p, dmg, src) {
@@ -165,7 +165,7 @@ function kill(p, src) {
     stats.lost++; say('AGENT ' + p.name + (p.captured?' CAPTURED':' FLATLINED'), 'bad'); selected.delete(p); sfx('alarm', p.x, p.z, 0.5);
     // Halden requires a jack. Leave it recoverable when the operator falls.
     for (const id of p.slots) if (id && (WEAPONS[id].kind !== 'jack' || MS.def.id==='halden')) { const am = p.ammo[id] || { mag: 0, res: 0 }; pickups.push({ id, x: p.x + Rr(-0.6, 0.6), z: p.z + Rr(-0.6, 0.6), mag: am.mag, res: am.res, spin: 0 }); }
-    if (p.link) dropLink(p.link, false);
+    if (p.link) dropLink(p.link);
   }
   if (p === target || (MS.vargaP && p === MS.vargaP)) targetDown();
   if (p.kind === 'courier' && !p.escaped) dropCase(p.x, p.z);
@@ -1924,11 +1924,10 @@ export function hackables() {
   }
   return list;
 }
-export function dropLink(u, burned) {
+export function dropLink(u) {
   if (u.agent) { u.agent.link = null; u.agent.linkT = 0; }
   if (hackJob && hackJob.u === u) setHackJob(null);
   u.agent = null;
-  if (burned) u.burn = 40;
   if (MS.wireSource === u) MS.wireSource = null;
 }
 // Preview and dispatch must agree when several agents carry decks.
@@ -1939,12 +1938,11 @@ export function uplinkAgent(u) {
   return cand[0];
 }
 export function orderJack(u) {
-  if (u.burn > 0) { say(u.label + ' IS BURNED // ' + Math.ceil(u.burn) + 'S', 'warn'); return; }
   if (u.agent && !u.agent.dead) { MS.wireSource = u; say(u.label + ' ALREADY CONNECTED', ''); return; }
   if (agents.some(a => !a.dead && a.jackTo === u)) return;
   const a = uplinkAgent(u);
   if (!a) { say('NEED AN AGENT WITH A DECK ON FOOT', 'warn'); return; }
-  if (a.link) dropLink(a.link, false);
+  if (a.link) dropLink(a.link);
   MS.wireSource = u; a.orders = []; a.pickTarget = null; a.jackTo = u; a.linkT = 0; a.path = findPath(a.x, a.z, u.x, u.z); a.ftarget = null; a.fpoint = null;
   say(a.name + ' MOVING TO ' + u.label, ''); sfx('ack', null, null, 1);
 }
@@ -1957,31 +1955,18 @@ export function startHack(n, program: Program = 'run', source = null) {
   sfx('hack', null, null, 0.6);
 }
 
-function huntLink(u) {
+function alertSecurity(u) {
   if (WORLD.kind === 'city' && LEVEL.police !== false) {
     addHeat(12);
     dispatchPolice([u.x, u.z]);
   } else {
-    for (const p of people) if (!p.dead && p.fac === 'corp' && distance(p, u) < 45) alertNpc(p, u.x, u.z, 'trace');
+    for (const p of people) if (!p.dead && p.fac === 'corp' && distance(p, u) < 45) alertNpc(p, u.x, u.z, 'uplink');
   }
-  say('TRACE LOCATED // LEAVE ' + u.label, 'bad');
+  say('SECURITY ALERTED // ' + u.label, 'bad');
 }
 function updateHacking(dt) {
   for (const u of WORLD.uplinks) {
-    if (u.burn > 0) u.burn -= dt;
-    if (u.agent && u.interference) {
-      u.trace+=u.interference;
-      if(hackJob?.u===u) hackJob.peak+=u.interference;
-      u.interference=0;
-      if(u.trace>=TRACE.burn) {
-        const a=u.agent;
-        dropLink(u,true); a.sync=0; a.crash=6; u.trace=60;
-        say('TRACE COMPLETE // '+a.name+' DISCONNECTED','bad');
-      } else if(!u.hunted && u.trace>=TRACE.alert) { u.hunted=true; huntLink(u); }
-    }
-    if (u.agent && (u.agent.dead || u.agent.link !== u)) dropLink(u, false);
-    if (!hackJob || hackJob.u !== u) u.trace = Math.max(0, u.trace - (resDone('ghostDeck') ? 6 : 3) * dt);
-    if (u.trace < TRACE.lock) u.hunted = false;
+    if (u.agent && (u.agent.dead || u.agent.link !== u)) dropLink(u);
   }
   if (!hackJob) return;
   const j = hackJob, v = j.n.ref;
@@ -1991,18 +1976,13 @@ function updateHacking(dt) {
         (MS.caseDropped || MS.courierOut || MS.transfer || j.n.type === 'crane' && MS.spooked)) {
     setHackJob(null); say('SIGNAL LOST // UPLOAD CANCELLED', 'warn'); return;
   }
-  const before = j.u.trace;
   j.t = Math.min(j.dur, j.t + dt);
-  // Integrate only the actual upload interval, including the fractional final frame.
-  j.u.trace = j.peak - (j.dur - j.t) * j.rate;
-  if (before < TRACE.lock && j.u.trace >= TRACE.lock) say('RANGE EXTENSION LOCKED', 'warn');
-  if (!j.u.hunted && j.u.trace >= TRACE.alert) { j.u.hunted = true; huntLink(j.u); }
-  if (j.u.trace >= TRACE.burn) {
-    dropLink(j.u, true); j.a.sync = 0; j.a.crash = 6; j.u.trace = 60;
-    say('TRACE COMPLETE // ' + j.a.name + ' THROWN OUT OF THE NETWORK', 'bad'); sfx('alarm', null, null, 0.5);
-    return;
+  if (j.t >= j.dur) {
+    setHackJob(null);
+    applyHack(j);
+    if (j.detection === 'silent') j.a.gearUsed = true;
+    if (j.detection === 'alert') alertSecurity(j.u);
   }
-  if (j.t >= j.dur) { setHackJob(null); applyHack(j); }
 }
 function applyHack({n, a, cost, program, relaySeconds}) {
   if (n.type==='cam' && program==='signal' && !lure(n)) {

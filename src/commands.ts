@@ -15,7 +15,7 @@ export function fieldTeam() {
   const team = selAlive();
   return team.length > 1 ? team.filter(a => !a.link && !a.jackTo) : team;
 }
-export function freeAgent(a) { a.orders = []; if (a.link) dropLink(a.link, false); a.jackTo = null; a.pickTarget = null; }
+export function freeAgent(a) { a.orders = []; if (a.link) dropLink(a.link); a.jackTo = null; a.pickTarget = null; }
 /* a watchtower drawn under the cursor: test the cursor ray at platform, mid and leg height */
 export function towerUnder(px, py) {
   for (const t of WORLD.towers) for (const y of [t.y + 1.2, t.y * 0.66, t.y * 0.33]) { const g = groundAt(px, py, y); if (Math.abs(g[0] - t.x) < t.half + 0.3 && Math.abs(g[1] - t.z) < t.half + 0.3) return t; }

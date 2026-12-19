@@ -13,6 +13,7 @@ import { say, sayLog } from './sim';
 import { fires, setFires, setScreamT } from './chaos';
 import { SCRIPTS } from './missions';
 import { buildSquadRows } from './hud';
+import { setPause } from './tactical';
 import { startTutorial } from './tutorial';
 
 /* ================================================================ mission state */
@@ -346,8 +347,9 @@ export function restartMission(checkpoint) {
   startMission(checkpoint.def, checkpoint.guided);
 }
 export function startMission(def, guided = false) {
+  setPause(false);
   const checkpoint = { def, guided, company: structuredClone(SAVE) };
-  MS = { def, checkpoint, objs: [], captured: [], ledger: [] };
+  MS = { def, checkpoint, rainDrift: 0, objs: [], captured: [], ledger: [] };
   clearMission();
   loadWorld(def.level, def.weather);
   for (const n of WORLD.nodes) { n.cd = 0; n.patched = 0; }

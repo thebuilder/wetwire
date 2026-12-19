@@ -5,6 +5,12 @@ export default async ({ page, ev, expect, shot }) => {
   const press = key => page.keyboard.press(key);
   const click = id => page.click(id, { timeout: 5000 });
   const roster = () => ev(() => [...document.querySelectorAll('#squad .agent')].map(b => b.offsetHeight).join());
+  await page.waitForFunction(()=>window.__wetwire.missionT>0);
+  expect(await page.isVisible('#bPause:not(.on)') && await page.textContent('#bPause span')==='Pause', 'practice starts live with pause available');
+  await click('#bPause');
+  const frozen = await ev(()=>window.__wetwire.missionT);
+  await page.waitForFunction(()=>window.__wetwire.MS.rainDrift>0);
+  expect(await ev(()=>window.__wetwire.missionT)===frozen && await page.textContent('#bPause span')==='Resume', 'rain drifts while tactical time stops');
   const initial = await roster();
   await press('1');
   expect(initial === await roster(), 'selecting one agent leaves all rows in place');
@@ -44,10 +50,10 @@ export default async ({ page, ev, expect, shot }) => {
   await press('h');
   await press('Escape');
   expect(!await page.isVisible('#missionMenu') && await page.isVisible('#hud.wired #bHack'), 'menu blocks orders and returns to Wetwire');
-  expect(await page.isVisible('#bPause'), 'tactical pause survives menu');
+  expect(await page.isVisible('#bPause.on'), 'tactical pause survives menu');
   await press('h');
   await press('Space');
-  await page.waitForFunction(()=>window.__wetwire.missionT>0);
+  await page.waitForFunction(t=>window.__wetwire.missionT>t,frozen);
   await press('Escape');
   const time=await ev(()=>window.__wetwire.missionT);
   expect(await page.isVisible('#controlGuide .keyGuide') && !await page.isVisible('#controlGuide .touchGuide'), 'Escape shows keyboard and mouse controls on desktop');
@@ -66,7 +72,7 @@ export default async ({ page, ev, expect, shot }) => {
   expect(await page.isVisible('#bRestart') && await ev(()=>window.__wetwire.missionT)===time, 'cancel leaves mission frozen in menu');
   await ev(()=>{const w=window.__wetwire;w.SAVE.avail.push('laser');w.MS.captured.push('laser');w.agents[0].hp=1});
   await click('#bRestart');await click('#confirmAction');
-  expect(await ev(()=>{const w=window.__wetwire;return w.MS.def.id==='courier' && w.agents[0].hp===w.agents[0].maxHp && !w.SAVE.avail.includes('laser')}), 'restart resets health and discards unbanked loot');
+  expect(await ev(()=>{const w=window.__wetwire;return w.MS.def.id==='courier' && !document.querySelector('#bPause.on') && w.agents[0].hp===w.agents[0].maxHp && !w.SAVE.avail.includes('laser')}), 'restart resets health and discards unbanked loot');
   await shot('play');
   await ev(()=>{const w=window.__wetwire;w.setPause(true);w.agents[2].dead=true;w.hudTick()});
   await page.waitForTimeout(1050);

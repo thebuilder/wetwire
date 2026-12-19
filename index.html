@@ -8,6 +8,10 @@
 <meta name="theme-color" content="#071411">
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+<meta name="apple-mobile-web-app-title" content="Wetwire">
+<link rel="apple-touch-icon" href="/apple-touch-icon-120x120.png" sizes="120x120">
+<link rel="apple-touch-icon" href="/apple-touch-icon-152x152.png" sizes="152x152">
+<link rel="apple-touch-icon" href="/apple-touch-icon-167x167.png" sizes="167x167">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
 <link rel="canonical" href="https://wetwire.vercel.app/">
 <meta property="og:type" content="website">
@@ -150,7 +154,6 @@ button:focus-visible,.dose:focus-visible{outline:none;filter:brightness(1.3)}
 .lbtns button{background:var(--plate2);box-shadow:var(--bevel);padding:5px 8px;font-family:var(--f-px);font-size:21px;letter-spacing:0;text-transform:uppercase}
 #fps{color:var(--green)}
 
-#traceNum{color:var(--pink)}
 /* Full-screen terminal. The canvas retains its integer pixel grid. */
 .screen{position:absolute;inset:0;z-index:4;display:flex;background:#000}
 #termS{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
@@ -312,11 +315,6 @@ button:focus-visible,.dose:focus-visible{outline:none;filter:brightness(1.3)}
           <span id="deckPips" aria-hidden="true"></span>
           <span><b id="deckLeft"></b><span id="deckCapacity"></span> <span id="deckUnit"></span></span>
         </div>
-        <div id="traceM" hidden>
-          <div class="row"><span class="lbl">Trace</span><b id="traceNum" class="num">0%</b></div>
-          <div class="bar trace"><i id="traceBar" style="width:0"></i></div>
-        </div>
-        <div id="traceNext"></div>
       </div>
       <div id="log" aria-live="polite"></div>
     </section>
@@ -337,7 +335,7 @@ button:focus-visible,.dose:focus-visible{outline:none;filter:brightness(1.3)}
       <div id="wirePins"></div>
       <div id="wireTip" role="tooltip" hidden>
         <div><span id="wireTipEffect"></span> <b id="wireTipValue"></b></div>
-        <div id="wireTipStats"><span id="wireTipCost"></span><span id="wireTipTrace"></span></div>
+        <div id="wireTipStats"><span id="wireTipCost"></span><span id="wireTipRisk"></span></div>
       </div>
       <section id="wireCard" aria-label="Node actions" hidden>
         <button id="wireLink"><span>Connect</span><small></small></button>
@@ -347,6 +345,7 @@ button:focus-visible,.dose:focus-visible{outline:none;filter:brightness(1.3)}
             <div id="wireNumbers">
               <span id="wireCost"></span>
               <span id="wireTiming"><span id="wireUpload"></span> <b id="wireTime"></b></span>
+              <span id="wireExtra"></span>
               <span id="wireRisk"></span>
             </div>
             <i id="wireProgress"></i>

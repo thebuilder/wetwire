@@ -146,14 +146,8 @@
 #hud.wired #deckPips i { height:16px }
 #deckStock.empty,#wireTipCost.short { color:var(--pink) }
 #hud.wired #contractP .meter:not(#deckM),#hud.wired #contractP .ph,#hud.wired #deckM .bar { display:none }
-#hud.wired #deckM { display:grid; grid-template-columns:auto auto; justify-content:space-between; column-gap:6px }
-#traceNext { grid-column:1/-1; text-align:right; font:17px/1 var(--f-px); color:var(--muted); padding-bottom:2px }
-#hud:not(.wired) #traceNext,#traceNext:empty { display:none }
 #hud.wired #deckM .row { gap:7px; min-height:21px }
-#hud.wired #traceM .lbl { display:inline }
 #hud #log div:nth-child(n+2),#hud.wired #log div:not(.bad,.warn),#hud.wired #deckM:not(.net) { display:none }
-#hud.wired #traceNum { color:var(--amber) }
-#hud.wired #traceM.danger #traceNum { color:var(--pink) }
 #hud #ws2:disabled,#hud #wMed:disabled { display:none }
 #hud #weps { grid-template-columns:repeat(auto-fit,minmax(82px,1fr)) }
 @media (pointer:fine) and (min-width:641px) {
@@ -228,9 +222,9 @@
   content:""; width:7px; height:12px; transform:skewX(-12deg); background:currentColor;
 }
 #wireWorld [data-cells="2"]::before { box-shadow:9px 0 currentColor; margin-right:9px }
-#wireTipTrace { color:var(--amber) }
-#wireTipTrace.danger { color:var(--pink) }
-#wireTipTrace:empty,#wireTipValue:empty { display:none }
+#wireTipRisk { color:var(--teal) }
+#wireTipRisk.danger { color:var(--pink) }
+#wireTipRisk:empty,#wireTipValue:empty { display:none }
 .wirePin[data-side=left] span { left:auto; right:calc(100% + 5px); bottom:auto; transform:none }
 .wirePin[data-side=right] span { left:calc(100% + 5px); bottom:auto; transform:none }
 #wireWorld .wirePin:is(.source,.selected,:hover,:focus-visible) { color:var(--ink); background:var(--pin); border-color:var(--pin) }
@@ -260,8 +254,9 @@
 #wireDuration { margin-left:auto; color:var(--teal); font-size:18px }
 #wireNumbers { font-size:16px; color:var(--muted); margin-top:4px }
 #wireNumbers b { color:#e4fffa; font-weight:400; font-size:18px }
-#wireRisk { color:var(--amber); margin-left:auto; font-size:18px }
-#wireRisk:empty { display:none }
+#wireRisk,#wireExtra { color:var(--teal); margin-left:auto; font-size:18px }
+#wireExtra { color:var(--amber) }
+#wireRisk:empty,#wireExtra:empty { display:none }
 #wireProgress { position:absolute; bottom:2px; left:0; height:3px; background:var(--teal) }
 #wireCard.danger #wireRisk { color:var(--pink) }
 #wireCard.danger #wireExecute { background:var(--pink); border-color:var(--pink) }
@@ -270,7 +265,7 @@
   .wirePin span { font-size:15px; padding:2px 4px }
   #wireEffect { font-size:19px }
   #wireLink small,#wireNumbers { font-size:15px }
-  #wireDuration,#wireNumbers b,#wireRisk { font-size:16px }
+  #wireDuration,#wireNumbers b,#wireRisk,#wireExtra { font-size:16px }
   #wireNumbers { column-gap:7px }
   #wireWorld #wireCost { font-size:17px }
   #wireRack { width:226px }
@@ -292,9 +287,16 @@
   display:none; align-items:center; gap:8px; background:var(--ink); color:var(--teal);
   text-transform:uppercase; border:1px solid var(--line); padding:4px 10px; min-height:32px; pointer-events:auto;
 }
-#missionControls #bPause.on { display:flex }
+#missionControls #bPause { display:flex; justify-content:center }
+#hud #bPause kbd { color:var(--teal); order:1 }
+#bPause span { min-width:6ch; text-align:center }
+#missionControls #bPause::before {
+  content:""; width:3px; height:12px; background:currentColor; box-shadow:5px 0 currentColor; margin-right:5px;
+}
+#missionControls #bPause.on { color:var(--amber); border-color:currentColor; background:#322515 }
 #missionControls #bPause.on::before {
-  content:""; width:3px; height:12px; background:var(--amber); box-shadow:5px 0 var(--amber); margin-right:5px;
+  width:0; height:0; border:6px solid transparent; border-left:9px solid currentColor;
+  border-right:0; margin-right:0; background:none; box-shadow:none;
 }
 @media (pointer:coarse) {
   #missionControls button,#touchZoom button { display:flex; min-height:38px }

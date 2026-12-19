@@ -126,9 +126,6 @@ export function hudTick() {
       $('#deckUnit').textContent = da.charges === 1 ? 'charge' : 'charges';
       $('#deckPips').innerHTML = Array.from({length:max}, (_,i)=>i < da.charges ? '<i class="on"></i>' : '<i></i>').join('');
     }
-    const u = da.link || da.jackTo; const tr = u ? u.trace : 0;
-    $('#traceM').hidden = !hackOn && !u;
-    $('#traceNum').textContent = u ? Math.round(tr) + '%' : '--'; $('#traceBar').style.width = 'calc(' + clamp(tr, 0, 100).toFixed(1) + '% - 2px)';
   }
   const m = Math.floor(missionT / 60), s = Math.floor(missionT % 60); $('#clock').textContent = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
   const sc = squadCenter();
@@ -146,7 +143,7 @@ export function hudTick() {
   let hint = '';
   wireTick();
   if (hackOn) {
-    if (hover?.uplink) hint = hover.uplink.label + (hover.uplink.burn > 0 ? ' / BURNED ' + Math.ceil(hover.uplink.burn) + 'S' : ' / ' + hover.uplink.r + 'M');
+    if (hover?.uplink) hint = hover.uplink.label + ' / ' + hover.uplink.r + 'M';
   } else if (fireMode) hint = 'FIRE MODE // TAP A TARGET';
   else if (WORLD.towers.length && state === 'play') {
     const t = towerUnder(mouse[0], mouse[1]);

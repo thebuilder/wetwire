@@ -108,7 +108,7 @@ function settle(res) {
     }
     if (MS.delivered && stats.shots === 0 && !stats.civ) add('False manifest // silent handoff', 1800);
     if (WORLD.kind === 'compound' && MS.alarm < 2) add('Silent bonus // no alarm', 2500);
-    if (WORLD.kind === 'city' && LEVEL.police !== false && heatPeak < 20) add('Low profile bonus // police never alerted', 3000);
+    if (WORLD.kind === 'city' && LEVEL.police !== false && heatPeak < 20) add('Low profile bonus // heat below 20', 3000);
     if (WORLD.kind === 'city' && LEVEL.police === false && LEVEL.civs !== 0 && stats.civ === 0) add('Clean job // no civilian casualties', 2500);
   }
   if (stats.civ > 0) add('Civilian casualties x' + stats.civ + ' // cleanup', -150 * stats.civ);

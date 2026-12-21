@@ -7,7 +7,8 @@ import { carRoofHeight } from './models';
 import { planCover } from './cover';
 import { keys } from './input';
 import { drawCoverGhosts } from './coverghost';
-import { assignSlots, fieldTeam, moveStarts, pickAgent, pickEntity, pickPickup, vehicleAction, towerUnder, type Order } from './commands';
+import { followerCount, jackNeed } from './sim';
+import { assignSlots, fieldTeam, isJack, moveStarts, pickAgent, pickEntity, pickPickup, vehicleAction, towerUnder, type Order } from './commands';
 import { paused } from './tactical';
 
 const ink = '#031015', mint = '#85fadd', hostile = '#ff8399';
@@ -264,6 +265,12 @@ export function drawIntel(mouse: number[]) {
     // A boarding click takes priority over a move beside a parked car.
     if (icon===cursors.move || (e?.model && icon!==cursors.enter)) drawCoverPreview(mouse);
     return;
+  }
+  if (e.kind && e.kind !== 'turret' && fieldTeam().some(isJack)) {
+    const need = jackNeed(e), n = followerCount();
+    card.info = need === Infinity ? 'Immune' : n < need ? n + '/' + need + ' followers' : '+1 follower';
+    card.status = n >= need ? 'Jack' : 'Locked';
+    card.color = n >= need ? mint : '#ffd181';
   }
   const [x,y] = screen(e,e.fixture ? e.y : (e.elev || 0)+1);
   const hp = Math.ceil(e.hp)+' HP';

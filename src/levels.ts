@@ -484,6 +484,6 @@ defineLevel('campus', {
     { type: 'field', rect: [192, 122, 222, 152] },
     { type: 'parking', rect: [12, 48, 36, 72] },
   ],
-  spots: { start: [119.5, 214], halden: [113, 160] },
+  spots: { start: [106, 207], halden: [113, 160] },
   traffic: 12, civs: 90,
 });

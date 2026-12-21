@@ -33,11 +33,50 @@ function range(n,r,color) {
   line(loop,color,1.5,[6,6]);
   ctx.fillStyle = color + '12'; ctx.fill();
 }
-function stopMark(p, name = '') {
+function stopMark(p, label:string) {
   const [x,y] = point(p,.35), dx=18*DPR, dy=10*DPR;
+  if (x<dx || y<dy || x>SW-dx || y>SH-dy) return;
   const points=[[x-dx,y],[x,y-dy],[x+dx,y],[x,y+dy],[x-dx,y]];
   line(points,ink,6); line(points,gold,2.5);
-  if (name) tag(name,[x,y+dy],gold,-38,SH/DPR<500 ? 58 : 78);
+  ctx.fillStyle = ink; ctx.fill();
+  ctx.fillStyle = gold; ctx.fillRect(x-3*DPR,y-3*DPR,6*DPR,6*DPR);
+  return {x:x/DPR,y:y/DPR,label};
+}
+
+function courierForecast(preview) {
+  if (MS.caseDropped || MS.courierOut || target.wreck) return;
+  const drop = {x:180,z:104};
+  if (MS.transfer) return stopMark(drop,'CASE DROP');
+  const crane = preview?.n.type === 'crane';
+  const hit = preview && !preview.error && intercept(preview);
+  if (preview?.n.type === 'grid' && preview.program !== 'splice')
+    range(preview.n,preview.program === 'signal' ? 13 : GRID_RADIUS,mint);
+  const route = (hit?.path || forecast(7)).map(v=>point(v,.35));
+  const t = REDUCED ? 0 : time;
+  line(route,ink,4);
+  line(route,pink,hit ? 2.4 : 2,[7,6],-t*28);
+  if (!hit) return MS.manifest ? stopMark(drop,'CASE DROP') : null;
+  // Static chevrons keep the direction legible during tactical pause.
+  for (let i=1;i<route.length;i++) {
+    const [x,y]=route[i-1], dx=route[i][0]-x, dy=route[i][1]-y;
+    const length=Math.hypot(dx,dy)/DPR;
+    if (length<54) continue;
+    const ux=dx/length, uy=dy/length;
+    const count=Math.ceil(length/155);
+    for (let k=0;k<count;k++) {
+      const d=(k+.5)*length/count;
+      const px=x+d*ux, py=y+d*uy;
+      ctx.beginPath();
+      ctx.moveTo(px+6*ux,py+6*uy);
+      ctx.lineTo(px-5*ux+6*uy,py-5*uy-6*ux);
+      ctx.lineTo(px-5*ux-6*uy,py-5*uy+6*ux);
+      ctx.closePath();
+      ctx.strokeStyle=ink; ctx.lineWidth=3*DPR; ctx.stroke();
+      ctx.fillStyle=pink; ctx.fill();
+    }
+  }
+  if (!hit.open) return;
+  return crane ? stopMark(drop,'CASE DROP') : stopMark(hit.stop,'STOP HERE');
 }
 export function drawWire(nodes,hover) {
   const j = plan(), n = j?.n, at = n && device(n);
@@ -59,17 +98,10 @@ export function drawWire(nodes,hover) {
       tag('HOLD '+Math.ceil(relay.redUntil-time)+'S',point(relay),pink,48,35);
     }
   }
-  const van = MS.def.id === 'courier' && !MS.courierOut && !MS.caseDropped && !target.wreck && !MS.transfer;
-  if (van) {
-    const path = forecast(7);
-    line(path.map(v=>point(v,.2)),ink,4);
-    line(path.map(v=>point(v,.2)),pink,2,[7,6],-t*28);
-  }
-  if (MS.manifest && !MS.caseDropped) stopMark({x:180,z:104},'CASE DROP');
   if (j) {
     const dest = point(at,n.y);
     const splice = j.program === 'splice';
-    if (splice || n.type === 'grid') range(n,splice ? RELAY_RANGE : j.program === 'signal' ? 13 : GRID_RADIUS,mint);
+    if (splice || n.type === 'grid' && MS.def.id !== 'courier') range(n,splice ? RELAY_RANGE : j.program === 'signal' ? 13 : GRID_RADIUS,mint);
     const [x,y]=dest;
     ctx.strokeStyle=gold; ctx.lineWidth=2*DPR;
     ctx.beginPath(); ctx.arc(x,y,16*DPR,0,TAU); ctx.stroke();
@@ -83,10 +115,7 @@ export function drawWire(nodes,hover) {
       }
     }
 
-    const hit = van && intercept(j);
-    if (hit?.open && !j.error && n.type !== 'crane') stopMark(hit.stop);
-    if (n.type === 'crane' && !MS.manifest) stopMark({x:180,z:104},'CASE DROP');
   }
-  drawNetwork(nodes,hover,j);
+  drawNetwork(nodes,hover,j,courierForecast);
   ctx.restore();
 }

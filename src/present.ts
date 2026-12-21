@@ -355,7 +355,7 @@ export function groundRing(x, z, r, col, dash, y?) {
 }
 export function drawOverlay() {
   ctx.clearRect(0, 0, SW, SH);
-  if (!MS || !MS.def) return;
+  if (!MS || !MS.def || MS.arrival) return;
   placeVehiclePrompt();
   ctx.lineWidth = Math.max(1, Math.round(DPR)); ctx.font = (16 * DPR) + 'px VT323, monospace'; ctx.textBaseline = 'middle';
   const PH = 'rgba(134,250,221,', SG = 'rgba(255,91,130,', AM = 'rgba(255,196,107,';

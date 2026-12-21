@@ -4,7 +4,7 @@ import { groundY } from './layout';
 import { spawnP } from './models';
 import { wireAudio, DPR, PPU, S, findPath, groundAt, nearestNode, nearestOpen, sfx, toScreen } from './engine';
 import { CAR_HALF, MS, agents, cars, driveTo, hackOn, people, pickups, selected, setHackOn, spawnCiv, state, target, time, turrets } from './setup';
-import { addHeat, agentWeapon, boardedInSight, deckOf, dropLink, pathRoundCars, policeArrive, say, startReload } from './sim';
+import { addHeat, agentWeapon, boardedInSight, deckOf, dropLink, jackBlocked, pathRoundCars, policeArrive, say, startReload } from './sim';
 import { planCover } from './cover';
 import { hover, setHover } from './input';
 import { hudSquad } from './hud';
@@ -243,12 +243,29 @@ export function aimAt(px, py) {
   for (const t of WORLD.towers) { const g = groundAt(px, py, t.y + 1); if (Math.abs(g[0] - t.x) < t.half && Math.abs(g[1] - t.z) < t.half) return g; }
   return groundAt(px, py);
 }
-export function cmdAttack(px, py, append = false) {
+// Only a Mind-jack can target a neutral person without explicit Fire.
+export function tapTarget(px: number, py: number) {
+  const e = pickEntity(px, py, Math.max(15, .5 * S * PPU / DPR));
+  if (!e || e.friendly > 0) return false;
+  const enemy = e.fac === 'corp' || (e.fac === 'law' && e.alerted);
+  const vehicle = e.model && (e.driver === 'target' || e.driver === 'corp' ||
+    (e.driver === 'police' && !e.parked) || e.occ?.some(p => p.fac === 'corp'));
+  const team = fieldTeam().filter(a => !a.inCar && !a.link && !a.jackTo);
+  const jack = (e.fac === 'civ' || e.fac === 'law') && team.some(isJack);
+  if (!enemy && !vehicle && !jack) return false;
+  if (!team.some(a => !isJack(a) || e.kind && e.kind !== 'turret')) return false;
+  cmdAttack(px, py, false, e);
+  return true;
+}
+export function cmdAttack(px, py, append = false, e = pickEntity(px, py, 22)) {
   const sel = selAlive().filter((a) => !a.inCar && !a.link && !a.jackTo); if (!sel.length) return;
-  const e = pickEntity(px, py, 22);
   if (e && e.kind !== 'agent' && !(e.fac === 'follower' && sel.every(isJack))) {
-    for (const a of sel) {
-      if (isJack(a) && !e.kind) continue;
+    // A mixed selection gives a persuasion order to the jack carrier only.
+    const jack = e.kind && e.kind !== 'turret' && e.fac !== 'follower' && sel.find(isJack);
+    const blocked = jack && !append && jackBlocked(e);
+    if (blocked) { say(blocked, 'warn'); return; }
+    for (const a of jack ? [jack] : sel) {
+      if (!jack && isJack(a)) continue;
       issue(a, {kind:'attack', point:e, target:e, x:e.x, z:e.z}, append);
     }
   } else {

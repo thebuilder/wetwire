@@ -13,6 +13,7 @@ export const RELAY_RANGE = 42;
 export const RELAY_TTL = 60;
 export const GRID_RADIUS = 26;
 export const MANIFEST_TTL = 30;
+export const LOADING_BAY = { x:187, z:104, halfWidth:5, halfDepth:3 };
 export const deckOf = (a) => a && GEAR[a.gear]?.charges ? GEAR[a.gear] : null;
 export const mobile = (n) => n?.ref?.wreck !== undefined;
 export const device = (n) => mobile(n) ? n.ref : n;
@@ -152,8 +153,9 @@ function roadAhead() {
   return path;
 }
 export function forecast(seconds: number) {
-  const path = roadAhead();
-  let left = seconds * target.cruise;
+  return truncateRoad(roadAhead(),seconds * target.cruise);
+}
+function truncateRoad(path, left:number) {
   for (let i=1;i<path.length;i++) {
     const a=path[i-1], b=path[i], d=distance(a,b);
     if (d > left) {
@@ -166,35 +168,54 @@ export function forecast(seconds: number) {
   return path;
 }
 
-// First intersection of the remaining road and the effect radius once the upload finishes.
+// Distance interval along a lane inside one axis of the crane's loading bay.
+function slab(offset:number, direction:number, halfSize:number) {
+  if (!direction) return Math.abs(offset)<halfSize ? [-Infinity,Infinity] : [Infinity,-Infinity];
+  const center=offset/direction, span=halfSize/Math.abs(direction);
+  return [center-span,center+span];
+}
+
+// First intersection after upload. Keep the route and marker on the same
+// lane, including when the van brakes across a corner.
 export function intercept(j) {
   const {n,program}=j;
   if (program==='splice' || MS.def.id!=='courier' || MS.courierOut || MS.transfer || MS.caseDropped || target.wreck) return null;
   const wait = Math.max(0,j.dur-(j.t||0)), speed = target.cruise;
-  if (device(n)===target) {
-    const road = forecast(wait+speed/40);
-    return {stop:road[road.length-1], eta:wait, open:true};
-  }
   const crane=n.type==='crane', signal=program==='signal';
-  if (!crane && n.type!=='grid') return null;
-  const radius = crane ? 4 : signal ? 13 : GRID_RADIUS;
+  if (!crane && n.type!=='grid' && device(n)!==target) return null;
+  const radius = signal ? 13 : GRID_RADIUS;
   const ttl = crane ? MANIFEST_TTL : signal ? 12 : 25;
   const path = roadAhead();
+  function hit(eta:number) {
+    // Show the van passing through if the effect would expire too early.
+    // The crane parks it immediately. Traffic brakes at 20 m/s².
+    const open=eta < wait+ttl;
+    const beyond=open ? (crane ? 0 : speed*speed/40) : 7*speed;
+    const road=truncateRoad(path,eta*speed+beyond);
+    return {path:road, stop:open ? road[road.length-1] : null, eta, open};
+  }
+  if (device(n)===target) return hit(wait);
   let travelled = 0;
   for (let i=1;i<path.length;i++) {
     const a=path[i-1], b=path[i], d=distance(a,b);
     if (d<.01) continue;
     const dx=(b.x-a.x)/d, dz=(b.z-a.z)/d;
-    const along=(n.x-a.x)*dx+(n.z-a.z)*dz;
-    const across=(n.x-a.x)*dz-(n.z-a.z)*dx;
-    if (Math.abs(across)<=radius) {
+    let entry=Math.max(0,wait*speed-travelled), exit=d;
+    if (crane) {
+      const bay=LOADING_BAY;
+      const [x0,x1]=slab(bay.x-a.x,dx,bay.halfWidth);
+      const [z0,z1]=slab(bay.z-a.z,dz,bay.halfDepth);
+      entry=Math.max(entry,x0,z0);
+      exit=Math.min(exit,x1,z1);
+    } else {
+      const along=(n.x-a.x)*dx+(n.z-a.z)*dz;
+      const across=(n.x-a.x)*dz-(n.z-a.z)*dx;
+      if (Math.abs(across)>=radius) { travelled+=d; continue; }
       const span=Math.sqrt(radius*radius-across*across);
-      const entry=Math.max(0,along-span,wait*speed-travelled);
-      if (entry<=Math.min(d,along+span)) {
-        const eta=(travelled+entry)/speed, brake=entry+speed*speed/40;
-        return {stop:{x:a.x+dx*brake,z:a.z+dz*brake},eta,open:eta<=wait+ttl};
-      }
+      entry=Math.max(entry,along-span);
+      exit=Math.min(exit,along+span);
     }
+    if (entry<exit) return hit((travelled+entry)/speed);
     travelled+=d;
   }
   return null;

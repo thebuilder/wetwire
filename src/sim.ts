@@ -1,4 +1,4 @@
-import { canInvestigate, lureCandidate, jeepUnavailable, type Program, GRID_RADIUS, MANIFEST_TTL, deckOf, distance, inspectHack, wired } from './wetwire';
+import { canInvestigate, lureCandidate, jeepUnavailable, type Program, GRID_RADIUS, MANIFEST_TTL, LOADING_BAY, deckOf, distance, inspectHack, wired } from './wetwire';
 export { HLEVEL, deckOf, connectedUplinkFor } from './wetwire';
 import { $, R, Rpick, Rr, TAU, U, angDiff, clamp, lerp } from './core';
 import { GW, WORLD, barrels, cellOk, openCells, opq, walk } from './world_head';
@@ -17,7 +17,25 @@ import { addNoise } from './tactical';
 
 /* ================================================================ combat helpers */
 export const group = (p) => p.fac === 'player' || p.fac === 'follower' ? 'P' : p.fac === 'law' ? 'L' : p.fac === 'corp' ? 'C' : 'N';
+export function followerCount() {
+  return people.filter(p => !p.dead && p.fac === 'follower').length;
+}
+export function jackNeed(p) {
+  if (p.kind === 'cop') return 2;
+  if (p.kind === 'corp' || p.kind === 'militia') return 6;
+  if (p.kind === 'colonel' || p.kind === 'exec') return Infinity;
+  return 0;
+}
+export function jackBlocked(p) {
+  const need = jackNeed(p);
+  if (!need) return '';
+  if (need === Infinity) return 'IMMUNE TO MIND-JACK';
+  const n = followerCount();
+  return n < need ? 'MIND-JACK // ' + n + '/' + need + ' FOLLOWERS' : '';
+}
 function hostile(a, b) {
+  // Halden's detail is trying to stop the extraction, not kill their VIP.
+  if (a.guard === b && b.sci) return false;
   const ga = group(a), gb = group(b);
   if (ga === gb || ga === 'N' || gb === 'N') return false;
   if ((ga === 'L' && gb === 'C') || (ga === 'C' && gb === 'L')) return false;
@@ -417,6 +435,14 @@ function agentFire(a, tx, tz) {
 function npcFire(p, tx, tz, extra?) {
   const w = WEAPONS[p.weapon];
   if (p.reloadT > 0) return;
+  if (p.guard?.sci && !p.guard.dead) {
+    // Leave room for the muzzle offset and shot spread when she crosses fire.
+    const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz) || 1;
+    const gx = p.guard.x - p.x, gz = p.guard.z - p.z;
+    const along = (gx * dx + gz * dz) / d;
+    const margin = .75 + along * ((w.spread || 0) + (extra || 0));
+    if (along > 0 && along < d && Math.abs(gx * dz - gz * dx) / d < margin) return;
+  }
   if (w.mag && w.mag < 90) { if (p.mag <= 0) { p.reloadT = (w.reload || 1.5) * 1.3; p.mag = w.mag; return; } p.mag--; }
   fire(p, p.weapon, tx, tz, extra);
 }
@@ -647,7 +673,7 @@ function updateAgent(a, dt) {
     else if (a.pickTarget === it) a.pickTarget = null;
   }
   a.cd -= dt * rof;
-  a.armed = agentDrawn(a) && (!a.hold || tgt || a.fpoint && time<a.fpointT || time-a.kickT<.5) ? 1 : 0;
+  a.armed = w?.kind !== 'jack' && agentDrawn(a) && (!a.hold || tgt || a.fpoint && time<a.fpointT || time-a.kickT<.5) ? 1 : 0;
   if (!w) { a.aim = Math.max(0, a.aim - dt * 3); return; }
   const range = (w.range || 8) * (1 + 0.4 * a.dose.per) * d.range;
   if (w.kind === 'jack') {
@@ -657,9 +683,14 @@ function updateAgent(a, dt) {
       if (dd > range) { if (!a.path || !a.path.length || a.repath < time) { a.path = chasePath(a, tgt.x, tgt.z); a.repath = time + 1; } a.jackT = 0; }
       else {
         a.path = null; a.yaw += angDiff(a.yaw, Math.atan2(tgt.x - a.x, tgt.z - a.z)) * Math.min(1, dt * 10); a.aim = 0.6;
-        const need = tgt.kind === 'cop' ? 2 : tgt.kind === 'corp' || tgt.kind === 'militia' ? 6 : tgt.kind === 'colonel' || tgt.kind === 'exec' ? 99 : 0;
-        const fol = people.filter((p) => !p.dead && p.fac === 'follower').length;
-        if (fol < need) { if (!a.needSaid || time - a.needSaid > 4) { say(need > 50 ? 'THE COLONEL IS TOO STRONG-WILLED' : 'MIND-JACK NEEDS ' + need + ' FOLLOWERS FOR THAT TARGET', 'warn'); a.needSaid = time; } a.ftarget = null; }
+        const blocked = jackBlocked(tgt);
+        if (blocked) {
+          if (!a.needSaid || time - a.needSaid > 4) {
+            say(blocked, 'warn');
+            a.needSaid = time;
+          }
+          a.ftarget = null;
+        }
         else if (a.jackT === 0 && a.cell < w.energy) { if (!a.lowSaid || time - a.lowSaid > 3) { say(a.name + ': POWER CELL LOW', 'warn'); a.lowSaid = time; } }
         else {
           if (a.jackT === 0) { a.cell -= w.energy; sfx('mindjack', a.x, a.z, 0.8); }
@@ -703,7 +734,12 @@ function persuade(p) {
     g.cd=Math.max(g.cd,1.3);
   } }
   for (let i = 0; i < 14; i++) spawnP(p.x, 1.7, p.z, Rr(-1.5, 1.5), Rr(0.5, 2.5), Rr(-1.5, 1.5), [0.6, 2.4, 2.0], 0.12, 0.5);
-  say((p.kind === 'civ' ? 'CIVILIAN' : p.kind === 'cop' ? 'OFFICER' : 'GUARD') + ' JACKED // FOLLOWING SQUAD', '');
+  if (p !== target) {
+    const n = followerCount();
+    const police = n < 2 && MS.def.id !== 'halden';
+    if (n < 6) say(n + (police ? '/2 FOLLOWERS TO JACK POLICE' : '/6 FOLLOWERS TO JACK GUARDS'), '');
+    else say(n + (n === 6 ? ' FOLLOWERS // CAN JACK GUARDS' : ' FOLLOWERS'), '');
+  }
 }
 /* walk the sidewalk graph: at a segment end turn the corner (or now and then cross the street) */
 function pedArrive(p, end) {
@@ -824,7 +860,9 @@ function perceive(p, dt) {
     if (a.dead || (c && (passes(c, p.fac) || (c.speed < 1 && !c.hot)))) continue;
     const dx = a.x - p.x, dz = a.z - p.z, d = Math.hypot(dx, dz);
     const drawn = c ? 1 : a.armed;   // an engine is as plain as a drawn gun, and heard from any side
-    if (p.kind === 'cop' && !drawn) continue;
+    // The campus is public. Her detail reacts to visible weapons or the
+    // abduction itself, so quietly turning one escort won't trigger the other.
+    if ((p.kind === 'cop' || p.guard?.sci) && !drawn) continue;
     let range = p.kind === 'cop' ? 14 : (p.thermal || c || a.lit ? 15 : 6.5);
     if (p.elev) range += 6;
     else if (a.crouch>.55 && coverAt(a,p)) range*=.5;
@@ -872,7 +910,7 @@ function updateFollower(p, dt) {
   if (!p.leader || p.leader.dead) p.leader = agents.filter((a) => !a.dead)[0];
   const L = p.leader; if (!L) { p.walk = 0; return; }
   // unarmed followers grab guns lying nearby, as persuaded crowds did in Syndicate
-  if (!p.weapon && !p.grabT) {
+  if (!p.sci && !p.weapon && !p.grabT) {
     const it = pickups.find((q) => q.id !== 'case' && WEAPONS[q.id] && WEAPONS[q.id].kind !== 'jack' && !q.claim && Math.hypot(q.x - p.x, q.z - p.z) < 8);
     if (it) { it.claim = p; p.grab = it; p.path = findPath(p.x, p.z, it.x, it.z); }
     p.grabT = 1;
@@ -1738,7 +1776,8 @@ function dockTransfer() {
   } else if (MS.manifest && MS.manifest <= time) {
     MS.manifest = 0;
     say('MISSED THE VAN', 'warn');
-  } else if (MS.manifest && Math.abs(c.x - 187) < 5 && Math.abs(c.z - 104) < 3 && !c.stall) {
+  } else if (MS.manifest && !c.stall && Math.abs(c.x - LOADING_BAY.x) < LOADING_BAY.halfWidth &&
+    Math.abs(c.z - LOADING_BAY.z) < LOADING_BAY.halfDepth) {
     MS.transfer = time;
     c.parked = true; c.driver = 'none'; c.speed = 0; c.route = null;
     say('CRANE 02 // TRANSFERRING CASE', '');

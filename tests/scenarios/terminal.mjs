@@ -51,6 +51,25 @@ export default async ({ page, ev, shot, expect, log }) => {
   expect((await text()).includes('DEPLOY'), 'then the plate offers deploy');
   await page.keyboard.type('deploy'); await page.keyboard.press('Enter'); await wait(400);
   expect(await ev(() => window.__wetwire.state) === 'play', 'deploy starts the mission');
+  expect(await ev(()=> {
+    const w=window.__wetwire;
+    return w.MS.arrival && w.missionT===0 && w.MS.van.speed>0 && w.agents.every(a=>a.inCar===w.MS.van);
+  }), 'the squad arrives together before the mission clock starts');
+  await shot('arrival');
+  await page.waitForFunction(()=>window.__wetwire.MS.arrival?.t>=1.8);
+  await shot('drop');
+  await page.waitForFunction(()=>window.__wetwire.missionT>0);
+  expect(await ev(()=> {
+    const w=window.__wetwire;
+    return !w.MS.arrival && w.MS.van.z===w.WORLD.van[1] && !w.MS.van.speed &&
+      w.agents.every(a=>!a.inCar && !a.orders?.length && a.z===w.MS.van.z-8);
+  }), 'the drop ends in formation at the extraction van');
+  for (const mod of ['Control','Meta']) {
+    await page.keyboard.press('1');
+    expect(await page.getAttribute('#bAll','aria-pressed')==='false', 'one agent selected');
+    await page.keyboard.press(mod+'+a');
+    expect(await page.getAttribute('#bAll','aria-pressed')==='true' && await ev(()=>!getSelection().toString()),mod+'+A selects squad only');
+  }
   expect(await page.isVisible('#lesson') && await ev(()=>window.__wetwire.missionT>0),'first deployment opens the tutorial live');
   expect(await ev(() => !window.__wetwire.pickups.some(p => p.id === 'launcher')), 'no launcher spawns at the compound');
   expect(await ev(() => document.querySelector('#termS').hidden), 'terminal hides during the mission');

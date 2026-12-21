@@ -3,7 +3,7 @@ import { DPR, SW, SH, toScreen } from './engine';
 import { WORLD } from './world_head';
 import { MS, hackJob, target, time } from './setup';
 import { device, deviceName, mobile, routeTo, wired } from './wetwire';
-import { describePin, networkSource, selectWire } from './wirepanel';
+import { describePin, networkSource, pinPreview, selectWire } from './wirepanel';
 
 // The pins live in the same CSS coordinate system as the game canvas, even
 // when the phone is rotated. Their centers follow the underlying world points.
@@ -58,7 +58,7 @@ function branch(a,b,color:string,active:boolean,bright:boolean,arc=false) {
 
 // Draw just the focused circuit. Other devices keep their small world
 // markers until hovered, so traffic never fills the map with labels.
-export function drawNetwork(nodes, hover, plan) {
+export function drawNetwork(nodes, hover, plan, drawForecast) {
   const source = networkSource(), active = source?.agent, preview = MS.wirePreview;
   const courier = MS.def.id === 'courier', w = SW/DPR, h = SH/DPR;
   const seen = new Set<object>();
@@ -128,6 +128,10 @@ export function drawNetwork(nodes, hover, plan) {
     if (focus===k) focus = null;
     pin.remove(); pins.delete(k);
   }
+  // Use the actual pin (including displaced pins and keyboard focus).
+  // Comparing devices must never replace a selected or uploading program.
+  const peek = !hackJob && focus && items.find(item=>item.key===focus && !item.selected);
+  const estimate = peek && describePin(peek.n,peek.icon==='uplink');
   // Draw each hop from its real parent, including paths via live relays.
   for (const item of items) {
     const {path,location,bright,color,edge,p} = item;
@@ -150,16 +154,18 @@ export function drawNetwork(nodes, hover, plan) {
     if (pin.dataset.side!==side) pin.dataset.side = side;
     pin.style.zIndex = bright ? '3' : icon==='uplink' ? '2' : '1';
   }
+  const stop = courier && drawForecast(estimate || plan || (MS.pendingDevice && pinPreview(MS.pendingDevice).estimate));
   const tip = $('#wireTip');
-  const peek = !hackJob && focus && items.find(item=>item.key===focus && !item.selected);
   if (described !== (peek?.pin || null)) {
     described?.removeAttribute('aria-describedby');
     described = peek?.pin || null;
     described?.setAttribute('aria-describedby',tip.id);
   }
   tip.hidden = !peek;
+  const marker = $('#wireStop');
+  marker.hidden = !stop;
   const anchor = !card.hidden && (preview || plan?.n);
-  if (!anchor && !peek) return;
+  if (!anchor && !peek && !stop) return;
   // Lay out the action first. Hovering another node must never move a button.
   const obstacles = [[objectiveLeft-8,0,w,top-34]];
   if (!compact && w>1050) obstacles.push([0,h-205,205,h]);
@@ -180,8 +186,8 @@ export function drawNetwork(nodes, hover, plan) {
     const to=[clamp(origin[0]/DPR,cx+10,cx+cw-10)*DPR,clamp(origin[1]/DPR,cy,cy+ch)*DPR];
     branch(origin,to,amber,true,false);
   }
+  if (stop) obstacles.push([stop.x-21,stop.y-13,stop.x+21,stop.y+13]);
   if (peek) {
-    describePin(peek.n,peek.icon==='uplink');
     const tw=tip.offsetWidth, th=tip.offsetHeight;
     const x=Math.round(peek.location[0]/DPR), y=Math.round(peek.location[1]/DPR);
     const r=peek.pin.offsetWidth/2;
@@ -191,8 +197,23 @@ export function drawNetwork(nodes, hover, plan) {
       const px=Math.round(sx/DPR), py=Math.round(sy/DPR), pad=pin===peek.pin ? r : r+5;
       return [px-pad,py-pad,px+pad,py+pad];
     });
-    const [left] = placePanel(tip,choices,avoid.concat(obstacles),w,h,tw,th);
+    const [left,up] = placePanel(tip,choices,avoid.concat(obstacles),w,h,tw,th);
     tip.classList.toggle('left',left+tw<=x);
+    obstacles.push([left,up,left+tw,up+th]);
+  }
+  if (stop) {
+    if (marker.textContent!==stop.label) marker.textContent=stop.label;
+    const {x,y}=stop, mw=marker.offsetWidth, mh=marker.offsetHeight;
+    for (const {location:[px,py],icon,p} of items) {
+      obstacles.push([px/DPR-30,py/DPR-44,px/DPR+30,py/DPR+24]);
+      if (icon==='van') obstacles.push([p[0]/DPR-35,p[1]/DPR-25,p[0]/DPR+35,p[1]/DPR+25]);
+    }
+    const places=[[x-mw/2,y-42-mh],[x-mw/2,y+42],
+      [x+34,y-mh-19],[x-mw-34,y-mh-19],[x+34,y+19],[x-mw-34,y+19]];
+    const [left,up]=placePanel(marker,places,obstacles,w,h,mw,mh);
+    const dx=clamp(x,left,left+mw)-x, dy=up+mh/2-y;
+    const edge=1/(Math.abs(dx)/18+Math.abs(dy)/10);
+    if (edge<1) branch([(x+dx*edge)*DPR,(y+dy*edge)*DPR],[(x+dx)*DPR,(y+dy)*DPR],amber,true,false);
   }
 }
 

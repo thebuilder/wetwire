@@ -1,9 +1,10 @@
 import { $, CFG, clamp, glCanvas, portraitPhone } from './core';
 import { AU, DPR, PITCH, PPU, S, SH, SW, camT, camYaw, camYawTo, groundAt, manualView, pinchView, setCamYawTo, setSound, setZoomStop, sfx, toScreen } from './engine';
-import { agents, fireMode, hackOn, lastKey, lastKeyT, selected, setFireMode, setLastKey, setLastKeyT, setSelected, state } from './setup';
+import { endArrival } from './arrival';
+import { MS, agents, fireMode, hackOn, lastKey, lastKeyT, selected, setFireMode, setLastKey, setLastKeyT, setSelected, state } from './setup';
 import { hackables } from './sim';
 import { executeWire, pickWire, selectWire } from './wirepanel';
-import { cmdAttack, cmdMedikit, cmdMove, cmdReload, fieldTeam, cmdPickup, undoOrder, pickAgent, pickEntity, pickPickup, selAlive, setHack, setSlot, toggleDiscipline, toggleCar, vehicleAction, towerUnder } from './commands';
+import { cmdAttack, cmdMedikit, cmdMove, cmdReload, fieldTeam, cmdPickup, undoOrder, pickAgent, pickEntity, pickPickup, selAlive, setHack, setSlot, tapTarget, toggleDiscipline, toggleCar, vehicleAction, towerUnder } from './commands';
 import { hudSquad, toggleLab } from './hud';
 import { missionMenu, openMenu } from './missionmenu';
 import { paused, setPause } from './tactical';
@@ -50,6 +51,7 @@ function startPinch(a: Finger, b: Finger) {
 let pinch: ReturnType<typeof startPinch> | null = null;
 glCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
 function pointerDown(e: PointerEvent) {
+  if (MS?.arrival) { e.preventDefault(); endArrival(); return; }
   if (state !== 'play' && state !== 'won' && state !== 'lost') return;
   // A new primary touch starts with no other fingers down. A Wetwire pin may
   // have kept the last release before canvas capture took effect.
@@ -138,6 +140,7 @@ function pointerUp(e: PointerEvent) {
     return;
   }
   if (p.b !== 0) return;
+  if (p.touch && tapTarget(p.x, p.y)) return;
   const e2 = pickAgent(p.x, p.y, p.touch ? 20 : 9);
   if (e2) { if (!e.shiftKey) selected.clear(); selected.add(e2); sfx('ui', null, null, 0.4, 1.2); hudSquad(); return; }
   const it = pickPickup(p.x, p.y, 14);
@@ -165,6 +168,7 @@ window.addEventListener('pointercancel', cancelPointer, true);
 window.addEventListener('blur', () => { cancelPointers(); fieldPointer = false; keys.clear(); cursor = null; });
 function wheelZoom(e: WheelEvent) {
   e.preventDefault();
+  if (MS?.arrival) return;
   // Pixel deltas include fine trackpad movement. Line/page wheels use detents.
   const steps = e.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? e.deltaY / 100 : Math.sign(e.deltaY);
   if (steps) zoom(clamp(-steps, -1, 1), [e.clientX, e.clientY]);
@@ -201,6 +205,14 @@ function showOptions() {
   openMenu();
 }
 $('#bMenu').onclick = $('#clock').onclick = showOptions;
+// Capture before the terminal handles Enter so the deploy key can't also skip.
+window.addEventListener('keydown', e => {
+  if (!MS?.arrival) return;
+  e.stopImmediatePropagation();
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+  e.preventDefault();
+  endArrival();
+}, true);
 window.addEventListener('keydown', (e) => {
   if (missionMenu.open) return;
   if (e.target && ((e.target as HTMLElement).tagName === 'INPUT' || (e.target as HTMLElement).tagName === 'SELECT')) return;
@@ -209,6 +221,11 @@ window.addEventListener('keydown', (e) => {
   if (k === 'm') { setSound(!AU.on); return; }
   if (k === 'p') { toggleLab(); return; }
   if (state !== 'play') return;
+  if (k === 'a' && (e.metaKey || e.ctrlKey)) {
+    e.preventDefault();
+    if (!e.repeat) selectAll();
+    return;
+  }
   if (k === 'enter' && hackOn && !(e.target instanceof HTMLButtonElement)) { if (!e.repeat) executeWire(); return; }
   if (k === 'escape') {
     e.preventDefault();

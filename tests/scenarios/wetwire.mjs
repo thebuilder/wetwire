@@ -16,7 +16,13 @@ export default async function wetwire({page,ev,shot,expect}) {
     return {link:a?.link.label, charges:a?.charges, van:[w.target.x,w.target.z], out:!!w.MS.courierOut,
       hacks:w.stats.hacks, speed:w.target.speed, delivered:w.MS.delivered, heat:w.heat};
   },seconds);
-  const click = selector => page.click(selector,{timeout:5000});
+  const click = selector => page.click(selector);
+  const predictedStop = () => ev(()=>{
+    const w=window.__wetwire;
+    const hit=w.intercept(w.inspectHack(w.MS.wireNode,w.MS.program));
+    return hit.path.at(-1);
+  });
+  const stoppedNear = (p,state) => Math.hypot(p.x-state.van[0],p.z-state.van[1])<2;
   const capture = async name=>{await page.waitForTimeout(800); await shot(name)};
   const controlPositions = () => ev(() => ['#bPause','#bHack'].map(s=>{
     const r=document.querySelector(s).getBoundingClientRect();
@@ -53,6 +59,8 @@ export default async function wetwire({page,ev,shot,expect}) {
       await page.keyboard.press('Shift+Tab');
       await page.waitForSelector('[data-name="QUAY GRID"][aria-describedby="wireTip"]',{timeout:3000});
       expect(await page.innerText('#wireTipCost')==='1 charge','keyboard focus previews a hack before linking');
+      await capture('approach');
+      expect(!await page.isVisible('#wireStop'),'no stop promised when the van arrives after power returns');
       await click('#wirePins [data-name="PAYPHONE 111"]');
       await page.waitForSelector('#wirePins .source[data-name="PAYPHONE 111"]',{timeout:3000});
       expect(!(await page.isVisible('#wirePins [data-name="CRANE 02"].connected')),'pier phone cannot reach crane');
@@ -112,9 +120,15 @@ export default async function wetwire({page,ev,shot,expect}) {
   let linked=await advance(5);
   for (let i=0; i<10 && Math.hypot(linked.van[0]-187,linked.van[1]-134)>26; i++) linked=await advance(.5);
   await capture('choices');
+  expect(!await page.isVisible('#wireStop'),'no stop marker on the idle network');
   await page.hover('[data-name="QUAY GRID"]');
   await page.waitForSelector('#wireTip',{timeout:3000});
   await capture('hover');
+  expect(await page.isVisible('#wireStop'),'hover previews the stop before selecting a hack');
+  await page.mouse.move(350,200);
+  await page.waitForSelector('#wireStop',{state:'hidden',timeout:3000});
+  await page.hover('[data-name="QUAY GRID"]');
+  await page.waitForSelector('#wireStop',{timeout:3000});
   expect(await page.innerText('#deckLeft')==='3' && await page.getAttribute('#wireTipCost','data-cells')==='1',
     'grid hover shows a one-cell cost alongside three available charges');
   expect(await page.innerText('#wireTipEffect')==='Stop traffic for','grid preview uses sentence case');
@@ -132,8 +146,12 @@ export default async function wetwire({page,ev,shot,expect}) {
   const action = await page.locator('#wireExecute').boundingBox();
   await page.hover('[data-name="CRANE 02"]');
   await page.waitForSelector('#wireTip',{timeout:3000});
+  await capture('compare');
+  expect(await page.innerText('#wireStop')==='CASE DROP','crane preview replaces the grid stop with a case drop');
   const afterHover = await page.locator('#wireExecute').boundingBox();
   expect(action.x===afterHover.x && action.y===afterHover.y,'comparing another node keeps the action still');
+  await page.mouse.move(350,200);
+  await page.waitForSelector('#wireStop:text("STOP HERE")');
   expect(await ev(()=>{
     const box=s=>document.querySelector(s).getBoundingClientRect();
     const node=box('[data-name="QUAY GRID"]'), card=box('#wireCard');
@@ -145,9 +163,12 @@ export default async function wetwire({page,ev,shot,expect}) {
   expect(await page.innerText('#wireCost')==='1 charge' && !await page.isVisible('#wireRisk'),
     'one charge and no redundant in-range message');
   expect(linked.link==='QUAY RD','carrier holds link through group move');
+  const gridStop=await predictedStop();
   await click('#wireExecute');
   const held=await advance(5.5);
+  expect(stoppedNear(gridStop,held),'blackout stops the van at the end of the preview route');
   await capture('blackout');
+  expect(!await page.isVisible('#wireStop'),'stop preview clears when the courier leaves the van');
   expect(held.hacks===1 && held.charges===linked.charges-1 && held.out,'grid cut stops the courier');
   await click('#wireDrop');
   expect(!(await advance(1)).link && !(await page.isVisible('#wirePanel')),'return to squad');
@@ -168,12 +189,13 @@ export default async function wetwire({page,ev,shot,expect}) {
   expect(await page.innerText('#wireCost')==='2 charges' && await page.innerText('#wireDuration')==='30s WINDOW',
     'crane shows the cost and handoff window');
   expect((await page.textContent('#wireExtra')).includes('VAN ~'),'arrival preview');
+  const craneStop=await predictedStop();
   await click('#wireExecute');
   const quiet=await advance(4.1);
   expect(quiet.charges===3 && !quiet.heat,'MK2 silently diverts the case for two charges');
   expect(await page.innerText('#deckLeft')==='3' && await page.innerText('#deckUnit')==='charges' &&
     await page.locator('#deckPips i.on').count()===3,'deck count follows the actual charge spend');
-  await advance(10);
+  expect(stoppedNear(craneStop,await advance(10)),'crane stops the van at the predicted end of the lane');
   await capture('handoff');
   await click('#wireDrop');
   expect((await advance(8)).delivered,'crane delivers case');

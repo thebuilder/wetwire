@@ -4,6 +4,7 @@ import { $, REDUCED, clamp, glCanvas } from './core';
 import { WEATHER } from './world_load';
 import { AU, audioInit, playMusic, setSound, sfx } from './engine';
 import { agentStats, practice, CAP, GEAR, MISSIONS, MOD_COST, MOD_NEED, MOD_ORDER, MOD_TXT, RESEARCH, SAVE, SAVE_FILES, WEAPONS, ammoCost, chargeCost, derive, fileInfo, freshSave, fullAmmo, lookOf, mkRec, openFile, recWeight, refill, resDone, researchUnlocked, saveFile, setSAVE, store } from './campaign';
+import { beginArrival } from './arrival';
 import { startMission, restartMission } from './setup';
 import { openCombatSim } from './combatsim';
 import { hasIntel, intelCost } from './missions';
@@ -261,7 +262,7 @@ function deployBlock() {
 export function deploy() {
   if (deployBlock()) { tStatus(deployBlock(), 'bad'); return; }
   store(); sfx('zap', null, null, 0.6, 0.7); tStatus('DEPLOYING TEAM // CONTRACT ' + planDef.code);
-  $('#termS').hidden = true; startMission(planDef, true); glCanvas.focus();
+  $('#termS').hidden = true; startMission(planDef, true); beginArrival(); glCanvas.focus();
 }
 /* The one next step, always in the same place. */
 function nextStep(): { label: string; id: string; on: (() => void) | null } {
@@ -347,7 +348,7 @@ function drawContracts(t: Term, c: Rect, now: number) {
   meta('WEATHER', WEATHER[m.weather].name.toUpperCase());
   meta('SQUAD', m.max + ' max');
   meta('THREAT', m.threat);
-  const support = { bridge: SAVE.ops?.dock && 'Dock crew on defence', archive: SAVE.ops?.pass && 'Halden’s staff pass', airfield: SAVE.ops?.tap && 'TAP 7 online', cryo: SAVE.ops?.manifest && 'Pod codes recovered' }[m.id];
+  const support = { bridge: SAVE.ops?.dock && '2 allied dock riflemen', archive: SAVE.ops?.pass && 'Halden’s staff pass', airfield: SAVE.ops?.tap && 'TAP 7 online', cryo: SAVE.ops?.manifest && 'Pod codes recovered' }[m.id];
   if (support) meta('ASSET', '*' + support + '*');
   lines.push([], [seg('INTEL', 0.6)]);
   for (const note of hasIntel(m) ? m.intel : m.intel.slice(0, 2)) lines.push(...wrapMark('- ' + note, tw, 0.8, '  '));

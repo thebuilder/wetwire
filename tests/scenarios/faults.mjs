@@ -1,5 +1,14 @@
 // Faults found by playing, kept fixed: Halden's soft-lock with her guards alive, agents jogging on the spot, edge scrolling, the deck pips.
 export default async ({ ev, page, shot, expect, log }) => {
+  // Six followers are a shared threshold, not a cost per escort.
+  const quiet = await ev(() => {
+    const w=window.__wetwire;
+    const hold = {do:'call', fn:()=>{ for (const a of w.agents) a.hold=true; }};
+    const route = w.bot.BOTPLANS.halden.win.phases.filter(p=>p.name!=='lab coat 7');
+    return w.bot.run('halden', {name:'six followers', phases:[hold,...route]}, {seed:1});
+  });
+  expect(quiet.result==='win' && quiet.stats.asset && quiet.stats.jacked===9 && !quiet.stats.shots && quiet.firstAlert==null,
+    'six civilians, both escorts and Halden earn her pass without a shot');
   const halden = await ev(() => {
     const w = window.__wetwire, bot = w.bot, plan = { name: 'jack her', expect: ['win', 'fail'], phases: [{ do: 'jack', name: 'halden', timeout: 60 }, { do: 'extract', name: 'pad', timeout: 150 }] };
     return [1, 2, 3, 4, 5].map((seed) => { const r = bot.run('halden', plan, { seed }); return { seed, result: r.result, t: Math.round(r.t), lost: r.objectives.some((o) => o.id === 'kill' && o.st === 'fail'), stuck: r.stuckPhase }; });

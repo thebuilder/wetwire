@@ -5,6 +5,14 @@ export default async ({ ev, shot, log, expect }) => {
     const r = await ev((id) => {
       const w = window.__wetwire; w.SAVE.agents.forEach((a) => a.deploy = a.alive);
       w.startMission(w.MISSIONS.find((m) => m.id === id));
+      if (id === 'halden') {
+        // Follow the initial camera ray (45° yaw, 30° elevation) from each chest.
+        for (const a of w.agents) for (let d=.25; d<30; d+=.25) {
+          const offset = d / Math.SQRT2;
+          const y = w.groundY(a.x,a.z) + 1 + d * Math.tan(Math.PI/6);
+          if (w.heightAt(a.x+offset,a.z+offset)>y) throw new Error(a.name+' hidden at campus spawn');
+        }
+      }
       for (let i = 0; i < 30 * 8; i++) w.step(1 / 30);
       return { kind: w.WORLD.kind, state: w.state, agents: w.agents.filter((a) => !a.dead).length, civ: w.people.filter((p) => p.kind === 'civ').length, cars: w.cars.length, target: !!w.target };
     }, id);

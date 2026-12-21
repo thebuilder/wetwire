@@ -165,4 +165,4 @@ export function updateChairman(p, dt) {
 }
 
 export const intelCost = (m) => Math.round(m.reward * 0.07 / 100) * 100;
-export const hasIntel = (m) => !!(m.id === 'compound' || SAVE.done[m.id] || (SAVE.intel && SAVE.intel[m.id]));
+export const hasIntel = (m) => !!(m.id === 'compound' || m.id === 'courier' || SAVE.done[m.id] || SAVE.intel?.[m.id]);

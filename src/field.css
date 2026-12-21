@@ -191,6 +191,7 @@
 #hud:not(.wired) #wireWorld { display:none }
 #wireWorld { position:absolute; inset:0; pointer-events:none; font:18px/1 var(--f-px); color:var(--teal) }
 #wirePins { position:absolute; inset:0; isolation:isolate; touch-action:none }
+#wireStop { position:absolute; top:0; left:0; padding:3px 6px; background:#040e11; color:#ffc66a; white-space:nowrap; font-size:17px }
 .wirePin {
   position:absolute; top:-19px; left:-19px; width:38px; height:38px;
   pointer-events:auto; background:#031714; border:1px solid var(--pin);

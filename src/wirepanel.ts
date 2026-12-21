@@ -55,24 +55,30 @@ function detectionLabel(detection: ReturnType<typeof hackEstimate>['detection'])
   return detection === 'alert' ? 'Alerts security' : detection === 'silent' ? 'Silent' : '';
 }
 
-export function describePin(n, hub:boolean) {
+export function pinPreview(n, hub=false) {
   const a = deckAgent();
   const u = hub ? n : (a?.link || a?.jackTo) ? networkSource() : previewUplink(n);
   const runner = u && (u.agent || (a?.jackTo === u ? a : uplinkAgent(u)));
-  let cost = '', cells = 0, short = false, detection = '';
   const program = programs(n)[0];
+  const reachable = u && (hub || routeTo(n,u));
+  const estimate = !hub && reachable && runner ? { n, program, ...hackEstimate(n,program,runner) } : null;
+  return {a, u, runner, program, reachable, estimate};
+}
+
+export function describePin(n, hub:boolean) {
+  const {a,u,runner,program,reachable,estimate} = pinPreview(n,hub);
+  let cost = '', cells = 0, short = false, detection = '';
   const [effect,value] = hoverEffect(n,hub,program);
-  if (!u || !hub && !routeTo(n,u)) cost = 'Out of range';
+  if (!reachable) cost = 'Out of range';
   else if (!runner) cost = a ? 'Exit vehicle' : 'No deck';
   else if (hub) cost = u.agent ? 'Connected' : sentence(runner.name)+' · '+Math.ceil(distance(runner,u))+'m';
   else {
-    const stats = hackEstimate(n,program,runner);
-    if (stats.error) {
-      cost = sentence(stats.error);
-      short = runner.charges < stats.cost;
+    if (estimate.error) {
+      cost = sentence(estimate.error);
+      short = runner.charges < estimate.cost;
     } else {
-      cells = stats.cost;
-      detection = stats.detection;
+      cells = estimate.cost;
+      detection = estimate.detection;
     }
   }
   text($('#wireTipEffect'),effect);
@@ -81,6 +87,7 @@ export function describePin(n, hub:boolean) {
   $('#wireTipCost').classList.toggle('short',short);
   text($('#wireTipRisk'),detectionLabel(detection));
   $('#wireTipRisk').classList.toggle('danger',detection === 'alert');
+  return estimate;
 }
 
 function frameNode(n) {

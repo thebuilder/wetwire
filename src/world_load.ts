@@ -3,7 +3,7 @@ import { Geo, K, MAT, U } from './core';
 import { AB, G, GW, WORLD, blockCells, newWorld, openCells, opq, setG, setWORLD, walk } from './world_head';
 import { DISTRICT, setDISTRICT } from './city_fns';
 import { CX0, CX1, CZ0, CZ1, ROADX } from './world_build';
-import { LEVEL, LEVELS, PEDS, RN, buildLevel, inPlay, setLEVEL, setPEDS, setRN } from './layout';
+import { LEVEL, LEVELS, PEDS, RN, buildLevel, inPlay, roadCorners, setLEVEL, setPEDS, setRN } from './layout';
 import { scene, trainCars } from './models';
 
 /* ================================================================ world loading */
@@ -36,9 +36,10 @@ function buildVecStatic() {
     // curb lines along every street and data pulses running node to node
     for (const e of RN.edges) {
       if (e.kind === 'path') continue;
-      const A = RN.nodes[e.a], Bn = RN.nodes[e.b], d = [Math.cos(e.th), Math.sin(e.th)], n = [-d[1], d[0]], h = e.w / 2;
-      const ta = e.trim[0], tb = e.len - e.trim[1]; if (tb <= ta) continue;
-      for (const o of [h, -h]) gp.push(A.x + d[0] * ta + n[0] * o, 0.02, A.z + d[1] * ta + n[1] * o, A.x + d[0] * tb + n[0] * o, 0.02, A.z + d[1] * tb + n[1] * o);
+      if (e.len <= e.trim[0] + e.trim[1]) continue;
+      const A = RN.nodes[e.a], Bn = RN.nodes[e.b];
+      const [a,b,c,d] = roadCorners(e, 0.02);
+      gp.push(...a, ...b, ...c, ...d);
       if (e.kind !== 'alley') { bp.push(A.x, 0.05, A.z, Bn.x, 0.05, Bn.z); bd.push(0, e.len); }
     }
   } else {

@@ -1,6 +1,6 @@
 import { $, clamp, portraitPhone } from './core';
 import { SAVE, store } from './campaign';
-import { MS, agents, fireMode, hackJob, hackOn, missionT, people, selected, stats, target } from './setup';
+import { MS, agents, hackJob, hackOn, missionT, people, selected, stats, target } from './setup';
 import { paused, setPause } from './tactical';
 import { deckAgent, jeepUnavailable } from './wetwire';
 
@@ -173,7 +173,7 @@ export function tutorialTick() {
   if (paused) {
     // Both replacing a route and appending a waypoint count as a response.
     if (guide.autoPaused && guide.beforeContact && live.every(a => a.orders?.at(-1) === guide.beforeContact.get(a))) {
-      if (touch.matches) return cue(fireMode ? 'Tap a guard to attack.' : 'Use Fire to target a guard.', '#bFire');
+      if (touch.matches) return cue('Tap a guard to attack.');
       return cue('Right-click a guard to attack, or move away.', '#tierName');
     }
     const waypoint = !guide.contact && !touch.matches && live.some(a => a.orders?.length === 1 && a.orders[0].kind === 'move');

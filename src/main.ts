@@ -17,6 +17,7 @@ import './sim';
 import './chaos';
 import './missions';
 import './operations';
+import { advanceArrival } from './arrival';
 import { missionMenu } from './missionmenu';
 import { $, CFG, Geo, R, REDUCED, U, angDiff, clamp, glCanvas, lerp, renderer, rng, rngState, seed, setRngState } from './core';
 import { G, GW, WORLD, barrels, opq, walk } from './world_head';
@@ -41,7 +42,7 @@ import { noiseTick, paused, setPause, tipTick } from './tactical';
 import { tutorialTick } from './tutorial';
 
 import { followLink, pickWire } from './wirepanel';
-import { inspectHack } from './wetwire';
+import { inspectHack, intercept } from './wetwire';
 
 /* ================================================================ frame */
 function step(dt) {
@@ -104,6 +105,11 @@ function frame(now) {
   fpsAcc += (now - (prevFrame || now)) / 1000; prevFrame = now; fpsN++; if (fpsAcc > 0.5) { $('#fps').textContent = Math.round(fpsN / fpsAcc) + ' FPS'; fpsAcc = 0; fpsN = 0; }
   // The modal freezes the viewport and commands as well as simulation.
   if (missionMenu.open) { setTimeScale(0); return; }
+  if (MS?.arrival) {
+    advanceArrival(real);
+    renderFrame();
+    return;
+  }
   // Move the settled network view without changing its return position.
   const focus = hackOn && hackT === 1 ? MS?.wirePan?.view : undefined;
   advanceZoom(rdt, MS?.def?.id === 'courier' ? hackT : 0, zoomPivot, focus);
@@ -163,7 +169,7 @@ setBotHooks(step, renderFrame);
 window.__wetwire = { pixelScale: () => S, pixelsPerMetre: () => PPU, combat: combatApi, bot: botApi, targetPos, AU, SONGS, SFX_SET, playMusic, playSet, setSound, term, termUI, showTerminal, openPage, deploy, openFile, fileInfo, endIntro: skipBoot,
   get GW() { return GW; }, get walk() { return walk; }, get opq() { return opq; }, defineLevel, briefBitmap, findPath, SCAN, rng, ZONES, FILLERS, FEATURES, get G() { return G; },
   seed, rngState, setRngState, R, setFastEnd, setPause, Geo, renderFrame, hudTick, drawScanner, sayLog, get stats() { return stats; }, get turrets() { return turrets; },
-  step, startMission, endMission, mkCarAt, toggleCar, setHack, inspectHack, cmdMove, cmdAttack, setSlot, orderJack, startHack, hackables, explode, toScreen, resize, CFG, camT, MISSIONS, WEAPONS,
+  step, startMission, endMission, mkCarAt, toggleCar, setHack, inspectHack, intercept, cmdMove, cmdAttack, setSlot, orderJack, startHack, hackables, explode, toScreen, resize, CFG, camT, MISSIONS, WEAPONS,
   get SAVE() { return SAVE; }, set SAVE(v) { setSAVE(v); }, get MS() { return MS; }, get WORLD() { return WORLD; }, get time() { return time; }, get missionT() { return missionT; }, get state() { return state; },
   get agents() { return agents; }, get people() { return people; }, get cars() { return cars; }, get pickups() { return pickups; }, get target() { return target; }, get heat() { return heat; }, get hackJob() { return hackJob; },
   WATER_Y, anchor, cable, heightAt, pipeRun, powerLine, setKitStrict, solid, solidAt,

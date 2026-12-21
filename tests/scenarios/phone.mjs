@@ -43,7 +43,15 @@ export default async ({ page, log, expect }) => {
     expect(await ev(() => window.__wetwire.termUI.page) === 'contracts', name + ': tapping a tab opens it');
     await tap('page-squad');
     expect(!await ev(() => window.__wetwire.term.where('suggest-research')), name + ': no first-mission research prompt');
-    await ev(() => { const w = window.__wetwire; w.SAVE.agents.forEach((a) => a.deploy = a.alive); w.seed(1); w.startMission(w.MISSIONS[0], true); }); await p.waitForTimeout(1200);
+    await ev(() => { const w = window.__wetwire; w.SAVE.agents.forEach((a) => a.deploy = a.alive); w.seed(1); });
+    await tap('deploy');
+    expect(await ev(()=>!!window.__wetwire.MS.arrival), name + ': deployment starts the drop');
+    await p.touchscreen.tap(width/2,height/2);
+    await p.waitForTimeout(800);
+    expect(await ev(()=>{
+      const w=window.__wetwire;
+      return !w.MS.arrival && w.missionT>0 && w.agents.every(a=>!a.inCar && !a.orders?.length);
+    }), name + ': skipping the drop issues no orders');
     const checkMoveHint = async () => {
       await p.waitForSelector('#lesson.untargeted:visible');
       expect(await ev(() => {
@@ -220,12 +228,32 @@ export default async ({ page, log, expect }) => {
       const [x,y]=w.toScreen(g.x,w.groundY(g.x,g.z)+1,g.z,[]);
       return {x:x/2,y:y/2,id:g.id};
     });
+    await p.touchscreen.tap(guard.x,guard.y);
+    await p.waitForSelector('#bFire[aria-pressed=false]:not(.on)');
+    expect(await ev(id=>window.__wetwire.agents.every(a=>a.ftarget?.kind==='militia' && a.ftarget.id===id),guard.id), name + ': tapping a guard attacks directly');
+    await p.touchscreen.tap(width/2,height/2+55);
+    expect(await ev(()=>window.__wetwire.agents.every(a=>!a.ftarget && a.orders[0]?.kind==='move')), name + ': next tap moves the squad');
+    await ev(()=>{ const w=window.__wetwire; w.agents[0].slots[1]='jack'; w.setSlot(1); });
+    await p.touchscreen.tap(guard.x,guard.y);
+    expect(await ev(()=>{
+      const w=window.__wetwire;
+      return w.agents.every(a=>!a.ftarget) && w.sayLog.at(-1).msg.includes('0/6 FOLLOWERS');
+    }), name + ': a locked jack explains the requirement without opening fire');
+    await ev(id => { Object.assign(window.__wetwire.people.find(g=>g.id===id),{fac:'civ',kind:'civ'}); },guard.id);
+    await p.touchscreen.tap(guard.x,guard.y);
+    expect(await ev(id=>{
+      const [operator,...others]=window.__wetwire.agents;
+      return operator.ftarget?.id===id && others.every(a=>!a.ftarget);
+    },guard.id), name + ': a civilian tap orders only the jack carrier');
+    await ev(()=>window.__wetwire.setSlot(0));
+    await p.touchscreen.tap(guard.x,guard.y);
+    expect(await ev(()=>window.__wetwire.agents.every(a=>!a.ftarget)), name + ': tapping a civilian never attacks');
     await p.tap('#bFire');
     await p.touchscreen.tap(guard.x,guard.y);
     await p.waitForSelector('#bFire[aria-pressed=false]:not(.on)');
-    expect(await ev(id=>window.__wetwire.agents.every(a=>a.ftarget?.kind==='militia' && a.ftarget.id===id),guard.id), name + ': Fire targets the guard once');
+    expect(await ev(id=>window.__wetwire.agents.every(a=>a.ftarget?.id===id),guard.id), name + ': Fire still targets a neutral once');
     await p.touchscreen.tap(width/2,height/2+55);
-    expect(await ev(()=>window.__wetwire.agents.every(a=>!a.ftarget && a.orders[0]?.kind==='move')), name + ': next tap moves the squad');
+    expect(await ev(()=>window.__wetwire.agents.every(a=>!a.ftarget && a.orders[0]?.kind==='move')), name + ': Fire releases after one shot order');
     await ev(() => window.__wetwire.endMission('win'));
     await p.waitForFunction(() => window.__wetwire.term.where('continue'));
     await tap('continue');
@@ -260,6 +288,8 @@ export default async ({ page, log, expect }) => {
     await p.tap('#wireBack');
     await p.tap('[data-wire="grid"]');
     await p.waitForTimeout(500); await shot('wetwire');
+    expect(await p.isVisible('#wireStop') && await p.innerText('#wireStop')==='STOP HERE' &&
+      await ev(()=>!window.__wetwire.hackJob),name + ': tap previews the stop before committing a charge');
     await p.tap('#wireExecute');
     expect(await ev(()=>window.__wetwire.hackJob?.n.type==='grid'),name + ': touch can start a grid cut');
     await ctx.close();

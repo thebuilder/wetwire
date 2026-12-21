@@ -193,6 +193,33 @@ export function nearestPed(x, z, insideOnly) {
 export function randomPed() { const ins = PEDS.map((g, i) => i).filter((i) => PEDS[i].inside); const i = Rpick(ins); return [i, R() * PEDS[i].len]; }
 
 /* ---------------------------------------------------------------- geometry for roads */
+// Both sides of a bend share the same diagonal cut. Extend the outside
+// curb and shorten the inside one by the same amount along the street.
+export function roadCorners(e, y: number) {
+  const dx = Math.cos(e.th), dz = Math.sin(e.th), half = e.w / 2;
+  const end = (i: number) => {
+    const id = i ? e.b : e.a, node = RN.nodes[id], inward = i ? -1 : 1;
+    const x = node.x + inward * dx * e.trim[i], z = node.z + inward * dz * e.trim[i];
+    let shift = 0;
+    if (node.deg === 2 && e.kind === 'street') {
+      const other = node.edges.find(o => o !== e);
+      if (other.kind === 'street' && other.w === e.w) {
+        const sign = inward * (other.a === id ? -1 : 1);
+        const ux = sign * Math.cos(other.th), uz = sign * Math.sin(other.th);
+        const dot = dx * ux + dz * uz;
+        if (dot >= -1e-6) {
+          const offset = half * (dx * uz - dz * ux) / (1 + dot);
+          const room = edge => edge.len - edge.trim[0] - edge.trim[1];
+          if (2 * Math.abs(offset) < Math.min(room(e), room(other))) shift = -offset;
+        }
+      }
+    }
+    const mx = -dz * half + dx * shift, mz = dx * half + dz * shift;
+    return [[x + mx, y, z + mz], [x - mx, y, z - mz]];
+  };
+  const [a,d] = end(0), [b,c] = end(1);
+  return [a,b,c,d];
+}
 function drawRoads(L) {
   const PA = [K.RROAD, 0, 0, -1], a0 = -LE, ax = RW - LE, az = RH - LE, F = 500;
   coverRects((i) => CTX[i] === C_ROAD, 60, 60, (x0, z0, x1, z1) => G.quad([x0, 0, z1], [x1, 0, z1], [x1, 0, z0], [x0, 0, z0], [0, 1, 0], [1, 1, 1], PA));
@@ -202,8 +229,9 @@ function drawRoads(L) {
     if (e.kind === 'path') continue;
     const A = RN.nodes[e.a], Bn = RN.nodes[e.b], d = [Math.cos(e.th), Math.sin(e.th)], n = [-d[1], d[0]];
     const ta = e.trim[0], tb = e.len - e.trim[1]; if (tb <= ta) continue;
-    const cx = A.x + d[0] * (ta + tb) / 2, cz = A.z + d[1] * (ta + tb) / 2, thr = ((e.th % Math.PI) + Math.PI) % Math.PI, c = -A.x * Math.sin(thr) + A.z * Math.cos(thr);
-    rquad(cx, cz, tb - ta, e.w, e.th, 0.012 + (e.id % 4) * 0.002, [1, 1, 1], [K.RROAD, e.kind === 'alley' ? 0.01 : e.w / 2, c, 2 + thr]);
+    const thr = ((e.th % Math.PI) + Math.PI) % Math.PI, c = -A.x * Math.sin(thr) + A.z * Math.cos(thr);
+    const [p0,p1,p2,p3] = roadCorners(e, 0.012);
+    G.quad(p0,p1,p2,p3, [0,1,0], [1, 1, 1], [K.RROAD, e.kind === 'alley' ? 0.01 : e.w / 2, c, 2 + thr]);
     if (e.kind === 'alley' || AIR[e.kind]) continue;
     for (const [nd, t, s] of [[A, ta, 1], [Bn, tb, -1]]) {
       if ((nd.streets || 0) < 3 || !inPlay(nd.x, nd.z, -10)) continue;

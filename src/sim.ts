@@ -1268,7 +1268,7 @@ function treatGuard(medic,dt) {
     medic.spent=true; medic.crouch=0;
     Object.assign(q,{dead:false,revived:true,deadT:0,reviveUntil:0,hp:q.maxHp*.45,
       weapon:'pistol',mag:13,cd:.65,path:null,auto:null,coverGoal:null,stun:0});
-    alertNpc(q,...squadCenter(),'heard');
+    alertNpc(q,...squadSpot(),'heard');
   }
   return true;
 }
@@ -1296,6 +1296,7 @@ function standDown(p) {
   for (const q of people) if (q.dead && distance(p, q) < 20) q.seen = true;   // they know about these
   if (p.kind === 'cop') { p.armed = 0; startReturn(p); }
   else if (p.walker) startReturn(p);
+  else if (p.elev) p.state = 'post';
   else if (p.goff && !p.guard.dead && p.guard.fac !== 'follower') p.state = 'escort';
   else {
     const home = p.home || [p.x, p.z];
@@ -1327,6 +1328,7 @@ function updateHostile(p, dt, skipColonel?) {
     }
     if (p.guard && p.state === 'escort') {
       const g = p.guard;
+      if (g.inCar && !g.dead && distance(p, g.inCar) > 8) { p.walk = 0; guardIdle(p); return; }   // too late for this ride
       if (g.inCar && !g.dead) { p.inCar = g.inCar; if (!g.inCar.occ.includes(p)) g.inCar.occ.push(p); return; }
       if (g.dead || g.fac === 'follower') { alertNpc(p, g.x, g.z, 'seen'); return; }
       const tx = g.x + p.goff[0], tz = g.z + p.goff[1], d = Math.hypot(tx - p.x, tz - p.z);
@@ -1347,7 +1349,7 @@ function updateHostile(p, dt, skipColonel?) {
   if (p.role==='medic' && treatGuard(p,dt)) return;
   if (p.flank && runFlank(p,dt)) return;
   const range = w.range * (p.elev ? 1.4 : 1);
-  if (p.seenT == null) { p.seenT = time; p.lastKnown ??= MS.contact ? [MS.contact.x, MS.contact.z] : squadCenter(); }
+  if (p.seenT == null) { p.seenT = time; p.lastKnown ??= MS.contact ? [MS.contact.x, MS.contact.z] : squadSpot(); }
   if (p.react <= 0) {
     p.auto = findHostile(p, range); p.react = p.searchT ? .25 : p.kind === 'corp' ? 0.4 : 0.7;
     if (p.searchT && p.auto && !inSearchCone(p, p.auto)) p.auto = null;
@@ -1401,10 +1403,13 @@ function updateHostile(p, dt, skipColonel?) {
   }
   if (!p.path || !p.path.length || p.repath < time) {
     const goal = p.raider ? [54,63] : p.lastKnown;
-    if (!relentless && goal && Math.hypot(goal[0] - p.x, goal[1] - p.z) < 1.5) return startSearch(p);
     if (goal) p.path = findPath(p.x, p.z, goal[0], goal[1]);
+    // The spot itself may be a roof or a wall: as near as the ground allows is there.
+    const end = p.path?.[p.path.length - 1];
+    if (!relentless && (!end || Math.hypot(end.x - p.x, end.z - p.z) < 1.5)) { p.lastKnown = [p.x, p.z]; return startSearch(p); }
     p.repath = time + Rr(1.5, 2.5);
   }
+  if (!relentless && time - p.seenT > 45) return startSearch(p);
   const spd = p.role==='hunter' ? 4.6 : p.role==='heavy' ? 2.45 : p.kind === 'corp' ? 3.9 : 3.3;
   if (followPath(p, spd, dt)) { p.walk = 1; p.phase += dt * spd * 2.8; }
   else if (!relentless) startSearch(p);
@@ -1748,6 +1753,13 @@ export function squadCenter(): [number, number] {
   for (const a of agents) { if (a.dead) continue; x += a.inCar ? a.inCar.x : a.x; z += a.inCar ? a.inCar.z : a.z; n++; }
   return n ? [x / n, z / n] : [camT.x, camT.z];
 }
+/* Where the squad is, for whoever is sent after it: the agent nearest the middle, as the middle of a split squad can be inside a building */
+function squadSpot(): [number, number] {
+  const [x, z] = squadCenter(), live = agents.filter((a) => !a.dead).map((a) => a.inCar || a);
+  if (!live.length) return [x, z];
+  const a = live.reduce((p, q) => Math.hypot(q.x - x, q.z - z) < Math.hypot(p.x - x, p.z - z) ? q : p);
+  return [a.x, a.z];
+}
 export function dispatchPolice(at?) {
   if (!RN || !RN.exits.length) return;
   const sc = at || squadCenter();
@@ -1796,7 +1808,7 @@ export function spookVarga() {
 export function raiseAlarm() {
   if (MS.alarm >= 2) return;
   MS.alarm = 2; sfx('alarm', null, null, 0.8);
-  for (const p of people) if (!p.dead && p.fac === 'corp' && !p.alerted) alertNpc(p, ...squadCenter(), 'alarm');
+  for (const p of people) if (!p.dead && p.fac === 'corp' && !p.alerted) alertNpc(p, ...squadSpot(), 'alarm');
   colonelFlee();
   if (!MS.reinfSent) MS.reinfT = 50;
 }

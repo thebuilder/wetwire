@@ -61,6 +61,7 @@ function guard(x,z,weapon='uzi',opts:any={}) {
 function deploy(x,z,tx,tz,gun='uzi',opts={}) {
   const p=guard(x,z,gun,opts);
   alertNpc(p,tx,tz,'heard');
+  p.sent=true;
   return p;
 }
 function control(x,z,label,action,fx,onHack,duration='') {
@@ -73,8 +74,8 @@ function spotted(dt) {
     c.exposure=c.spot?(c.exposure||0)+dt:0;
     if(c.exposure>.8) return true;
   }
-  // Whoever saw the squad needs a moment to call it in, as at the compound.
-  MS.spotT=people.some(p=>p.fac==='corp' && p.alerted && !p.dead)?(MS.spotT||0)+dt:0;
+  // Whoever saw the squad needs a moment to call it in, as at the compound. A team sent by the script saw nothing yet.
+  MS.spotT=people.some(p=>p.fac==='corp' && p.alerted && !p.sent && !p.dead)?(MS.spotT||0)+dt:0;
   return MS.spotT>2.2;
 }
 SCRIPTS.deadair={

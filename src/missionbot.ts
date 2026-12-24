@@ -365,7 +365,7 @@ export const BOTPLANS: Record<string, Record<string, BotPlan>> = {
       { do: 'extract', name: 'van' },
     ] },
     ignore: { expect: ['fail', 'dead'], phases: [{ do: 'attack', name: 'rush rusk', timeout: 180 }, { do: 'extract', name: 'walk home' }] },
-    truck: { expect: ['fail', 'dead'], worse: ['lost', 'wins'], limit: 300, phases: [
+    truck: { expect: ['fail', 'dead'], limit: 300, phases: [
       { do: 'move', name: 'south gate', at: [113, 150], timeout: 60 }, // no alarm, so what stops it is the vehicle rules
       { do: 'clear', name: 'gate guards', r: 22, timeout: 60 },
       { do: 'enter', name: 'the militia truck', car: () => cars.find((c) => c.model === 'truck' && c.driver !== 'script'), timeout: 120 },

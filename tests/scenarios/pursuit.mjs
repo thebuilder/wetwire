@@ -27,6 +27,25 @@ export default async ({ ev, page, expect, shot }) => {
   expect(hunt.back < 2 && hunt.wary, 'and walks back to the post, warier');
   expect(hunt.nearest > 12, 'without knowing where the squad really is');
 
+  // a split squad's middle can be inside a building, and a tower guard can't walk home
+  await start('compound');
+  const alarm = await ev(() => {
+    const w = window.__wetwire, on = p => p.fac === 'corp' && !p.dead && p.kind === 'militia';
+    w.agents.forEach((a, i) => { a.hold = true; a.hp = a.maxHp = 1e6; [a.x, a.z] = i < 2 ? [48, 60] : [48, 169]; });
+    const roof = w.WORLD.towers.length ? w.people.filter(p => on(p) && p.elev) : [];
+    let spot = null;
+    for (let x = 60; x < 150 && !spot; x++) for (let z = 40; z < 100 && !spot; z++) {
+      let solid = true;
+      for (let i = -3; i <= 3 && solid; i++) for (let j = -3; j <= 3 && solid; j++) solid = !w.walk[(z + j) * w.GW + x + i];
+      if (solid) spot = [x + .5, z + .5];
+    }
+    for (const p of w.people) if (on(p)) w.alertNpc(p, ...spot, 'alarm');
+    for (let i = 0; i < 30 * 100; i++) w.step(1 / 30);
+    const left = w.people.filter(p => on(p) && p.alerted && !p.searchT && w.time - p.seenT > 46);
+    return { spot, stuck: left.length, roof: roof.length, jog: roof.filter(p => !p.dead && !p.alerted && p.walk > .3).length };
+  });
+  expect(alarm.spot && !alarm.stuck && !alarm.jog, 'nobody freezes on a spot they cannot reach ' + JSON.stringify(alarm));
+
   await start('deadair');
   const quiet = await ev(() => {
     const w = window.__wetwire, a = w.agents[0];
@@ -36,6 +55,16 @@ export default async ({ ev, page, expect, shot }) => {
     return [shoot('silenced'), w.stats.shots, shoot('pistol')];
   });
   expect(!quiet[0] && quiet[1] > 0 && quiet[2], 'a silenced shot is not an alarm, a loud one is ' + quiet);
+
+  await start('cryo');
+  expect(await ev(() => {
+    const w = window.__wetwire;
+    for (const p of w.people) if (p.fac === 'corp') p.dead = p.seen = true;
+    for (const c of w.WORLD.cams) c.off = 999;
+    for (const a of w.agents) { a.hold = true; a.x = 16; a.z = 26; }
+    for (let i = 0; i < 30 * 5; i++) w.step(1 / 30);
+    return w.MS.rescued.length === 1 && !w.MS.lockdown;
+  }), 'the team sent after the first rescue does not spoil a silent job');
 
   await start('warrens');
   expect(await ev(() => window.__wetwire.jackBlocked(window.__wetwire.target)) === 'IMMUNE TO MIND-JACK', 'a contract to kill cannot be jacked into a soft lock');

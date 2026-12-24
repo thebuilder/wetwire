@@ -76,7 +76,7 @@ function settle(res) {
   if (res === 'win') {
     const repeat = !!SAVE.done[def.id];
     add(repeat ? 'Contract fee (repeat, half rate)' : 'Contract fee', Math.round(def.reward * (repeat ? 0.5 : 1)));
-    const bonus = (t, v, earned = true) => earned ? add(t, repeat ? v / 2 : v) : rows.push([t.split(' //')[0] + ' // missed', 0]);
+    const bonus = (t, v, earned = true) => earned ? add(t, repeat ? v / 2 : v) : rows.push([t.replace(' //', ' missed //'), 0]);
     const ops = SAVE.ops ??= {};
     const award = (key, text) => {
       if (!ops[key]) { ops[key] = true; MS.asset = text; }
@@ -117,6 +117,8 @@ function settle(res) {
   if (stats.civ > 0) add('Civilian casualties x' + stats.civ + ' // cleanup', -150 * stats.civ);
   if (stats.cops > 0) add('Officers down x' + stats.cops + ' // settlements', -400 * stats.cops);
   const lost = [];
+  const bought: Record<string, number> = {};   // paid-for weapons the squad came with, whoever carries them home
+  for (const { rec: r } of agents) for (const id of r.slots) if (id && !r.loot?.includes(id)) bought[id] = (bought[id] || 0) + 1;
   for (const a of agents) {
     const r = a.rec;
     if (a.dead) {
@@ -143,7 +145,7 @@ function settle(res) {
       }
     }
     // What came off a body has no papers. It works, but nobody buys it back.
-    r.loot = a.slots.filter(id => id && (!r.slots.includes(id) || r.loot?.includes(id)));
+    r.loot = a.slots.filter(id => id && !(bought[id]-- > 0));
     r.slots = a.slots.slice();
     const am: any = {}; for (const id of r.slots) if (id && a.ammo[id]) { const w = WEAPONS[id], mx = w.mag * (w.mags || 1); am[id] = { mag: Math.min(a.ammo[id].mag, w.mag), res: Math.max(0, Math.min(a.ammo[id].res, mx - Math.min(a.ammo[id].mag, w.mag))) }; } r.ammo = am;
     r.charges = a.charges; r.kills += a.kills || 0; r.missions++;

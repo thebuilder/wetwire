@@ -77,7 +77,7 @@ export function drawNetwork(nodes, hover, plan, drawForecast) {
     const key = device(n), p = pos(n);
     const x = p[0]/DPR, y = p[1]/DPR;
     const hub = icon === 'uplink';
-    const important = selected || n === source || path && (icon==='fleet' || icon==='crane' || icon==='van' || icon==='junction' || name==='QUAY GRID');
+    const important = selected || n === source || path && (icon==='fleet' || icon==='crane' || icon==='van' || icon==='junction' || n.action || name==='QUAY GRID');
     if (!important && (x<42 || y<42 || x>w-42 || y>h-85 || (portrait || x>objectiveLeft-28) && y<top)) return;
     // Give the moving target its own callout above the road. Other pins
     // stay on the device unless two touch targets would overlap.

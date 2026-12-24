@@ -185,8 +185,9 @@ function genAirTerminal(x0, z0, x1, z1) {
   solid(x0, 0, z0 + 2, x1, h, z1, col, [K.BLDG, 0, 0.27, 1]); blockCells(x0, z0 + 2, x1, z1);
   G.box(x0, 0.15, z0 + 1.9, x1, h - 1, z0 + 2.02, [0.05, 0.07, 0.1], [K.GLASS, 0, 0, 0]);
   for (let x = x0 + 4; x < x1; x += 4) G.box(x - 0.1, 0.15, z0 + 1.85, x + 0.1, h, z0 + 2.05, col.map((v) => v * 0.8), AB);
-  G.box(x0 - 0.5, h, z0 + 0.5, x1 + 0.5, h + 0.6, z1 + 0.5, col.map((v) => v * 0.7), AB);
-  G.box(x0 - 1, h - 0.6, z0, x1 + 1, h - 0.3, z0 + 2, [0.16, 0.17, 0.19], AB);
+  // the roof cuts away with the walls, or it hides the fight at the door
+  G.box(x0 - 0.5, h, z0 + 0.5, x1 + 0.5, h + 0.6, z1 + 0.5, col.map((v) => v * 0.7), [K.BLDG, 0, 0, 0]);
+  G.box(x0 - 1, h - 0.6, z0, x1 + 1, h - 0.3, z0 + 2, [0.16, 0.17, 0.19], [K.BLDG, 0, 0, 0]);
   G.box(cx - 8, h + 0.6, z0 + 1, cx + 8, h + 2.4, z0 + 1.3, [1, 0.3, 0.55], [K.NEON, 2.6, 0.18, 1]); addLight(cx, h + 1.5, z0 - 1, 16, [1.6, 0.5, 0.85], 'neon');
   G.box(cx - 2.5, 0.15, z0 + 1.8, cx + 2.5, 3.2, z0 + 2.1, [0.6, 0.9, 1], [K.LAMP, 1.6, 0, 0]); addLight(cx, 2.5, z0, 10, [0.6, 0.9, 1.1], 'neon');
   WORLD.corpC = [cx, z0 - 11]; WORLD.door = { x: cx, z: z0 + 2, n: [0, -1] };
@@ -194,8 +195,8 @@ function genAirTerminal(x0, z0, x1, z1) {
 }
 function genCtower(x0, z0, x1, z1) {
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, H = 26;
-  G.box(x0 + 1, 0, z0 + 1, x1 - 1, 4, z1 - 1, [0.2, 0.21, 0.23], AB); blockCells(x0 + 1, z0 + 1, x1 - 1, z1 - 1);
-  G.prism(cx, cz, 4, H, 5, 5, 3.6, 3.6, 8, [0.26, 0.27, 0.3], AB);
+  G.box(x0 + 1, 0, z0 + 1, x1 - 1, 4, z1 - 1, [0.2, 0.21, 0.23], [K.BLDG, 0, 0, 0]); blockCells(x0 + 1, z0 + 1, x1 - 1, z1 - 1);
+  G.prism(cx, cz, 4, H, 5, 5, 3.6, 3.6, 8, [0.26, 0.27, 0.3], [K.BLDG, 0, 0, 0]);
   G.prism(cx, cz, H, H + 3, 7.5, 7.5, 9, 9, 8, [0.06, 0.1, 0.14], [K.GLASS, 0, 0, 0]);
   G.prism(cx, cz, H + 3, H + 3.6, 9.4, 9.4, 7, 7, 8, [0.2, 0.21, 0.23], AB);
   G.box(cx - 0.1, H + 3.6, cz - 0.1, cx + 0.1, H + 7, cz + 0.1, DARK, AB); G.box(cx - 0.25, H + 7, cz - 0.25, cx + 0.25, H + 7.4, cz + 0.25, [1, 0.1, 0.08], [K.NEON, 3, 0.7, 0]);
@@ -241,7 +242,7 @@ FEATURES.runwayLights = () => {
 };
 
 defineLevel('airfield', {
-  uplinks: [{ x: 136, z: 195, label: 'SERVICE BOX', r: 42 }],
+  uplinks: [{ x: 136, z: 195, label: 'SERVICE BOX', r: 42 }, { x: 146, z: 147, label: 'APRON BOX', r: 42 }],
   kind: 'city', name: 'Meridian airfield', style: 'airfield', fill: 'airfield', seed: 80021, bounds: [0, 0, 226, 226], lotMax: 24, core: [120, 120], lampGap: 24, police: false,
   roads: [
     { name: 'Runway 09', pts: [[-90, 40], [316, 40]], w: 28, kind: 'runway' },

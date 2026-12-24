@@ -1,7 +1,7 @@
 import { $ } from './core';
 import { AU, setSound } from './engine';
 import { endMission } from './flow';
-import { MS, restartMission } from './setup';
+import { MS, restartMission, state } from './setup';
 import { setPause } from './tactical';
 
 export const missionMenu: HTMLDialogElement = $('#missionMenu');
@@ -38,6 +38,11 @@ function syncSound() {
   $('#volume').style.setProperty('--level',level + '%');
   $('#bSnd').setAttribute('aria-pressed',String(AU.on));
 }
+// A lost objective offers the restart right where it was lost.
+$('#objs').addEventListener('click', e => {
+  if (e.target.id !== 'bRetry' || state !== 'play') return;
+  restartMission(MS.checkpoint);
+});
 $('#bSnd').onclick = () => {
   setSound(!AU.on);
   syncSound();

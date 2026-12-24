@@ -21,7 +21,6 @@ export let planDef = null, DEBRIEF = null;
 export function setPlanDef(v: typeof planDef) { return planDef = v; }
 export function setDEBRIEF(v: typeof DEBRIEF) { return DEBRIEF = v; }
 /* Kept for callers that change game state: the next frame redraws from it anyway. */
-export function renderPage() {}
 
 const PAGES = ['contracts', 'squad', 'research', 'system'];
 const availablePages = () => researchUnlocked() ? PAGES : ['contracts', 'squad', 'system'];
@@ -469,6 +468,7 @@ function researchLink(id: string): SquadAction {
   return { label: 'RESEARCH ' + next.name.toUpperCase(), project: next.id, on: () => openProject(next) };
 }
 /* What the buy button does for the selected item: a label, and a handler unless it can't be done. */
+const resale = (r, id) => r.loot?.includes(id) ? 0 : Math.floor((WEAPONS[id] || GEAR[id]).cost * 0.5);
 function shopAction(r): SquadAction {
   const it = shopItem(), isW = UI.slotSel < 2, slot = UI.slotSel, id = UI.shopSel, cap = CAP[r.mods.arms];
   const curW = isW ? (r.slots[slot] ? WEAPONS[r.slots[slot]].w : 0) : r.gear ? GEAR[r.gear].w : 0, nw = recWeight(r) - curW + it.w;
@@ -481,7 +481,8 @@ function shopAction(r): SquadAction {
   return { label, on: () => {
     if (isW) {
       const old = r.slots[slot];
-      SAVE.cash -= it.cost; if (old) { SAVE.cash += Math.floor(WEAPONS[old].cost * 0.5); delete r.ammo[old]; }
+      SAVE.cash -= it.cost; if (old) { SAVE.cash += resale(r, old); delete r.ammo[old]; }
+      r.loot = r.loot?.filter(x => x !== old && x !== id);
       r.slots[slot] = id; const fa = fullAmmo(id); if (fa) r.ammo[id] = fa;
     } else { SAVE.cash -= it.cost; if (r.gear) SAVE.cash += Math.floor(GEAR[r.gear].cost * 0.5); r.gear = id; r.charges = it.charges || 0; }
     store(); sfx('door', null, null, 0.5, 1.4); tStatus(r.name + ' // ' + it.name + (isW ? ' IN SLOT ' + (slot + 1) : ' FITTED'));
@@ -492,11 +493,11 @@ function drawGearTab(t: Term, c: Rect, r: any) {
   for (let i = 0; i < 3; i++) listRow(t, { x: c.x, y: c.y, w: c.w, h: 1 }, c.y + i, 'slot' + i, i === slot, (i < 2 ? 'SLOT ' + (i + 1) : 'GEAR  ').padEnd(8) + slotName(r, i), slotSub(r, i), !(i < 2 ? r.slots[i] : r.gear), 0, () => { UI.slotSel = i; UI.shopSel = null; ui(); });
   let y = c.y + 3;
   t.put(c.x + 2, y, 'CARRY', { b: 0.45 }); drawBar(t, c.x + 8, y, Math.min(22, c.w - 44), wt, cap, 0.85, wt >= cap ? 2 : 0); t.put(c.x + 9 + Math.min(22, c.w - 44), y, wt + '/' + cap, { b: 0.7 });
-  const rc = sid ? (slot < 2 ? ammoCost(r, sid) : chargeCost(r)) : 0, sellV = sid ? Math.floor((slot < 2 ? WEAPONS[sid].cost : GEAR[sid].cost) * 0.5) : 0;
+  const rc = sid ? (slot < 2 ? ammoCost(r, sid) : chargeCost(r)) : 0, sellV = sid ? resale(r, sid) : 0;
   let all = 0; for (const a of deployedAlive()) { for (const id of a.slots) if (id) all += ammoCost(a, id); all += chargeCost(a); }
   const acts: Line = [];
   if (sid && rc > 0) acts.push(btn('REFILL ' + fmt(rc), 'refill', SAVE.cash >= rc ? () => { SAVE.cash -= rc; if (slot < 2) refill(r, sid); else r.charges = GEAR[r.gear].charges; store(); ui(0.5); tStatus(r.name + ' // ' + (slot < 2 ? WEAPONS[sid].name + ' REFILLED' : 'DECK RECHARGED')); } : null), seg(' '));
-  if (sid) acts.push(btn('REMOVE' + (sellV ? ' +' + fmt(sellV) : ''), 'sell', () => { SAVE.cash += sellV; if (slot < 2) { delete r.ammo[sid]; r.slots[slot] = null; } else { r.gear = null; r.charges = 0; } store(); ui(0.5); tStatus(r.name + ' // ITEM REMOVED' + (sellV ? ', ' + fmt(sellV) + ' CR BACK' : '')); }), seg(' '));
+  if (sid) acts.push(btn('REMOVE' + (sellV ? ' +' + fmt(sellV) : ''), 'sell', () => { SAVE.cash += sellV; if (slot < 2) { delete r.ammo[sid]; r.loot = r.loot?.filter(x => x !== sid); r.slots[slot] = null; } else { r.gear = null; r.charges = 0; } store(); ui(0.5); tStatus(r.name + ' // ITEM REMOVED' + (sellV ? ', ' + fmt(sellV) + ' CR BACK' : '')); }), seg(' '));
   if (all) acts.push(btn('REFILL TEAM ' + fmt(all), 'refillall', SAVE.cash >= all ? () => {
     for (const a of deployedAlive()) { for (const id of a.slots) if (id) { const k = ammoCost(a, id); if (k && SAVE.cash >= k) { SAVE.cash -= k; refill(a, id); } } const cc = chargeCost(a); if (cc && SAVE.cash >= cc) { SAVE.cash -= cc; a.charges = GEAR[a.gear].charges; } }
     store(); ui(0.6); tStatus('TEAM RESTOCKED');
@@ -673,8 +674,8 @@ function drawResearch(t: Term, c: Rect) {
     }
   }
   const active = RESEARCH.find(p => p.id === lab.active);
-  if (active) {
-    const row = lr.y + lr.h - 2;
+  const row = lr.y + lr.h - 2;
+  if (active && y <= row) {
     t.put(lr.x, row, active.name.toUpperCase(), { b: 0.9, hue: 2 });
     t.right(lr.x + lr.w, row, lab.left + (lab.left === 1 ? ' MISSION LEFT' : ' MISSIONS LEFT'), { b: 0.7 });
     if (active.jobs > 1) drawBar(t, lr.x, row + 1, lr.w, active.jobs - lab.left, active.jobs, 0.85, 2);

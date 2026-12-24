@@ -4,7 +4,7 @@
 // A record per run goes to tests/out/play-<id>-<plan>.jsonl, frames of a filmed run to tests/shots/film/<id>/.
 // Ends with one line per contract, also in tests/out/contracts.json. Only seed 1 of a plan films, of the win plan unless
 // --film names another. Exits 1 if a plan misses its gate, known gap or not: win takes 4 of 5 seeds, ignore and truck lose 4 of 5, ignore also passes if it
-// scores worse than win on a measure it names, anything else takes every seed, and a timeout or an error fails whatever the count says.
+// scores worse than win on a measure it names (truck: on every one), anything else takes every seed, and a timeout or an error fails whatever the count says.
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';
 import { dirname, extname, join } from 'node:path';
@@ -66,7 +66,7 @@ const MEASURE = {
 function gateOf(plan, recs, win) {
   if (recs.some((r) => r.result === 'timeout' || r.result === 'error')) return false;
   const passed = recs.filter((r) => r.pass).length, most = Math.ceil(recs.length * 0.8);
-  if (plan === 'ignore' && recs[0].worse) return !!win && recs[0].worse.some((m) => MEASURE[m](recs, win));
+  if (recs[0].worse) return !!win && recs[0].worse[plan === 'truck' ? 'every' : 'some']((m) => MEASURE[m](recs, win));
   return plan === 'win' || plan === 'ignore' || plan === 'truck' ? passed >= most : passed === recs.length;
 }
 const summary = {}, COLS = ['win', 'lose', 'ignore', 'truck', 'vandal', 'softlock'], GAPS = await page.evaluate(() => window.__wetwire.bot.GAPS);

@@ -61,7 +61,7 @@ export default async ({ev,expect,log})=>{
     r.support=w.MS.deadline===100 && w.WORLD.cams.every(c=>c.off>0);
     w.explode(east.x,east.z,2,100,w.agents[0],false);
     step(.1);
-    r.mixed=west.silent && !east.silent && east.offline && w.people.filter(p=>p.role==='hunter').length===2;
+    r.mixed=west.silent && !east.silent && east.offline && w.people.filter(p=>p.role==='hunter').length===3;
     w.people.filter(p=>p.fac==='corp').forEach(p=>p.dead=true);
     at(w.agents[0],48,22);
     step(3.2);

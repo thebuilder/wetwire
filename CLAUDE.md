@@ -42,11 +42,18 @@ The plan for growing this into a six hour game (story, contracts, progression, d
 | `setup.ts` | mission state and setup, spawning, driving |
 | `sim.ts` | agents, NPC AI, police, combat, hacking, vehicles |
 | `chaos.ts` | fire, explosive barrels, panic; the scanner |
-| `missions.ts` | per-mission scripts (`SCRIPTS[id]`), intel |
+| `missions.ts` | per-mission scripts (`SCRIPTS[id]`) for the first contracts, intel |
+| `operations.ts`, `sites.ts` | the Meridian contracts (deadair, bridge, archive, cryo, severance): their scripts, and their maps |
+| `kessel.ts`, `harbour.ts` | scenery for the compound and the docks |
+| `cover.ts`, `coverghost.ts` | where a squad takes cover for a click, and the ghosts that preview it |
+| `fieldorders.ts` | what a click means here: cursors, order labels, queued orders |
+| `crowd.ts`, `agentmodel.ts`, `personparts.ts` | bodies and clothing for civilians, guards and agents |
+| `wetwire.ts` | the network's rules: decks, uplinks, routes, relays, which devices answer |
+| `wiregraph.ts`, `wirepanel.ts`, `wireview.ts`, `networkshader.ts` | the Wetwire screen: circuits, pins and buttons, the green world |
+| `tutorial.ts`, `arrival.ts`, `missionmenu.ts` | the first contract's lesson, the van arriving, the in-mission menu and restarts |
 | `icons.ts` | generated weapon icon images; never edit by hand |
 | `flow.ts`, `commands.ts`, `input.ts` | mission flow and debrief data, squad orders, mouse and keyboard |
 | `hud.ts`, `tactical.ts` | mission HUD, lab panel; tactical pause, field tips, vision cones |
-| `agentview.ts` | the live camera on each agent in the squad panel, drawn onto the game canvas through holes in the HUD |
 | `pages.ts` | the company terminal: title, file select, login, contracts, squad, research, system, debrief, typed commands |
 | `maps.ts` | contract briefing maps, drawn as vectors into a bitmap with colours in the CRT's channels |
 | `present.ts` | per-frame instance upload and the 2D overlay |
@@ -57,6 +64,13 @@ The plan for growing this into a six hour game (story, contracts, progression, d
 | `terminal/doll.ts` | the agent figure as pixels, built from an `AgentLook` (face, hair, skin, mods) |
 | `terminal/art.ts`, `terminal/logo.ts` | weapon icons to phosphor bitmap; the spinning Kessel logo, shown when logging in |
 | `terminal/wordmark.ts` | the animated WETWIRE wordmark, and its intro: the self-routing circuit board, letter tracing and sparks |
+
+## Guards
+
+An alert is not forever. A guard who sees or hears something hunts the last known spot, and shares it by radio only when the alarm is up
+or the guard is a cop or corp. After losing contact the guard searches (amber cone, "?"), then stands down, returns to the
+post and stays `wary`, spotting faster. Colonel, raiders, bosses and named targets never stand down. All of it is in `sim.ts`:
+`alertNpc`, `startSearch`, `standDown`. Script code that needs a guard to hold ground sets `holdPost`.
 
 ## Publishing
 

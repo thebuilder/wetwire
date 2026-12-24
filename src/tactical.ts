@@ -4,7 +4,7 @@ import { groundY } from './layout';
 import { DPR, sfx, tacticalAudio, toScreen } from './engine';
 import { SAVE, WEAPONS, store } from './campaign';
 import { MS, agents, missionT, people, pickups, state, time, turrets } from './setup';
-import { deckOf, wallDist } from './sim';
+import { deckOf, searchRange, wallDist } from './sim';
 import { selAlive } from './commands';
 import { groundRing, label } from './present';
 
@@ -21,12 +21,12 @@ export function setPause(on) {
 }
 const TIPS = {
   start: 'Click to move. Double-click to run. Shift-click queues an order. Backspace undoes it. Space pauses.',
-  stealth: 'A guard is getting suspicious (?). Guards see much further when you stand in light. Back off into the dark or take them down fast.',
+  stealth: 'A guard is suspicious (?). They see further into the light. Step into the dark.',
   uplink: 'Open Wetwire with H. Click an uplink to see what it reaches.',
-  light: 'You are in a searchlight. Anyone near the beam will spot you. Move out of the light circle.',
-  ammo: 'Ammo is limited per contract. Dead enemies drop weapons: walk over them for ammo, or click one to swap. R reloads.',
-  pickup: 'A dropped weapon glows on the ground. Amber means new tech: carry it home and it is added to your armoury.',
-  extract: 'Target down. Get every surviving agent to the extraction point to finish the contract.',
+  light: 'You are in a searchlight. Move out of the circle.',
+  ammo: 'Low ammo. Walk over a dropped weapon for ammo, or click it to swap.',
+  pickup: 'Click a dropped weapon to swap. Amber is new tech: carry it home to keep it.',
+  extract: 'Get every survivor to the extraction point.',
 };
 let tipEl = null, tipT = 0;
 function tip(id) {
@@ -67,18 +67,21 @@ export function drawCones(PH, SG, AM) {
   }
   const anyArmed = agents.some((a) => !a.dead && a.armed);
   for (const p of people) {
-    if (p.dead || p.inCar || p.alerted || p.stun > 0) continue;
+    if (p.dead || p.inCar || (p.alerted && !p.searchT) || p.stun > 0) continue;
     if (!(p.fac === 'corp' || (p.fac === 'law' && anyArmed))) continue;
     if (p.kind === 'courier' || p.kind === 'exec') continue;
     if (!sel.some((a) => Math.hypot(a.x - p.x, a.z - p.z) < 38)) continue;
     const y = (p.elev || groundY(p.x, p.z)) + 0.08;
-    const far = p.kind === 'cop' ? 14 : 15 + (p.elev ? 6 : 0), near = p.kind === 'cop' ? 14 : 6.5 + (p.elev ? 6 : 0);
-    const susp = p.sus > 0.05;
+    const far = p.searchT ? searchRange(p, true) : p.kind === 'cop' ? 14 : 15 + (p.elev ? 6 : 0);
+    const near = p.searchT ? searchRange(p, false) : p.kind === 'cop' ? 14 : (p.thermal ? 15 : 6.5) + (p.elev ? 6 : 0);
+    const susp = p.searchT || p.sus > 0.05;
+    // The outer ring counts for anyone standing in light, so it closes up when that is one of ours.
+    const lit = far > near && agents.some((a) => !a.dead && !a.inCar && a.lit && Math.hypot(a.x - p.x, a.z - p.z) < far + 5);
     const ray = (a, r) => { const dx = Math.sin(a), dz = Math.cos(a); const d = p.elev ? r : Math.min(r, wallDist(p.x, p.z, dx, dz, r)); return [p.x + dx * d, p.z + dz * d]; };
     const poly = (r) => { const pts = [[p.x, p.z]]; for (let k = -8; k <= 8; k++) pts.push(ray(p.yaw + k / 8 * 1.0, r)); return pts; };
     const path = (pts) => { ctx.beginPath(); pts.forEach(([x, z], i) => { toScreen(x, y, z, s0); if (i) ctx.lineTo(s0[0], s0[1]); else ctx.moveTo(s0[0], s0[1]); }); ctx.closePath(); };
-    path(poly(near)); ctx.fillStyle = susp ? 'rgba(255,196,107,0.16)' : 'rgba(255,91,130,0.09)'; ctx.fill();
-    if (far > near) { path(poly(far)); ctx.setLineDash([3 * DPR, 4 * DPR]); ctx.strokeStyle = susp ? AM + '0.5)' : SG + '0.28)'; ctx.stroke(); ctx.setLineDash([]); }
+    path(poly(near)); ctx.fillStyle = susp ? AM + '0.25)' : SG + '0.17)'; ctx.fill();
+    if (far > near) { path(poly(far)); if (!lit) ctx.setLineDash([3 * DPR, 4 * DPR]); ctx.strokeStyle = (susp ? AM : SG) + (lit ? '0.75)' : '0.3)'); ctx.stroke(); ctx.setLineDash([]); }
   }
   for (const n of noiseRings) { const f = 1 - n.t / 0.7; if (f > 0) groundRing(n.x, n.z, n.r * Math.min(1, n.t / 0.35 + 0.15), PH + (0.55 * f).toFixed(2) + ')', null, 0.15); }
 }

@@ -196,6 +196,18 @@ export function followLink() {
         MS.wirePan ??= { origin:camT.clone(), view, last:camT.clone() };
       }
     }
+    else if (a && !a.link && !a.jackTo && !MS.wirePreview && MS.def.id !== 'compound' && MS.def.id !== 'courier') {
+      // Open on the uplink that reaches the most of this contract from here, with its circuit drawn.
+      const nodes = hackables().filter(n=>!mobile(n));
+      const worth = u => nodes.filter(n=>routeTo(n,u)).reduce((sum,n)=>sum + (n.type==='grid' || n.type==='board' ? .1 : 3),0) - distance(a,u)/20;
+      const hub = WORLD.uplinks.filter(u=>distance(a,u)<100).sort((p,q)=>worth(q)-worth(p))[0];
+      if (hub) {
+        MS.wirePreview = hub;
+        const [sx,sy] = toScreen(hub.x,1.2,hub.z,[]);
+        if (sx<130*DPR || sx>SW-150*DPR || sy<120*DPR || sy>SH-160*DPR)
+          MS.wirePan ??= { origin:camT.clone(), view:camT.clone().set((a.x+hub.x)/2,0,(a.z+hub.z)/2), last:camT.clone() };
+      }
+    }
     wireTick();
   }
   const pan = MS.wirePan;

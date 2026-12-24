@@ -119,6 +119,7 @@ button:focus-visible,.dose:focus-visible{outline:none;filter:brightness(1.3)}
 .obj li.done .m{background:var(--green);box-shadow:inset 0 0 0 2px #000}
 .obj li.hot .m{background:var(--pink);box-shadow:inset 0 0 0 2px #000}
 .obj li .num{font-family:var(--f-px);font-size:21px;color:var(--amber)}
+#bRetry{pointer-events:auto;background:var(--plate2);box-shadow:var(--bevel);padding:4px 8px;font-family:var(--f-px);font-size:21px;text-transform:uppercase}
 .meter{margin:3px;padding:6px 8px 8px;background:var(--plate2);box-shadow:var(--bevel)}
 .meter .row{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}
 .meter .row b{font-family:var(--f-px);font-size:21px;font-weight:400;letter-spacing:0;line-height:1;color:var(--green)}
@@ -241,7 +242,7 @@ button:focus-visible,.dose:focus-visible{outline:none;filter:brightness(1.3)}
   :root{--top:max(6px,env(safe-area-inset-top));--bot:max(6px,env(safe-area-inset-bottom));--l:max(6px,env(safe-area-inset-left));--r:max(6px,env(safe-area-inset-right))}
   #squadP .ph,#contractP .ph,.lbl,#scanW span,#tip,.wn{display:none}
   #deckM:not(.net){display:none}
-  /* one strip of chips and no live views: .view has no box here, so agentview measures nothing and renders nothing */
+  /* one strip of chips */
   #squadP{left:var(--l);top:var(--top);width:min(410px,calc(100% - var(--l) - var(--r) - 238px));border:0;box-shadow:none;pointer-events:none}
   #squad,.weps{pointer-events:auto;border:2px solid #000}
   #squad{grid-template-columns:repeat(4,1fr)}

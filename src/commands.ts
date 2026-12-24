@@ -185,7 +185,7 @@ export function cmdMove(x, z, run, append = false, pointer?: number[]) {
   const starts = moveStarts(sel,append);
   const line = tw ? null : planCover(x,z,starts,sel,pointer);
   const positions: Pick<Order,'x'|'z'|'cover'>[] = line ? line.slots : sel.length===1 ? [point] :
-    [[-.8,-.8],[.8,-.8],[-.8,.8],[.8,.8]].map(([dx,dz])=>({x:x+dx,z:z+dz}));
+    [[-1.2,-1.2],[1.2,-1.2],[-1.2,1.2],[1.2,1.2]].map(([dx,dz])=>({x:x+dx,z:z+dz}));
   if (line) Object.assign(point,line.point);
   const slots = assignSlots(starts,positions);
   sel.forEach((a,i)=>{

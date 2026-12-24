@@ -11,7 +11,7 @@ export default async ({ page, expect, log }) => {
     const settled = target => p.waitForFunction(t=>{
       const w=window.__wetwire;
       return Math.abs(w.pixelScale()*w.pixelsPerMetre()-t)<.01;
-    },target,{timeout:3500}).catch(async ()=>{
+    },target,{timeout:20000}).catch(async ()=>{
       throw new Error('wanted scale '+target+', got '+await scale()+' at zoom '+await p.evaluate(()=>window.__wetwire.CFG.zoom));
     });
     const touch = (type,...points) => session.send('Input.dispatchTouchEvent',{

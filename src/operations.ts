@@ -73,7 +73,9 @@ function spotted(dt) {
     c.exposure=c.spot?(c.exposure||0)+dt:0;
     if(c.exposure>.8) return true;
   }
-  return people.some(p=>p.fac==='corp' && p.alerted && !p.dead);
+  // Whoever saw the squad needs a moment to call it in, as at the compound.
+  MS.spotT=people.some(p=>p.fac==='corp' && p.alerted && !p.dead)?(MS.spotT||0)+dt:0;
+  return MS.spotT>2.2;
 }
 SCRIPTS.deadair={
   setup(){
@@ -84,7 +86,7 @@ SCRIPTS.deadair={
     guard(102,150,'shotgun',{yaw:Math.PI,postYaw:Math.PI});
   },
   update(dt){
-    if (!MS.lockdown && (spotted(dt)||stats.shots>0)) {
+    if (!MS.lockdown && (spotted(dt)||stats.loud>0)) {
       MS.lockdown=true;
       say('LOCKDOWN // BACKDOOR LOST','bad');
       deploy(157,181,148,168);
@@ -140,8 +142,9 @@ SCRIPTS.bridge={
     }
     if(MS.objs[0].st!=='open' || (!MS.running && !operator(54,64))) return;
     MS.running=true;
-    const breached=people.some(p=>p.fac==='corp' && near(p,54,63,4));
-    MS.capture=breached?MS.capture+dt:Math.max(0,MS.capture-dt*2);
+    // An agent at the winch contests it: the ship waits, but it can't be taken from them alive.
+    const breached=people.some(p=>p.fac==='corp' && near(p,54,63,4)), held=breached && operator(54,64,4);
+    MS.capture=held?MS.capture:breached?MS.capture+dt:Math.max(0,MS.capture-dt*2);
     if(MS.capture>=5) {finish(false); return;}
     if(!breached) MS.load+=dt;
     if(MS.wave<3 && MS.load>=MS.wave*14) {
@@ -157,7 +160,7 @@ SCRIPTS.bridge={
       cargo.visible=progress>.78;
       cargo.y=4.7+Math.max(0,1-progress)*38;
     }
-    objective(breached?'Clear winch · '+Math.ceil(5-MS.capture)+'s':'Defend winch · '+loaded+'/4');
+    objective(held?'Clear the winch':breached?'Clear winch · '+Math.ceil(5-MS.capture)+'s':'Defend winch · '+loaded+'/4');
     if(loaded>=4) finish();
   },
 };
@@ -175,13 +178,18 @@ function security(cryo=false) {
     for(const x of [36,60]) guard(x,49,'corprifle',{thermal:true,hp:145,maxHp:145,holdPost:true});
   }
   const posts=[[48,64],[84,63],[39,31],[60,37],[16,20],[80,21]];
-  posts.forEach(([x,z],i)=>guard(x,z,i%3===0?'corprifle':'uzi',{role:i===3?'medic':undefined,thermal:cryo,hp:cryo?100:75}));
+  posts.forEach(([x,z],i)=>guard(x,z,i%3===0?'corprifle':'uzi',{role:i===3?'medic':undefined,thermal:cryo,hp:cryo?95:85}));
+  // The centre vault has a standing team behind its barricade.
+  if(!cryo) for(const [x,gun,role] of [[46,'uzi','heavy'],[50,'corprifle']]) guard(+x,32.4,gun as string,{role,hp:100,holdPost:true});
 }
 function alarm(dt) {
-  if(!MS.lockdown && (spotted(dt)||MS.cases?.[0].carrier)) {
+  if(!MS.lockdown && spotted(dt)) {
     MS.lockdown=true;
     say('SECURITY INBOUND','bad');
-    for(const x of [18,79]) deploy(x,82,48,59,'uzi');
+    for(const x of [18,79]) {
+      deploy(x,82,48,59,'uzi');
+      if(MS.cases) deploy(x,85,48,59,'corprifle',{hp:100});
+    }
   }
 }
 SCRIPTS.archive={
@@ -332,13 +340,14 @@ SCRIPTS.severance={
     });
     device('Siren',48,3,50,WORLD.sirenBulb,'SOUND',()=>lure({x:48,z:50}));
     for (const x of [17,79]) {
-      guard(x,62,'uzi');
-      guard(x+2,43,'pistol');
+      guard(x,62,'uzi',{hp:100});
+      guard(x+2,43,'corprifle',{hp:100});
     }
     guard(41,49,'uzi',{role:'heavy'});
     guard(56,44,'pistol',{role:'medic'});
+    for (const x of [35,61]) guard(x,20.4,'corprifle',{hp:130,holdPost:true});
     guard(32,23,'corprifle',{role:'hunter'});
-    MS.operator=guard(60,22,'corprifle',{role:'operator'});
+    MS.operator=guard(55,25,'corprifle',{role:'operator'});
     if (SAVE.ops?.ECHO) for(const c of WORLD.cams) c.off=999;
     const support=[SAVE.ops?.ECHO && 'Cameras off',SAVE.ops?.KITE && '+25s',SAVE.ops?.MOTH && 'Fast shutdown'].filter(Boolean);
     if(support.length) MS.support=support.join(' · ');
@@ -364,7 +373,7 @@ SCRIPTS.severance={
       setTarget({x:48,z:22,marker:'CORE'});
       // A quiet trip also cuts that court's distress signal.
       for(const feed of MS.feeds) if(!feed.silent)
-        deploy(feed.x<48?8:88,92,48,42,'corprifle',{role:'hunter'});
+        for(const dx of [0,3]) deploy(feed.x<48?8+dx:88-dx,92,48,42,dx?'uzi':'corprifle',{role:'hunter'});
     }
     const seconds=SAVE.ops?.MOTH?3:6;
     MS.shutdown=operator(48,22,3)?MS.shutdown+dt:0;

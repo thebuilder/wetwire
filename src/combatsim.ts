@@ -3,7 +3,7 @@
 // so results sit below what a good player manages: it never uses stealth, hacks, cover or the pause.
 // Opened from the terminal with the `sim` command. From a shell: npm run combat. It never touches the save.
 import { $, K, Rpick, Rr } from './core';
-import { G, blockCells, cellOk } from './world_head';
+import { G, WORLD, blockCells, cellOk } from './world_head';
 import { addLight, solid } from './city_fns';
 import { defineLevel } from './layout';
 import { loadWorld } from './world_load';
@@ -47,11 +47,14 @@ function genArena() {
   const ext = 300;
   G.quad([AX0 - ext, 0, AX1 + ext], [AX1 + ext, 0, AX1 + ext], [AX1 + ext, 0, AX0 - ext], [AX0 - ext, 0, AX0 - ext], [0, 1, 0], [0.42, 0.42, 0.44], [K.DIRT, 0, 0, 0]);
   const wall = (x0: number, z0: number, x1: number, z1: number, h: number) => { solid(x0, 0, z0, x1, h, z1, [0.2, 0.21, 0.24], [K.BASIC, 0, 0, 0]); blockCells(x0, z0, x1, z1, false); };
+  const low = (x0: number, z0: number, x1: number, z1: number) => { solid(x0, 0, z0, x1, 1.1, z1, [0.2, 0.21, 0.24], [K.BASIC, 0, 0, 0]); blockCells(x0, z0, x1, z1, true); WORLD.cover.push({ x0, z0, x1, z1, top: 1.1 }); };
   if (arena.layout === 'cover') {
     // scattered walls, about shoulder high: breaks up lines of fire without funnelling anybody
     for (let z = 76; z < 152; z += 15) for (let x = 72; x < 156; x += 16) {
       const hx = ((x * 7 + z * 13) % 5) - 2, hz = ((x * 11 + z * 3) % 5) - 2, flat = (x + z) % 2 === 0;
-      wall(x + hx, z + hz, x + hx + (flat ? 6 : 1.4), z + hz + (flat ? 1.4 : 6), 1.6);
+      // half of them low enough to shoot over, like the barricades and planters in the levels
+      if ((x * 3 + z) % 4 < 2) low(x + hx, z + hz, x + hx + (flat ? 6 : 1.4), z + hz + (flat ? 1.4 : 6));
+      else wall(x + hx, z + hz, x + hx + (flat ? 6 : 1.4), z + hz + (flat ? 1.4 : 6), 1.6);
     }
   } else if (arena.layout === 'street') {
     // a street with side alleys: long sightlines down the middle, ambushes from the sides
@@ -92,8 +95,8 @@ function spawnEnemy(spec: string, x0: number, z0: number, alert: boolean) {
     }
     turrets.push({ x: tx2, z: tz2, yaw: 0, hp: 160, maxHp: 160, dead: false, friendly: 0, cd: 0, flash: 0, kind: 'turret', alerted: true, fac: 'corp' }); return;
   }
-  if (kind === 'militia') militia(x, z, weapon, o);
-  else if (kind === 'gang') militia(x, z, weapon, { color: Rpick(GANG), rim: [1, 0.55, 0.15], coat: 1, ...o });
+  if (kind === 'militia') militia(x, z, weapon, { tactical: true, ...o });
+  else if (kind === 'gang') militia(x, z, weapon, { tactical: true, color: Rpick(GANG), rim: [1, 0.55, 0.15], coat: 1, ...o });
   else if (kind === 'cop') mkPerson({ kind: 'cop', fac: 'law', x, z, speed: 1.4, hp: 70, maxHp: 70, color: [0.06, 0.09, 0.22], rim: [0.2, 0.45, 1], coat: 1, armed: 1, weapon, mag: w.mag || 12, state: 'post', ...o });
   else mkPerson({ kind: 'corp', fac: 'corp', x, z, hp: 180, maxHp: 180, color: [0.55, 0.55, 0.6], skin: [0.2, 0.2, 0.22], rim: [1, 0.3, 0.55], coat: 2, armed: 1, weapon: 'corprifle', mag: 99, scale: 1.08, state: 'post', ...o });
 }

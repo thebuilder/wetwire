@@ -12,7 +12,6 @@ import { MS, agents, fireMode, hackOn, heat, lastLoud, missionT, people, pickups
 import { addHeat, raiseAlarm, squadCenter } from './sim';
 import { cmdMedikit, cmdReload, selAlive, setHack, setSlot, toggleDiscipline, toggleCar, towerUnder, vehicleAction } from './commands';
 import { hover, mouse, selectAgent, selectAll, zoom } from './input';
-import { renderPage } from './pages';
 import { paused, setPause } from './tactical';
 
 /* ================================================================ HUD */
@@ -280,4 +279,4 @@ $('#lOut').addEventListener('change', (e) => { CFG.outlines = e.target.checked; 
 $('#lCut').addEventListener('change', (e) => { CFG.cut = e.target.checked; });
 $('#dHeat').addEventListener('click', () => { if (state !== 'play') return; if (WORLD.kind === 'city') { addHeat(25); setLastLoud(time); } else raiseAlarm(); });
 $('#dHeal').addEventListener('click', () => { for (const a of agents) if (!a.dead) a.hp = a.maxHp; });
-$('#dCash').addEventListener('click', () => { SAVE.cash += 5000; store(); if (!$('#termS').hidden) renderPage(); });
+$('#dCash').addEventListener('click', () => { SAVE.cash += 5000; store(); });

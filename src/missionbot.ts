@@ -247,7 +247,7 @@ export const NEEDS: Record<string, string[]> = {
   halden: ['jack'],
   varga: ['deck', 'launcher', 'arms1'],
   warrens: ['chest1'],
-  deadair: ['deck'], bridge: ['deck'], archive: ['deck'], cryo: ['deck'], severance: ['deck'],
+  deadair: ['deck'], bridge: ['deck'], archive: ['deck', 'eyes1', 'heart1', 'rifle'], cryo: ['deck'], severance: ['deck'],
   airfield: ['deck'],
 };
 export interface LedgerRow { id: string; bought: string[]; spent: number; low: number; fee: number; cash: number }
@@ -365,7 +365,7 @@ export const BOTPLANS: Record<string, Record<string, BotPlan>> = {
       { do: 'extract', name: 'van' },
     ] },
     ignore: { expect: ['fail', 'dead'], phases: [{ do: 'attack', name: 'rush rusk', timeout: 180 }, { do: 'extract', name: 'walk home' }] },
-    truck: { expect: ['fail', 'dead'], limit: 300, phases: [
+    truck: { expect: ['fail', 'dead'], worse: ['lost', 'wins'], limit: 300, phases: [
       { do: 'move', name: 'south gate', at: [113, 150], timeout: 60 }, // no alarm, so what stops it is the vehicle rules
       { do: 'clear', name: 'gate guards', r: 22, timeout: 60 },
       { do: 'enter', name: 'the militia truck', car: () => cars.find((c) => c.model === 'truck' && c.driver !== 'script'), timeout: 120 },
@@ -450,7 +450,7 @@ export const BOTPLANS: Record<string, Record<string, BotPlan>> = {
     vandal:vandalRun([winch,defend]),
   },
   archive:{
-    win:{phases:[{do:'hack',node:'WEST DOOR',until:()=>WORLD.gates[0].open===1},{do:'unlink'},{do:'move',at:[23,72]},{do:'move',at:[21,45]},{do:'move',at:[80,25],within:3},...getCase,{do:'extract'}]},
+    win:{phases:[{do:'hack',node:'WEST DOOR',until:()=>WORLD.gates[0].open===1},{do:'unlink'},{do:'move',at:[23,72]},{do:'move',at:[21,45]},{do:'move',at:[80,25],within:3},{do:'clear',at:[48,31],r:12},...getCase,{do:'extract'}]},
     ignore:{phases:[...getCase,{do:'extract'}],worse:['lost','wins','asset']},
     lose:{phases:[{do:'holster'},{do:'move',at:[48,57]},{do:'wait',t:120}]},
     vandal:vandalRun(getCase),

@@ -21,9 +21,10 @@ export function followerCount() {
   return people.filter(p => !p.dead && p.fac === 'follower').length;
 }
 export function jackNeed(p) {
+  // A contract to kill can't be walked home. Halden and the courier are worth more alive.
+  if (p.kind === 'colonel' || p.kind === 'exec' || p.kind === 'chairman' || (p === target && MS.def?.id !== 'halden')) return Infinity;
   if (p.kind === 'cop') return 2;
   if (p.kind === 'corp' || p.kind === 'militia') return 6;
-  if (p.kind === 'colonel' || p.kind === 'exec') return Infinity;
   return 0;
 }
 export function jackBlocked(p) {
@@ -102,7 +103,7 @@ export function addHeat(v) { if (WORLD.kind !== 'city') return; setHeat(clamp(he
 function hearShot(src, r, x, z) {
   if (!r) return;
   const g = group(src);
-  if (g === 'P') { setLastLoud(time); stats.shots++; if (src.kind === 'agent' && time - (src.noiseT || -9) > 0.35) { src.noiseT = time; addNoise(x, z, r); } }
+  if (g === 'P') { setLastLoud(time); stats.shots++; if (r > 8) stats.loud++; if (src.kind === 'agent' && time - (src.noiseT || -9) > 0.35) { src.noiseT = time; addNoise(x, z, r); if (r > 8) addHeat(.5); } }
   for (const p of people) {
     if (p.dead) continue;
     const d = Math.hypot(p.x - x, p.z - z); if (d > r) continue;
@@ -116,8 +117,10 @@ function hearShot(src, r, x, z) {
 }
 export function alertNpc(p, x, z, why) {
   if (p.dead || p.fac === 'follower') return;
-  p.lastKnown = [x, z];
+  p.lastKnown = [x, z]; p.seenT = time;
+  if (p.searchT) { p.searchT = 0; p.path = null; }
   if (p.alerted) return;
+  p.home ??= p.check?.home || [p.x, p.z];
   p.check = p.idleAction = null;
   p.alerted = true; p.sus = 1; p.path = null;
   if (p.kind === 'colonel' && !MS.jeepLocked) { colonelFlee(); return; }
@@ -132,7 +135,7 @@ export function hurt(p, dmg, src) {
   if (p.dead) return;
   if (p.kind === 'agent') { dmg *= p.d.armor * (p.hp<p.maxHp/2 && resDone('smart') ? .8 : 1); p.lastHit = time; setLastCombat(time); }
   p.hp -= dmg; p.flash = 0.12;
-  if (src && group(src) === 'P' && (p.fac === 'law' || p.fac === 'corp')) { setLastCombat(time); if (!p.alerted) alertNpc(p, src.x, src.z, 'hit'); }
+  if (src && group(src) === 'P' && (p.fac === 'law' || p.fac === 'corp')) { setLastCombat(time); alertNpc(p, src.x, src.z, 'hit'); }
   if (p.hp <= 0) kill(p, src);
   else if (p.fac === 'civ') { p.state = 'flee'; p.fx = src ? src.x : p.x; p.fz = src ? src.z : p.z; p.t = 8; }
 }
@@ -205,6 +208,9 @@ function targetDown() {
   if (MS.def.id === 'courier') { dropCase(target.x, target.z); return; }
   if (MS.def.id === 'halden') { setObj('kill', 'fail'); U.uPad.value = 1; say('DR. HALDEN IS DEAD // CONTRACT LOST, GET OUT', 'bad'); return; }
   setObj('kill', 'done');
+  // The kill lands: a beat of slow motion, a ring and a low hit.
+  MS.killT = performance.now(); MS.killAt = { x: target.x, z: target.z, t: time };
+  setShake(Math.max(shake, .5)); sfx('explosion', null, null, .5, .45);
   say(MS.def.killMsg || (MS.def.id === 'varga' ? 'EXEC. VARGA ELIMINATED' : 'COLONEL RUSK ELIMINATED'), '');
   say(MS.def.extractMsg || (MS.def.world === 'city' ? 'EXTRACT AT THE NE PLAZA' : 'GET EVERYONE BACK TO THE VAN'), 'warn');
   if (MS.def.world === 'city') U.uPad.value = 1;
@@ -215,7 +221,6 @@ export function damageCar(c, dmg, src, type) {
   c.hp -= dmg; c.flash = 0.1;
   if (src && group(src) === 'P') setLastCombat(time);
   if (c === target) spookVarga();
-  if (c === MS.jeep && target && target.inCar === c && src && group(src) === 'P') {}
   if (c.hp <= 0) destroyCar(c, src);
 }
 /* the blast throws you out of the car and past its fire, away from walls and any other fire */
@@ -672,7 +677,7 @@ function updateAgent(a, dt) {
     if (tryPickup(a, it, a.pickTarget === it)) { pickups.splice(i, 1); if (a.pickTarget === it) a.pickTarget = null; }
     else if (a.pickTarget === it) a.pickTarget = null;
   }
-  a.cd -= dt * rof;
+  a.cd = Math.max(-dt, a.cd - dt * rof);   // the overshoot carries into the next shot, so the rate doesn't follow the frame rate
   a.armed = w?.kind !== 'jack' && agentDrawn(a) && (!a.hold || tgt || a.fpoint && time<a.fpointT || time-a.kickT<.5) ? 1 : 0;
   if (!w) { a.aim = Math.max(0, a.aim - dt * 3); return; }
   const range = (w.range || 8) * (1 + 0.4 * a.dose.per) * d.range;
@@ -683,7 +688,7 @@ function updateAgent(a, dt) {
       if (dd > range) { if (!a.path || !a.path.length || a.repath < time) { a.path = chasePath(a, tgt.x, tgt.z); a.repath = time + 1; } a.jackT = 0; }
       else {
         a.path = null; a.yaw += angDiff(a.yaw, Math.atan2(tgt.x - a.x, tgt.z - a.z)) * Math.min(1, dt * 10); a.aim = 0.6;
-        const blocked = jackBlocked(tgt);
+        const blocked = jackBlocked(tgt), cost = tgt.kind === 'civ' ? w.energy / 2 : w.energy;
         if (blocked) {
           if (!a.needSaid || time - a.needSaid > 4) {
             say(blocked, 'warn');
@@ -691,9 +696,9 @@ function updateAgent(a, dt) {
           }
           a.ftarget = null;
         }
-        else if (a.jackT === 0 && a.cell < w.energy) { if (!a.lowSaid || time - a.lowSaid > 3) { say(a.name + ': POWER CELL LOW', 'warn'); a.lowSaid = time; } }
+        else if (a.jackT === 0 && a.cell < cost) { if (!a.lowSaid || time - a.lowSaid > 3) { say(a.name + ': POWER CELL LOW', 'warn'); a.lowSaid = time; } }
         else {
-          if (a.jackT === 0) { a.cell -= w.energy; sfx('mindjack', a.x, a.z, 0.8); }
+          if (a.jackT === 0) { a.cell -= cost; sfx('mindjack', a.x, a.z, 0.8); }
           a.jackT += dt * (1 + a.dose.int) * d.hack;
           beams.push([a, tgt]); tgt.stun = Math.max(tgt.stun, 0.2);
           if (a.jackT >= w.chan * (tgt.kind === 'civ' ? 1 : 2.2)) { persuade(tgt); a.jackT = 0; a.ftarget = null; }
@@ -703,24 +708,28 @@ function updateAgent(a, dt) {
     return;
   }
   a.react -= dt;
+  // Under fire from further out than the weapon likes, they shoot back anyway.
+  const outranged = time - (a.lastHit ?? -9) < 3 && (w.kind === 'bullet' || w.kind === 'beam'), span = outranged ? reach(w, range) : range;
   if (!tgt && a.fpoint && time < a.fpointT) {
     a.yaw = Math.atan2(a.fpoint[0] - a.x, a.fpoint[1] - a.z); a.aim = 1;
-    if (a.cd <= 0) { if (agentFire(a, a.fpoint[0], a.fpoint[1])) a.cd = 1 / w.rof; if (w.kind === 'rocket') a.fpoint = null; }
+    if (a.cd <= 0) { if (agentFire(a, a.fpoint[0], a.fpoint[1])) a.cd += 1 / w.rof; if (w.kind === 'rocket') a.fpoint = null; }
     return;
   }
   // still walking to a far target: keep going, and fire at anyone in reach on the way. A rocket waits for the target, and a sentry isn't worth stopping the noise for.
   const far = tgt && (Math.hypot(tgt.x - a.x, tgt.z - a.z) > range || !hasLOS(a, tgt));
   if (far && (!a.path || !a.path.length || a.repath < time)) { a.path = chasePath(a, tgt.x, tgt.z); a.repath = time + 1; a.run = true; }
   if (a.hold || id==='emp') a.auto = null;
-  if (!a.hold && id!=='emp' && (!tgt || far) && a.react <= 0) { a.auto = w.kind === 'rocket' && far ? null : findHostile(a, range, far); a.react = 0.55 * (1 - 0.8 * a.dose.int) * d.react; }
+  if (!a.hold && id!=='emp' && (!tgt || far) && a.react <= 0) { a.auto = w.kind === 'rocket' && far ? null : findHostile(a, range, far) || (outranged ? findHostile(a, span, true) : null); a.react = 0.55 * (1 - 0.8 * a.dose.int) * d.react; }
   if ((!tgt || far) && a.auto && (a.auto.dead || a.auto.wreck)) a.auto = null;
+  // Nobody fires a rocket at their own feet, or the squad's, unless told to.
+  if (id === 'launcher' && a.auto && (!tgt || far) && agents.some(o => !o.dead && distance(o, a.auto) < w.radius)) a.auto = null;
   const T = far ? a.auto : tgt || a.auto;
   if (T) {
     const dd = Math.hypot(T.x - a.x, T.z - a.z);
-    if (dd > range) { a.aim = Math.max(0, a.aim - dt * 3); a.auto = null; return; }
+    if (dd > (T === tgt ? range : span)) { a.aim = Math.max(0, a.aim - dt * 3); a.auto = null; return; }
     if (tgt && !far && a.path && a.path.length) a.path = null;
     a.yaw = Math.atan2(T.x - a.x, T.z - a.z); a.aim = 1;
-    if (a.cd <= 0 && hasLOS(a, T)) { if (agentFire(a, T.x, T.z)) { if(id==='emp') a.ftarget=null; a.cd = (a.run && a.path && a.path.length ? 1.5 : 1) / w.rof; setLastCombat(time); } }
+    if (a.cd <= 0 && hasLOS(a, T)) { if (agentFire(a, T.x, T.z)) { if(id==='emp') a.ftarget=null; a.cd += (a.run && a.path && a.path.length ? 1.5 : 1) / w.rof; setLastCombat(time); } }
   } else a.aim = Math.max(0, a.aim - dt * 2);
 }
 function persuade(p) {
@@ -778,7 +787,7 @@ function updateCivLike(p, dt) {
     p.walk = 1.3; p.phase += dt * 4.3 * 2.4;
     if (p.t <= 0) startReturn(p);
   } else if (p.state === 'return') {
-    if (!followPath(p, p.speed * 1.3, dt) || time > p.t) { p.seg = p.rseg; p.s = p.rs; p.lat = 0; p.state = p.kind === 'cop' ? 'patrol' : 'walk'; }
+    if (!followPath(p, p.speed * 1.3, dt) || time > p.t) { p.seg = p.rseg; p.s = p.rs; p.lat = 0; p.state = p.kind === 'cop' || p.walker ? 'patrol' : 'walk'; }
     p.walk = 0.8; p.phase += dt * p.speed * 4.0;
   }
 }
@@ -869,11 +878,11 @@ function perceive(p, dt) {
     if (d > range) continue;
     if (!c && d > 2.5 && Math.abs(angDiff(p.yaw, Math.atan2(dx, dz))) > 1.0) continue;
     if (!hasLOS(p, a)) continue;
-    const rate = (p.kind === 'cop' ? 2.5 : 1.1) * (1 + (range - d) / range * 2) * (drawn ? 1.6 : 1);
+    const rate = (p.kind === 'cop' ? 2.5 : 1.1) * (1 + (range - d) / range * 2) * (drawn ? 1.6 : 1) * (p.wary ? 1.4 : 1);
     if (rate > best) { best = rate; who = a; }
   }
   if (!who && p.kind !== 'cop') for (const q of people) {
-    if (!q.dead || q.seen || !(q.kind === 'militia' || q.kind === 'colonel')) continue;
+    if (!q.dead || q.seen || !(q.kind === 'militia' || q.kind === 'colonel' || q.kind === 'corp')) continue;
     const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz);
     if (d < 9 && Math.abs(angDiff(p.yaw, Math.atan2(dx, dz))) < 1.0 && hasLOS(p, q)) { q.seen = true; alertNpc(p, q.x, q.z, 'body'); return; }
   }
@@ -925,11 +934,11 @@ function updateFollower(p, dt) {
     } else { if (!followPath(p, 3.6, dt)) moveToward(p, it.x, it.z, 3.6, dt); p.walk = 1; p.phase += dt * 3.6 * 2.8; return; }
   }
   if (p.weapon && p.armed) {
-    p.cd -= dt; p.react -= dt; if (p.reloadT > 0) p.reloadT -= dt;
+    p.cd = Math.max(-dt, p.cd - dt); p.react -= dt; if (p.reloadT > 0) p.reloadT -= dt;
     if (p.react <= 0) { p.auto = findHostile(p, WEAPONS[p.weapon].range); p.react = 0.6; }
     if (p.auto && !p.auto.dead && !p.auto.wreck) {
       p.yaw = Math.atan2(p.auto.x - p.x, p.auto.z - p.z); p.aim = 1;
-      if (p.cd <= 0 && hasLOS(p, p.auto)) { npcFire(p, p.auto.x, p.auto.z); p.cd = 1 / WEAPONS[p.weapon].rof; }
+      if (p.cd <= 0 && hasLOS(p, p.auto)) { npcFire(p, p.auto.x, p.auto.z); p.cd += 1 / WEAPONS[p.weapon].rof; }
     } else p.aim = Math.max(0, p.aim - dt * 2);
   }
   const lx = L.inCar ? L.inCar.x : L.x, lz = L.inCar ? L.inCar.z : L.z;
@@ -1264,6 +1273,37 @@ function treatGuard(medic,dt) {
   return true;
 }
 
+/* Guards hunt the last place anyone saw the squad, never the squad itself. Finding nobody there they look around
+   behind a cone the player can read and slip, then go back to work, warier than before. */
+const SEARCH_TIME = 16;
+function inSearchCone(p, o) {
+  const d = distance(p, o);
+  return d < 2.5 || (d < searchRange(p, o.lit || o.model) && Math.abs(angDiff(p.yaw, Math.atan2(o.x - p.x, o.z - p.z))) < 1);
+}
+export const searchRange = (p, lit) => (p.thermal || lit ? 15 : 9) + (p.elev ? 6 : 0);
+function startSearch(p) { p.searchT = time + SEARCH_TIME; p.lookT = time + 1.2; p.path = null; }
+function searchAround(p, dt) {
+  if (time > p.searchT) { standDown(p); return; }
+  p.aim = 0;
+  if (followPath(p, 2.4, dt)) { p.walk = .9; p.phase += dt * 2.4 * 3; p.lookT = time + 1.6; return; }
+  p.walk = lerp(p.walk, 0, Math.min(1, dt * 8)); p.yaw += Math.sin(time * 2.2 + p.id) * dt * 2;
+  if (time < p.lookT || p.holdPost || p.elev) return;
+  const [x, z] = p.lastKnown, spot = nearestOpen(x + Rr(-10, 10), z + Rr(-10, 10), 3);
+  p.path = spot && findPath(p.x, p.z, spot[0], spot[1]); p.lookT = time + 1.6;
+}
+function standDown(p) {
+  Object.assign(p, { alerted: false, wary: true, sus: 0, susAt: null, searchT: 0, seenT: null, lastKnown: null, auto: null, path: null, aim: 0, coverGoal: null, crouch: 0, flank: null });
+  for (const q of people) if (q.dead && distance(p, q) < 20) q.seen = true;   // they know about these
+  if (p.kind === 'cop') { p.armed = 0; startReturn(p); }
+  else if (p.walker) startReturn(p);
+  else if (p.goff && !p.guard.dead && p.guard.fac !== 'follower') p.state = 'escort';
+  else {
+    const home = p.home || [p.x, p.z];
+    p.state = p.wp ? 'patrol' : 'post';
+    p.path = findPath(p.x, p.z, home[0], home[1]);
+    p.check = { home, x: p.x, z: p.z, until: time, wait: 0, returning: true };
+  }
+}
 function updateHostile(p, dt, skipColonel?) {
   if (p.kind === 'colonel' && !skipColonel) return updateColonel(p, dt);
   if (p.state === 'entering') return updateEntering(p, dt);
@@ -1276,7 +1316,7 @@ function updateHostile(p, dt, skipColonel?) {
     p.perc = (p.perc || 0) - dt;
     if (p.perc <= 0) { perceive(p, 0.2 + Math.max(0, -p.perc)); p.perc = 0.2; }
     if (p.alerted) return;
-    if (p.kind === 'cop' || p.kind === 'civ' || (p.walker && (p.state === 'patrol' || p.state === 'cross'))) { updateCivLike(p, dt); return; }
+    if (p.kind === 'cop' || p.kind === 'civ' || (p.walker && (p.state === 'patrol' || p.state === 'cross' || p.state === 'return'))) { updateCivLike(p, dt); return; }
     if (p.sus > 0.25 && p.susAt) { p.yaw += angDiff(p.yaw, Math.atan2(p.susAt[0] - p.x, p.susAt[1] - p.z)) * Math.min(1, dt * 4); p.walk = lerp(p.walk, 0, Math.min(1, dt * 6)); return; }
     if (p.check) return checkDisturbance(p,dt);
     if (p.kind === 'colonel') return radioRound(p, dt);
@@ -1303,13 +1343,23 @@ function updateHostile(p, dt, skipColonel?) {
   if (p.shoutT > 0) { p.shoutT -= dt; if (p.shoutT <= 0) for (const o of people) if (!o.dead && !o.alerted && o.fac === p.fac && o !== p && Math.hypot(o.x - p.x, o.z - p.z) < 18) alertNpc(o, p.lastKnown[0], p.lastKnown[1], 'shout'); }
   if (p.state !== 'hunt') { p.state = 'hunt'; p.path = null; }
   const w = WEAPONS[p.weapon] || WEAPONS.pistol;
-  p.cd -= dt; p.react -= dt;
+  p.cd = Math.max(-dt, p.cd - dt); p.react -= dt;
   if (p.role==='medic' && treatGuard(p,dt)) return;
   if (p.flank && runFlank(p,dt)) return;
   const range = w.range * (p.elev ? 1.4 : 1);
-  if (p.react <= 0) { p.auto = findHostile(p, range); p.react = p.kind === 'corp' ? 0.4 : 0.7; }
+  if (p.seenT == null) { p.seenT = time; p.lastKnown ??= MS.contact ? [MS.contact.x, MS.contact.z] : squadCenter(); }
+  if (p.react <= 0) {
+    p.auto = findHostile(p, range); p.react = p.searchT ? .25 : p.kind === 'corp' ? 0.4 : 0.7;
+    if (p.searchT && p.auto && !inSearchCone(p, p.auto)) p.auto = null;
+  }
   const T = p.auto && !p.auto.dead && !p.auto.wreck ? p.auto : null;
-  if (T) p.lastKnown = [T.x, T.z];
+  if (T) {
+    p.lastKnown = [T.x, T.z]; p.seenT = time; p.searchT = 0;
+    MS.contact = { x: T.x, z: T.z, t: time };
+  } else if (MS.contact?.t > p.seenT && (MS.alarm >= 2 || p.kind === 'corp' || p.kind === 'cop')) {
+    p.lastKnown = [MS.contact.x, MS.contact.z]; p.seenT = MS.contact.t;   // radios
+    if (p.searchT) { p.searchT = 0; p.path = null; }
+  }
   const groundGuard=p.kind==='militia' && (WORLD.kind==='compound' || p.tactical) && !p.elev;
   if (groundGuard && takeCover(p,T,range,dt)) return;
   if (T) {
@@ -1323,7 +1373,7 @@ function updateHostile(p, dt, skipColonel?) {
       if (groundGuard && p.kickT===time) orderFlank(p,T);
       // Earlier security details need time to recharge between beam shots.
       const recharge = p.weapon==='corprifle' && (MS.def?.id==='varga' || MS.def?.id==='halden');
-      p.cd = (recharge ? 1.55 : exposed ? .8 : 1) / w.rof * Rr(.9,1.4);
+      p.cd += (recharge ? 1.55 : exposed ? .8 : 1) / w.rof * Rr(.9,1.4);
       if (T.kind === 'agent' || T.fac === 'follower' || T.driver === 'player') setLastCombat(time);
     }
     return;
@@ -1337,6 +1387,9 @@ function updateHostile(p, dt, skipColonel?) {
       if (followPath(p, RUSK_RUN, dt)) { p.walk = 1.2; p.phase += dt * RUSK_RUN * 2.4; return; }
     }
   }
+  const relentless = p.kind === 'colonel' || p.raider || p.boss || p === target;
+  if (p.searchT) return searchAround(p, dt);
+  if (!relentless && (p.elev || p.holdPost) && time - p.seenT > 6) return startSearch(p);
   if (p.elev || p.holdPost || p.kind === 'colonel' || (p.guard?.kind === 'colonel' && !p.guard.dead && p.guard.state !== 'flee')) {
     p.walk = 0;
     if (p.lastKnown) p.yaw += angDiff(p.yaw, Math.atan2(p.lastKnown[0] - p.x, p.lastKnown[1] - p.z)) * Math.min(1, dt * 3);
@@ -1347,16 +1400,14 @@ function updateHostile(p, dt, skipColonel?) {
     if (followPath(p, 4.2, dt)) { p.walk = 1.2; p.phase += dt * 4.2 * 2.4; } return;
   }
   if (!p.path || !p.path.length || p.repath < time) {
-    let goal = p.raider ? [54,63] : p.lastKnown;
-    if (MS.alarm >= 2 || p.kind === 'corp' || p.kind === 'cop') {
-      let bd = 1e9;
-      for (const a of agents) { if (a.dead) continue; const ax = a.inCar ? a.inCar.x : a.x, az = a.inCar ? a.inCar.z : a.z; const d = Math.hypot(ax - p.x, az - p.z); if (d < bd) { bd = d; goal = [ax, az]; } }
-    }
+    const goal = p.raider ? [54,63] : p.lastKnown;
+    if (!relentless && goal && Math.hypot(goal[0] - p.x, goal[1] - p.z) < 1.5) return startSearch(p);
     if (goal) p.path = findPath(p.x, p.z, goal[0], goal[1]);
     p.repath = time + Rr(1.5, 2.5);
   }
   const spd = p.role==='hunter' ? 4.6 : p.role==='heavy' ? 2.45 : p.kind === 'corp' ? 3.9 : 3.3;
   if (followPath(p, spd, dt)) { p.walk = 1; p.phase += dt * spd * 2.8; }
+  else if (!relentless) startSearch(p);
   else { p.walk = lerp(p.walk, 0, Math.min(1, dt * 6)); p.yaw += dt * 0.8; }
 }
 /* A run-over is loud: everyone who can see the car knows it now, and it fools nobody again */
@@ -1540,6 +1591,7 @@ export function updateCar(c, dt) {
   if (c.flash > 0) c.flash -= dt;
   if (c.hackCd > 0) c.hackCd -= dt;
   if (c.armorOff > 0) c.armorOff -= dt;
+  if (c.stall > 0) c.stall -= dt;
   if (c.wreck) {
     if (c.burn > 0) {
       c.burn -= dt;
@@ -1598,7 +1650,6 @@ export function updateCar(c, dt) {
     // Ease down on approach while keeping full braking available for hazards.
     if (!c.route?.length) want = Math.min(want, Math.sqrt(20 * Math.max(0, d - .25)));
   }
-  if (c.stall > 0) c.stall -= dt;
   if (c.driver !== 'player' && darkAt(c.x, c.z) && WORLD.kind === 'city') want = 0;
   if (c.driver !== 'player' && WORLD.nodes.some(n => n.redUntil > time && distance(c,n) < 13)) want = 0;
   if (atGates(c, hx, hz)) want = 0;
@@ -1825,7 +1876,7 @@ export function updateDirector(dt) {
   if (MS.def && SCRIPTS[MS.def.id]) SCRIPTS[MS.def.id].update(dt);
   if (WORLD.kind === 'city') {
     const pol = LEVEL.police !== false;
-    if (time - lastLoud > 10) setHeat(Math.max(0, heat - 0.45 * dt));
+    if (time - lastLoud > 10) setHeat(Math.max(0, heat - (time - (MS.contact?.t ?? -99) > 10 ? 1.1 : .45) * dt));   // out of sight it cools fast
     const tier = heat < 20 ? 0 : heat < 50 ? 1 : heat < 85 ? 2 : 3;
     if (tier >= 1 && pol) {
       setDispatchT(dispatchT - (dt));
@@ -1836,7 +1887,9 @@ export function updateDirector(dt) {
         setDispatchT(tier===1 ? 24 : tier===2 ? 17 : 12);
       }
     }
-    if (tier >= 2 && pol) { for (const p of people) if (p.kind === 'cop' && !p.dead && !p.alerted && p.fac === 'law') { p.alerted = true; p.armed = 1; p.state = 'hunt'; } spookVarga(); }
+    const raised = tier > (MS.heatTier || 0); MS.heatTier = tier;
+    if (raised && tier >= 2 && pol) { for (const p of people) if (p.kind === 'cop' && !p.dead && !p.alerted && p.fac === 'law') { p.alerted = true; p.armed = 1; p.state = 'hunt'; } }
+    if (tier >= 2 && pol) spookVarga();
     if (tier >= 2 && pol && corpWaves < 1) { setCorpWaves(1); spawnCorp(3); }
     if (tier >= 3 && pol && corpWaves < 2) { setCorpWaves(2); spawnCorp(4); }
   } else {
@@ -1882,7 +1935,7 @@ export function updateTurret(t, dt) {
   if (t.dead) return; if (t.flash > 0) t.flash -= dt;
   if (t.friendly > 0) t.friendly -= dt;
   if(t.disabledUntil>time) return;
-  t.cd -= dt;
+  t.cd = Math.max(-dt, t.cd - dt);
   let best = null, bd = WEAPONS.turret.range;
   for (const p of people) {
     if (p.dead || p.inCar) continue;
@@ -1897,7 +1950,7 @@ export function updateTurret(t, dt) {
     }
     if (t.cd <= 0 && Math.abs(angDiff(t.yaw, Math.atan2(best.x - t.x, best.z - t.z))) < 0.2) {
       const sh = { x: t.x, z: t.z, y: 0.2, fac: t.friendly > 0 ? 'player' : 'corp', scale: 1, kind: 'turret' };
-      fire(sh, 'turret', best.x, best.z); t.cd = 1 / WEAPONS.turret.rof;
+      fire(sh, 'turret', best.x, best.z); t.cd += 1 / WEAPONS.turret.rof;
       if (best.fac === 'player' || best.fac === 'follower') setLastCombat(time);
     }
   } else { t.tracking=null; t.yaw += dt * 0.4; }

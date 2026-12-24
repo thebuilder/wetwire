@@ -263,18 +263,6 @@ export function genYard(x0, z0, x1, z1) {
   }
   floodTall(x0 + 1.5, z0 + 1.5, 9, [1, 0.62, 0.25]);
 }
-function genLab(x0, z0, x1, z1, outer) {
-  G.box(x0 + 3, 0.15, z0 + 3, x1 - 3, 0.17, z1 - 3, [1, 1, 1], [K.DIRT, 0, 0, 0]);
-  const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
-  G.box(mx - 1, 0.15, z0 + 3, mx + 1, 0.19, z1 - 3, [0.14, 0.14, 0.15], [K.WALK, 0, 0, 0]);
-  G.box(x0 + 3, 0.15, mz - 1, x1 - 3, 0.19, mz + 1, [0.14, 0.14, 0.15], [K.WALK, 0, 0, 0]);
-  const q = [[x0 + 4, z0 + 4, mx - 2, mz - 2], [mx + 2, z0 + 4, x1 - 4, mz - 2], [x0 + 4, mz + 2, mx - 2, z1 - 4], [mx + 2, mz + 2, x1 - 4, z1 - 4]];
-  q.forEach((r, i) => {
-    if (!outer && rng() < 0.55) genBuilding(r[0], r[1], r[2], r[3], x0 + 3, z0 + 3, x1 - 3, z1 - 3, false, rr(5, 10));
-    else for (let k = 0; k < 2; k++) tree(rr(r[0] + 1.5, r[2] - 1.5), rr(r[1] + 1.5, r[3] - 1.5), rr(0.6, 0.95));
-  });
-  if (rng() < 0.5) { G.box(mx - 0.25, 0.15, mz - 0.25, mx + 0.25, 3.6, mz + 0.25, DARK, AB); const bulb=G.bulb(mx - 0.35, 3.6, mz - 0.35, mx + 0.35, 3.8, mz + 0.35, [0.85, 0.95, 1], [K.LAMP, 2.4, 0, 0]); addLight(mx, 3.3, mz, 9, [0.8, 0.95, 1.1], 'street',bulb); blockCells(mx - 0.3, mz - 0.3, mx + 0.3, mz + 0.3, true); }
-}
 export function pole(x, z, dx, dz) {
   G.box(x - 0.09, 0.15, z - 0.09, x + 0.09, 5.6, z + 0.09, DARK, AB);
   const ax = x + dx * 1.3, az = z + dz * 1.3;

@@ -5,14 +5,14 @@ export const WEAPONS = {
   pistol:   { name: 'PISTOL', cost: 0, w: 1, kind: 'bullet', range: 12, rof: 2.4, dmg: 24, spread: 0.04, mag: 13, mags: 5, reload: 1.1, noise: 13, ammo: 0, desc: 'Accurate and quiet.' },
   uzi:      { name: 'UZI', cost: 750, w: 2, kind: 'bullet', range: 13, rof: 11, dmg: 8, spread: 0.12, mag: 50, mags: 3, reload: 1.5, noise: 24, ammo: 60, desc: 'Fast, loud and wasteful.' },
   shotgun:  { name: 'SHOTGUN', cost: 250, w: 2, kind: 'shot', pellets: 7, range: 7.5, rof: 1.2, dmg: 12, spread: 0.28, mag: 12, mags: 3, reload: 2.0, noise: 26, ammo: 40, desc: 'Devastating up close.' },
-  rifle:    { name: 'LONG RIFLE', cost: 1000, w: 3, kind: 'bullet', range: 28, rof: 0.8, dmg: 75, spread: 0.006, mag: 10, mags: 3, reload: 2.2, noise: 30, ammo: 80, desc: 'Single shots at long range.' },
+  rifle:    { name: 'LONG RIFLE', cost: 2500, w: 3, kind: 'bullet', range: 26, rof: 0.8, dmg: 55, spread: 0.006, mag: 10, mags: 3, reload: 2.2, noise: 30, ammo: 80, desc: 'Single shots at long range.' },
   flamer:   { name: 'FLAMER', cost: 3500, w: 3, rig: 3, kind: 'flame', range: 6.5, rof: 10, dmg: 5, mag: 120, mags: 2, reload: 2.2, noise: 16, ammo: 220, desc: 'Ignites people, cars and fuel.' },
-  minigun:  { name: 'MINIGUN', cost: 10000, w: 6, rig: 2, kind: 'bullet', range: 15, rof: 15, dmg: 8, spread: 0.08, mag: 500, mags: 1, reload: 3.0, noise: 36, ammo: 500, desc: 'Requires Arms V1.' },
+  minigun:  { name: 'MINIGUN', cost: 9000, w: 6, rig: 2, kind: 'bullet', range: 15, rof: 15, dmg: 10, spread: 0.08, mag: 500, mags: 1, reload: 3.0, noise: 36, ammo: 500, desc: 'Requires Arms V1.' },
   launcher: { name: 'LAUNCHER', cost: 8000, w: 3, rig: 4, kind: 'rocket', range: 22, rof: 0.7, dmg: 160, radius: 5, mag: 1, mags: 5, reload: 1.6, noise: 44, ammo: 300, desc: 'Effective against armour.' },
   quietUzi: { name: 'QUIET UZI', cost: 2200, w: 2, kind: 'bullet', range: 11, rof: 10, dmg: 8, spread: .1, mag: 32, mags: 4, reload: 1.5, noise: 6, ammo: 80, desc: 'Suppressed bursts. Audible within 6 m.' },
   emp: { name: 'EMP GRENADE', cost: 1800, w: 1, kind: 'rocket', range: 16, rof: .6, dmg: 0, radius: 8, mag: 1, mags: 4, reload: 1.2, noise: 6, ammo: 100, desc: 'Disables vehicles, turrets and cameras for 12s.' },
   silenced: { name: 'SILENCED PISTOL', cost: 600, w: 1, kind: 'bullet', range: 10, rof: 2, dmg: 22, spread: 0.035, mag: 10, mags: 5, reload: 1.3, noise: 4, ammo: 20, desc: 'For quiet takedowns.' },
-  laser:    { name: 'LASER', cost: 35000, w: 3, kind: 'beam', energy: 40, range: 20, rof: 1.4, dmg: 90, noise: 18, desc: 'Pierces multiple targets.' },
+  laser:    { name: 'LASER', cost: 24000, w: 3, kind: 'beam', energy: 25, range: 20, rof: 1.4, dmg: 90, noise: 18, desc: 'Pierces multiple targets.' },
   jack:     { name: 'MIND-JACK', cost: 5000, w: 1, kind: 'jack', energy: 30, range: 7.5, chan: 0.9, noise: 0, desc: 'Jack civilians to gain followers. At *2* you can jack police, at *6* guards.' },
   corprifle:{ name: 'CORP RIFLE', w: 3, kind: 'beam', range: 15, rof: 1.0, dmg: 22, noise: 20, npc: true, drop: 'laser', mag: 99, reload: 1 },
   turret:   { name: 'SENTRY', w: 9, kind: 'bullet', range: 15, rof: 6, dmg: 5, spread: 0.1, noise: 30, npc: true, mag: 999, reload: 1 },
@@ -58,7 +58,7 @@ export const CAP = [4, 6, 9, 12];
 const CHARGE_COST = 150;
 export function derive(m) {
   return { cap: CAP[m.arms], steady: [1, 0.85, 0.7, 0.55][m.arms], speed: [1, 1.25, 1.5, 1.75][m.legs], armor: [1, 0.7, 0.5, 0.35][m.chest],
-    range: [1, 1.15, 1.3, 1.45][m.eyes], aim: [1, 0.85, 0.7, 0.6][m.eyes], night: m.eyes > 0, drain: 1, rec: 1, regen: [0, 0.012, 0.025, 0.045][m.heart],
+    range: [1, 1.1, 1.2, 1.3][m.eyes], aim: [1, 0.85, 0.7, 0.6][m.eyes], night: m.eyes > 0, drain: 1, rec: 1, regen: [0, 0.03, 0.05, 0.08][m.heart],
     react: [1, 0.7, 0.5, 0.35][m.brain], hack: [1, 1.35, 1.7, 2.1][m.brain],
     relaySeconds: m.brain * 20 };
 }

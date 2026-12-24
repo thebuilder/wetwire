@@ -72,5 +72,5 @@ export default async ({ ev, expect, log, page, shot }) => {
   expect(deb.includes('LONG RIFLE') && deb.includes('LAUNCHER'), 'the debrief names them');
   await ev(() => { const w = window.__wetwire; w.openPage('squad'); w.termUI.shopSel = 'rifle'; }); await page.waitForTimeout(300); await shot('armoury');
   const arm = await text();
-  expect(arm.includes('LONG RIFLE') && arm.includes('BUY 1,000'), 'the armoury sells the rifle');
+  expect(arm.includes('LONG RIFLE') && arm.includes('BUY 2,500'), 'the armoury sells the rifle');
 };

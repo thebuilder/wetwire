@@ -204,7 +204,7 @@ export function clearMission() {
   if (hackOn) wireAudio(false);
   nextId = 1; people = []; cars = []; rockets = []; dyn = []; decals = []; turrets = []; flyers = []; pickups = []; parts.length = 0; tracers.length = 0;
   blackouts = []; beams = []; hackJob = null; setFires([]); setBarrels([]); setScreamT(-9); sayLog.length = 0;
-  stats = { civ: 0, cops: 0, hostiles: 0, jacked: 0, hacks: 0, lost: 0, shots: 0 };
+  stats = { civ: 0, cops: 0, hostiles: 0, jacked: 0, hacks: 0, lost: 0, shots: 0, loud: 0 };
   heat = 0; heatPeak = 0; lastLoud = -99; lastCombat = -99; dispatchT = 6; corpWaves = 0;
   time = 0; missionT = 0; hackOn = false; wirePhase = hackT = 0; timeScale = 1; fireMode = false; selected = new Set<any>(); spotLogT = -99; target = null;
   train = { z: -80, speed: 20, wait: 0 };
@@ -351,6 +351,7 @@ export function restartMission(checkpoint) {
 }
 export function startMission(def, guided = false) {
   setPause(false);
+  clearTimeout(MS?.endTimer);   // the last mission's debrief, if it was still on its way
   const checkpoint = { def, guided, company: structuredClone(SAVE) };
   MS = { def, checkpoint, objs: [], captured: [], ledger: [] };
   clearMission();
@@ -374,6 +375,6 @@ export function startMission(def, guided = false) {
   if (def.id !== 'courier' && def.id !== 'compound') say(MS.support || def.targetMsg || { varga: 'TARGET: PINK UNDERGLOW LIMO // ARMOURED', halden: 'TARGET: DR. HALDEN // WHITE COAT, TWO GUARDS' }[def.id], 'warn');
 }
 export function renderObjs() {
-  $('#objs').innerHTML = MS.objs.map((o) => '<li class="' + (o.st === 'done' ? 'done' : o.st === 'fail' ? 'hot' : '') + '"><span class="m">' + (o.st === 'done' ? '[x]' : o.st === 'fail' ? '[!]' : '[ ]') + '</span><span>' + o.text + (o.st === 'fail' ? ' // FAILED' : '') + '</span><span class="num lbl" id="od-' + o.id + '"></span></li>').join('');
+  $('#objs').innerHTML = MS.objs.map((o) => '<li class="' + (o.st === 'done' ? 'done' : o.st === 'fail' ? 'hot' : '') + '"><span class="m">' + (o.st === 'done' ? '[x]' : o.st === 'fail' ? '[!]' : '[ ]') + '</span><span>' + o.text + (o.st === 'fail' ? ' // FAILED' : '') + '</span>' + (o.st === 'fail' && o.id === 'kill' ? '<button id="bRetry">Restart</button>' : '<span class="num lbl" id="od-' + o.id + '"></span>') + '</li>').join('');
 }
 export function setObj(id, st) { const o = MS.objs.find((x) => x.id === id); if (o && o.st !== st) { o.st = st; renderObjs(); } }

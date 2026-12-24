@@ -1,14 +1,14 @@
 # Wetwire: game plan
 
-How the current six contracts become a six hour game. A proposal to argue with: minutes and prices are estimates until
+How the contracts we have become a six hour game. A proposal to argue with: minutes and prices are estimates until
 playtested.
 
 ## What we have
 
 The systems are ahead of the content. The game already has stealth with light and alarms, police heat, a hacking layer,
 mind-jacking with followers, vehicles, watchtowers, fire and panic, weapon pickups, cyborg mods and research.
-But there are only six contracts, about an hour of play, and five of the six end in "kill someone,
-then leave". Most systems are used once and then ignored.
+There are eleven contracts, 40 to 60 minutes of play: the original six plus Dead Air, Bridge Out, Hard Copy, Cold Storage
+and Severance. The last three share one map shape, and Severance ends the story in six words.
 
 So the plan is mostly **content that forces the systems to matter**. No system is sacred: each one has to earn its place
 in a six hour game, and anything that doesn't gets changed or cut.
@@ -281,17 +281,17 @@ decision.
 
 ## What the combat simulator says so far
 
-Type `sim` at the terminal, or run `npm run combat`. The most enemies each squad beats in 80% of 200 fights, in scattered
+Type `sim` at the terminal, or run `npm run combat`. The most enemies each squad beats in 80% of 40 fights, in scattered
 cover, lit, with all enemies alerted at 30 m:
 
 | Squad | Value | Militia | Police | Gang | Security | Turrets |
 | --- | --- | --- | --- | --- | --- | --- |
-| Starter: pistols | 0 | 9 | 8 | 15 | 4 | 8 |
-| Act 1: uzis and a rifle | 2,750 | 17 | 18 | 18 | 5 | 9 |
-| Act 1 end: first mods | 29,250 | 18 | 18 | 24 | 6 | 12 |
-| Act 2: launcher, V1 mods | 56,050 | 27 | 48+ | 48+ | 18 | 17 |
-| Act 3: lasers, V2 mods | 242,300 | 48+ | 48+ | 48+ | 32 | 28 |
-| Late: V3 specialists | 490,600 | 48+ | 48+ | 48+ | 40 | 36 |
+| Starter: pistols | 0 | 9 | 9 | 15 | 4 | 7 |
+| Act 1: uzis and a rifle | 4,250 | 13 | 10 | 16 | 4 | 9 |
+| Act 1 end: first mods | 25,750 | 18 | 17 | 20 | 6 | 12 |
+| Act 2: launcher, V1 mods | 49,550 | 29 | 31 | 40 | 15 | 15 |
+| Act 3: lasers, V2 mods | 180,800 | 48+ | 48+ | 48+ | 32 | 28 |
+| Late: V3 specialists | 342,100 | 48+ | 48+ | 48+ | 30 | 43 |
 
 A bot plays the squad, with no stealth, hacks or use of cover, and enemies charge in a clump, which flatters splash
 weapons. Treat these as relative, not absolute. What stands out:

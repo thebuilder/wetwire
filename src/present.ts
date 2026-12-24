@@ -353,6 +353,16 @@ export function groundRing(x, z, r, col, dash, y?) {
   for (let k = 0; k <= 32; k++) { const a = k / 32 * TAU; toScreen(x + Math.cos(a) * r, y || 0.1, z + Math.sin(a) * r, s); if (k) ctx.lineTo(s[0], s[1]); else ctx.moveTo(s[0], s[1]); }
   ctx.stroke(); if (dash) ctx.setLineDash([]);
 }
+// Edge arrows stay clear of the HUD. Panels move rarely, so measure them twice a second.
+let panels: DOMRect[] = [], panelsAt = 0;
+function underPanel(x: number, y: number) {
+  const now = performance.now(), m = 22;
+  if (now - panelsAt > 500) {
+    panelsAt = now;
+    panels = [...document.querySelectorAll('#squadP, #contractP, #scanW, #actions, #missionControls')].map(e => e.getBoundingClientRect()).filter(r => r.width);
+  }
+  return panels.some(r => x / DPR > r.left - m && x / DPR < r.right + m && y / DPR > r.top - m && y / DPR < r.bottom + m);
+}
 export function drawOverlay() {
   ctx.clearRect(0, 0, SW, SH);
   if (!MS || !MS.def || MS.arrival) return;
@@ -383,6 +393,11 @@ export function drawOverlay() {
     const f=(time-pulse.start)/.85;
     groundRing(pulse.at.x,pulse.at.z,1+f*4,PH+(.85*(1-f))+')',[5*DPR,3*DPR]);
   }
+  const kill = MS.killAt;
+  if (kill && time - kill.t < .8) for (const k of [0, .12]) {
+    const f = (time - kill.t) / .8 - k;
+    if (f > 0) groundRing(kill.x, kill.z, 1 + f * 9, SG + (.9 * (1 - f)).toFixed(2) + ')', null);
+  }
   if (state === 'play') drawCones(PH, SG, AM);
   if (hackOn) drawWire(hackList,hover);
   else if (state === 'play') drawOrders();
@@ -411,7 +426,9 @@ export function drawOverlay() {
       toScreen(p.x,gy+1,p.z,s1);
       bracket(s1[0],s1[1],19*DPR,28*DPR,4,PH+'.9)');
     }
-    if (p.alerted) {
+    if (p.searchT) {
+      ctx.font = (24 * DPR) + 'px VT323, monospace'; label('?', s0[0], s0[1] - 4 * DPR, AM + (.65 + .35 * Math.sin(time * 6)) + ')'); ctx.font = (16 * DPR) + 'px VT323, monospace';
+    } else if (p.alerted) {
       ctx.font = (24 * DPR) + 'px VT323, monospace'; label('!', s0[0], s0[1] - 4 * DPR, SG + '0.95)'); ctx.font = (16 * DPR) + 'px VT323, monospace';
     } else if (p.sus > 0.04) {
       ctx.font = (24 * DPR) + 'px VT323, monospace'; label('?', s0[0], s0[1] - 4 * DPR, AM + (0.4 + 0.6 * p.sus) + ')'); ctx.font = (16 * DPR) + 'px VT323, monospace';
@@ -431,7 +448,9 @@ export function drawOverlay() {
     toScreen(ax, gy, az, s0); toScreen(ax, gy + (2.1-.46*(a.crouch||0)) * a.scale, az, s1);
     const h = Math.abs(s0[1] - s1[1]), cx = s0[0], cy = (s0[1] + s1[1]) / 2;
     const sel = selected.has(a);
-    if (sel) bracket(cx, cy, h * 0.75 + 6 * DPR, h + 6 * DPR, 4, PH + '0.95)');
+    // amber: standing in light where someone could still notice
+    const seen = a.lit && !a.inCar && people.some(p => !p.dead && !p.inCar && p.fac === 'corp' && (!p.alerted || p.searchT) && Math.hypot(p.x - ax, p.z - az) < 24);
+    if (sel) bracket(cx, cy, h * 0.75 + 6 * DPR, h + 6 * DPR, 4, (seen ? AM : PH) + '0.95)');
     const segs = 10, sw = 2 * DPR, gap = 1 * DPR, tot = segs * sw + (segs - 1) * gap, fill = Math.ceil(a.hp / a.maxHp * segs);
     for (let i = 0; i < segs; i++) { ctx.fillStyle = i < fill ? (a.hp / a.maxHp < 0.3 ? SG + '0.95)' : PH + (sel ? '0.95)' : '0.55)')) : 'rgba(134,250,221,0.12)'; ctx.fillRect(Math.round(cx - tot / 2 + i * (sw + gap)), Math.round(s1[1] - 7 * DPR), sw, 3 * DPR); }
     if (a.reloadT > 0) { const w = WEAPONS[a.slots[a.cur]]; ctx.fillStyle = AM + '0.9)'; ctx.fillRect(Math.round(cx - tot / 2), Math.round(s1[1] - 3 * DPR), tot * (1 - a.reloadT / w.reload), 1 * DPR); }
@@ -448,11 +467,18 @@ export function drawOverlay() {
     const mm = 40 * DPR, cx = SW / 2, cy = SH / 2;
     if (x > mm && x < SW - mm && y > mm && y < SH - mm) return false;
     const dx = x - cx, dy = y - cy, k = Math.min((SW / 2 - mm) / Math.abs(dx || 1), (SH / 2 - mm) / Math.abs(dy || 1));
-    const ex = cx + dx * k, ey = cy + dy * k, a = Math.atan2(dy, dx);
+    let ex = cx + dx * k, ey = cy + dy * k; const a = Math.atan2(dy, dx);
+    for (let i = 0; i < 30 && underPanel(ex, ey); i++) { ex += (cx - ex) * .05; ey += (cy - ey) * .05; }
     ctx.save(); ctx.translate(ex, ey); ctx.rotate(a); ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(-8 * DPR, -6 * DPR); ctx.lineTo(4 * DPR, 0); ctx.lineTo(-8 * DPR, 6 * DPR); ctx.stroke(); ctx.restore();
     label(txt, ex - Math.cos(a) * 26 * DPR, ey - Math.sin(a) * 14 * DPR, col);
     return true;
   };
+  if (state === 'play' && !hackOn) for (const a of agents) {
+    if (a.dead) continue;
+    const at = a.inCar || a, hit = time - (a.lastHit ?? -9) < 1.2 && Math.floor(time * 6) % 2;
+    toScreen(at.x, 1, at.z, s0);
+    edge(s0[0], s0[1], (hit ? SG : PH) + '0.95)', String(a.idx + 1));
+  }
   const sc = squadCenter(), k = MS.objs[0];
   const tp = targetPos();
   if (!hackOn && MS.manifest && !MS.caseDropped) {

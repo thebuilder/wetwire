@@ -201,6 +201,7 @@ export function selectAll() {
 }
 function centerOn(list) { if (!list.length) return; let x = 0, z = 0; for (const a of list) { x += a.inCar ? a.inCar.x : a.x; z += a.inCar ? a.inCar.z : a.z; } camT.x = x / list.length; camT.z = z / list.length; }
 function showOptions() {
+  if (state !== 'play') return;
   cancelPointers(); cursor = null; keys.clear();
   openMenu();
 }
@@ -219,7 +220,7 @@ window.addEventListener('keydown', (e) => {
   if (!$('#termS').hidden) return;
   const k = e.key.toLowerCase();
   if (k === 'm') { setSound(!AU.on); return; }
-  if (k === 'p') { toggleLab(); return; }
+  if (k === 'p' && import.meta.env.DEV) { toggleLab(); return; }
   if (state !== 'play') return;
   if (k === 'a' && (e.metaKey || e.ctrlKey)) {
     e.preventDefault();

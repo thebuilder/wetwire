@@ -11,12 +11,13 @@ function camera(x,z,yaw,sweep=.75) {
   G.box(x-.22,3.5,z-.22,x+.22,3.8,z+.22,red,glow);
   WORLD.cams.push({x,y:3.6,z,yaw,base:yaw,sweep,ph:x,off:0,spot:0,restricted:true});
 }
-function panel(x,z,color=amber) {
-  G.box(x-.8,.1,z-.44,x+.8,1.8,z+.44,steel,AB);
-  G.box(x-.68,.9,z+.44,x+.68,1.62,z+.48,DARK,AB);
-  for (let i=0;i<3;i++) G.box(x-.56,1+i*.2,z+.49,x+.47-i*.19,1.08+i*.2,z+.5,color,glow);
-  addLight(x,1.8,z+.8,5,color,'lamp');
-  blockCells(x-.8,z-.44,x+.8,z+.44);
+function panel(x,z,color=amber,low=false) {
+  const y=low?-.65:0;   // a low desk can be fired across
+  G.box(x-.8,.1,z-.44,x+.8,1.8+y,z+.44,steel,AB);
+  G.box(x-.68,.9+y,z+.44,x+.68,1.62+y,z+.48,DARK,AB);
+  for (let i=0;i<3;i++) G.box(x-.56,1+i*.2+y,z+.49,x+.47-i*.19,1.08+i*.2+y,z+.5,color,glow);
+  addLight(x,1.8+y,z+.8,5,color,'lamp');
+  blockCells(x-.8,z-.44,x+.8,z+.44,low);
 }
 function pad(x,z) {
   WORLD.padC=[x,z];
@@ -92,7 +93,7 @@ ZONES.quay=()=>{
     for (let i=-2;i<=2;i+=4) WORLD.props['drop'+x].geo.box(i,2.3,0,i+.06,6.45,.06,DARK,AB);
   }
   for(let i=0;i<4;i++) freight('load'+i,44+i*7,-5,87);
-  panel(54,63); bench(48,60); bench(60,60);
+  panel(54,63,amber,true); bench(48,60); bench(60,60);
   pad(54,75);
 };
 defineLevel('bridge',{...site,name:'South quay',style:'docks',seed:420,bounds:[0,0,108,102],

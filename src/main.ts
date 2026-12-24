@@ -27,8 +27,8 @@ import { PMAX, weatherScene, scene } from './models';
 import { HK, SCAN, WX, loadWorld, vecScene } from './world_load';
 import { AU, SFX_SET, SONGS, VIEW, DPR, MG, M_BLUR, M_BR, M_COMP, M_COPY, M_FIN, OFF, PPU, S, SH, SW, advanceZoom, audioInit, camT, findPath, camYaw, camYawTo, computeCams, drawGrids, type PixelGrid, pass, playMusic, playSet, resize, setCamYaw, setCamYawTo, setShake, setSound, sfx, shake, snapCam, toScreen, vecCam } from './engine';
 import { MISSIONS, practice, SAVE, WEAPONS, fileInfo, openFile, setSAVE } from './campaign';
-import { MS, advanceWireView, agents, beams, cars, driveTo, flyers, hackJob, hackOn, hackT, heat, missionT, mkCarAt, people, pickups, selected, setBeams, setTime, setTimeScale, startMission, state, stats, target, time, timeScale, turrets, train } from './setup';
-import { sayLog, separatePeople, damageCar, dispatchPolice, explode, hackables, orderJack, spookVarga, startHack, updateAmbient, updateCar, updateDirector, updateParticles, updatePerson, updateRockets, updateTurret } from './sim';
+import { MS, advanceWireView, agents, beams, cars, driveTo, flyers, hackJob, hackOn, hackT, heat, missionT, mkCarAt, people, pickups, selected, setBeams, setObj, setTime, setTimeScale, startMission, state, stats, target, time, timeScale, turrets, train } from './setup';
+import { alertNpc, jackBlocked, sayLog, separatePeople, damageCar, dispatchPolice, explode, hackables, orderJack, spookVarga, startHack, updateAmbient, updateCar, updateDirector, updateParticles, updatePerson, updateRockets, updateTurret } from './sim';
 import { drawScanner, fires, scanClick, updateBarrels, updateFires } from './chaos';
 import { endMission, fmt, setFastEnd, setupAttract, updateMission } from './flow';
 import { aimAt, aimLock, cmdAttack, cmdMove, isJack, selAlive, setAimLock, setHack, setSlot, toggleCar, towerUnder } from './commands';
@@ -114,7 +114,7 @@ function frame(now) {
   const focus = hackOn && hackT === 1 ? MS?.wirePan?.view : undefined;
   advanceZoom(rdt, MS?.def?.id === 'courier' ? hackT : 0, zoomPivot, focus);
   advanceWireView(rdt);
-  setTimeScale(paused && state === 'play' ? 0 : hackOn ? 0.8 : 1);
+  setTimeScale(paused && state === 'play' ? 0 : performance.now() - (MS?.killT ?? -9e9) < 900 && !REDUCED ? 0.3 : hackOn ? 0.8 : 1);
   const dt = rdt * timeScale;
   if (dt > 0) setBeams([]);
   const playing = state === 'play' || state === 'won' || state === 'lost';
@@ -169,7 +169,7 @@ setBotHooks(step, renderFrame);
 window.__wetwire = { pixelScale: () => S, pixelsPerMetre: () => PPU, combat: combatApi, bot: botApi, targetPos, AU, SONGS, SFX_SET, playMusic, playSet, setSound, term, termUI, showTerminal, openPage, deploy, openFile, fileInfo, endIntro: skipBoot,
   get GW() { return GW; }, get walk() { return walk; }, get opq() { return opq; }, defineLevel, briefBitmap, findPath, SCAN, rng, ZONES, FILLERS, FEATURES, get G() { return G; },
   seed, rngState, setRngState, R, setFastEnd, setPause, Geo, renderFrame, hudTick, drawScanner, sayLog, get stats() { return stats; }, get turrets() { return turrets; },
-  step, startMission, endMission, mkCarAt, toggleCar, setHack, inspectHack, intercept, cmdMove, cmdAttack, setSlot, orderJack, startHack, hackables, explode, toScreen, resize, CFG, camT, MISSIONS, WEAPONS,
+  step, startMission, endMission, alertNpc, jackBlocked, setObj, mkCarAt, toggleCar, setHack, inspectHack, intercept, cmdMove, cmdAttack, setSlot, orderJack, startHack, hackables, explode, toScreen, resize, CFG, camT, MISSIONS, WEAPONS,
   get SAVE() { return SAVE; }, set SAVE(v) { setSAVE(v); }, get MS() { return MS; }, get WORLD() { return WORLD; }, get time() { return time; }, get missionT() { return missionT; }, get state() { return state; },
   get agents() { return agents; }, get people() { return people; }, get cars() { return cars; }, get pickups() { return pickups; }, get target() { return target; }, get heat() { return heat; }, get hackJob() { return hackJob; },
   WATER_Y, anchor, cable, heightAt, pipeRun, powerLine, setKitStrict, solid, solidAt,

@@ -36,14 +36,15 @@ export function updateMission(dt) {
   if (!playSet('sneak', combat ? 2 : MS.alarm > 0 || heat > 15 ? 1 : 0)) playMusic(combat ? 'danger' : 'infiltration', combat ? 0.4 : 2.5);
 }
 // a test that runs mission after mission reads MS.end and starts the next run itself
-let fastEnd = false, endTimer = 0;
-export function setFastEnd(v: boolean) { fastEnd = v; if (v) clearTimeout(endTimer); }
+let fastEnd = false;
+export function setFastEnd(v: boolean) { fastEnd = v; if (v) clearTimeout(MS?.endTimer); }
 export function endMission(res) {
   if (state !== 'play') return;
   endTutorial(res === 'win');
   setPause(false); $('#tip').hidden = true;
   setState(res === 'win' ? 'won' : 'lost');
   setHack(false); setHoldFire(false);
+  $('#missionMenu').close();
   playMusic(res === 'win' ? 'complete' : 'failed', 0.3);
  
   const L = settle(res);
@@ -51,7 +52,7 @@ export function endMission(res) {
   const retry = res==='fail' || res==='dead' ? MS.checkpoint : null;
   store(retry ? retry.company : SAVE);
   MS.end = { res, ...L };
-  if (!fastEnd) endTimer = window.setTimeout(() => showEnd(res, L, retry), res === 'win' ? 1400 : res === 'abort' ? 400 : 2200);
+  if (!fastEnd) MS.endTimer = window.setTimeout(() => showEnd(res, L, retry), res === 'win' ? 1400 : res === 'abort' ? 400 : 2200);
 }
 export const fmt = (n) => Math.round(n).toLocaleString('en-US');
 export function freeName(offset = 0) {
@@ -75,6 +76,7 @@ function settle(res) {
   if (res === 'win') {
     const repeat = !!SAVE.done[def.id];
     add(repeat ? 'Contract fee (repeat, half rate)' : 'Contract fee', Math.round(def.reward * (repeat ? 0.5 : 1)));
+    const bonus = (t, v, earned = true) => earned ? add(t, repeat ? v / 2 : v) : rows.push([t.split(' //')[0] + ' // missed', 0]);
     const ops = SAVE.ops ??= {};
     const award = (key, text) => {
       if (!ops[key]) { ops[key] = true; MS.asset = text; }
@@ -82,7 +84,7 @@ function settle(res) {
     if (def.id === 'courier' && !stats.civ && !stats.cops && heatPeak < 20) award('dock', '2 dock riflemen will join you on a later job.');
     if (def.id === 'halden' && target.hp === target.maxHp && !stats.hostiles && !stats.civ && !stats.cops) {
       award('pass', 'Halden’s pass opens the archive service door.');
-      add('Bloodless extraction', 2000);
+      bonus('Bloodless extraction', 2000);
     }
     if (def.id==='deadair') {
       const freed = SAVE.agents.find(r=>r.captive);
@@ -95,7 +97,7 @@ function settle(res) {
     }
     if (def.id === 'deadair' && !MS.lockdown) award('tap', 'TAP 7 bypasses airfield security.');
     if (def.id === 'archive') {
-      for (const item of MS.cases.slice(1)) if (item.carrier && !item.carrier.dead) add('Side vault', 2000);
+      for (const item of MS.cases.slice(1)) if (item.carrier && !item.carrier.dead) bonus('Side vault', 2000);
       if (MS.cases[2].carrier && !MS.cases[2].carrier.dead) award('manifest', 'Pod codes halve thaw time.');
     }
     if (def.id === 'cryo') for (const name of MS.rescued) {
@@ -106,10 +108,11 @@ function settle(res) {
       ops[name]=true;
       rows.push([name+' available for recruitment',0]);
     }
-    if (MS.delivered && stats.shots === 0 && !stats.civ) add('False manifest // silent handoff', 1800);
-    if (WORLD.kind === 'compound' && MS.alarm < 2) add('Silent bonus // no alarm', 2500);
-    if (WORLD.kind === 'city' && LEVEL.police !== false && heatPeak < 20) add('Low profile bonus // stayed CALM', 3000);
-    if (WORLD.kind === 'city' && LEVEL.police === false && LEVEL.civs !== 0 && stats.civ === 0) add('Clean job // no civilian casualties', 2500);
+    if (MS.delivered && stats.shots === 0 && !stats.civ) bonus('False manifest // silent handoff', 1800);
+    if (WORLD.kind === 'compound') bonus('Silent bonus // no alarm', 2500, MS.alarm < 2);
+    if (WORLD.kind === 'city' && LEVEL.police !== false) bonus('Low profile bonus // stayed CALM', 3000, heatPeak < 20 && !stats.cops);
+    if (WORLD.kind === 'city' && LEVEL.police === false && LEVEL.civs !== 0) bonus('Clean job // no civilian casualties', 2500, !stats.civ);
+    if (['archive', 'cryo', 'severance'].includes(def.id)) bonus('Silent bonus // no lockdown', 4000, !MS.lockdown);
   }
   if (stats.civ > 0) add('Civilian casualties x' + stats.civ + ' // cleanup', -150 * stats.civ);
   if (stats.cops > 0) add('Officers down x' + stats.cops + ' // settlements', -400 * stats.cops);
@@ -139,6 +142,8 @@ function settle(res) {
         rows.push([r.name+' // '+earned,0]);
       }
     }
+    // What came off a body has no papers. It works, but nobody buys it back.
+    r.loot = a.slots.filter(id => id && (!r.slots.includes(id) || r.loot?.includes(id)));
     r.slots = a.slots.slice();
     const am: any = {}; for (const id of r.slots) if (id && a.ammo[id]) { const w = WEAPONS[id], mx = w.mag * (w.mags || 1); am[id] = { mag: Math.min(a.ammo[id].mag, w.mag), res: Math.max(0, Math.min(a.ammo[id].res, mx - Math.min(a.ammo[id].mag, w.mag))) }; } r.ammo = am;
     r.charges = a.charges; r.kills += a.kills || 0; r.missions++;

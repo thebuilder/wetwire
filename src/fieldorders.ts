@@ -183,7 +183,7 @@ function details(e) {
   if (!marked && e.fac!=='corp' && e.fac!=='law') return;
   const name = marked ? ({compound:'Rusk',courier:'Courier',varga:'Varga',halden:'Dr. Halden',warrens:'Wire',airfield:'Okonkwo'})[MS.def.id]
     : e.role ? e.role[0].toUpperCase()+e.role.slice(1) : e.kind==='cop' ? 'Police' : e.kind==='militia' ? 'Militia' : e.guard ? 'Escort' : 'Guard';
-  const status = e.stun>0 ? 'Stunned' : e.state==='flee' || e.state==='run' ? 'Fleeing' : e.alerted ? 'Alert' : e.check && !e.check.returning ? 'Searching' : e.sus>.04 ? 'Suspicious' : 'Unaware';
+  const status = e.stun>0 ? 'Stunned' : e.state==='flee' || e.state==='run' ? 'Fleeing' : e.searchT ? 'Searching' : e.alerted ? 'Alert' : e.check && !e.check.returning ? 'Searching' : e.sus>.04 ? 'Suspicious' : 'Unaware';
   const weapon = WEAPONS[e.weapon]?.name;
   return {name:name || 'Target', status, color:e.alerted ? hostile : e.sus>.04 ? '#ffd181' : mint,
     info:weapon ? weapon[0]+weapon.slice(1).toLowerCase() : 'Unarmed'};

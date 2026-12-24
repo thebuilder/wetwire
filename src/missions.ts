@@ -2,7 +2,7 @@ import { $, U, R, Rpick, Rr, angDiff, lerp } from './core';
 import { WORLD } from './world_head';
 import { pedPos, randomPed } from './layout';
 import { spawnP } from './models';
-import { findPath, sfx } from './engine';
+import { findPath, nearestOpen, sfx } from './engine';
 import { MISSIONS, SAVE, WEAPONS, store } from './campaign';
 import { MS, SKINS, agents, lastCombat, militia, mkCarAt, mkPerson, people, renderObjs, setObj, setTarget, spawnCiv, target, time } from './setup';
 import { alertNpc, enterTower, followPath, say, spawnCorp, squadCenter, updateEntering } from './sim';
@@ -42,7 +42,7 @@ SCRIPTS.warrens = {
       }});
 
     setTarget(ganger(D.boss[0], D.boss[1], 'uzi', { boss: true, holdPost:true, hp: 220, maxHp: 220, mag: 50, color: [0.45, 0.08, 0.3], coat: 2, scale: 1.12, yaw: 0, postYaw: 0 }));
-    D.posts.forEach(([x, z], i) => ganger(x, z, i < 2 ? 'flamer' : i % 2 ? 'shotgun' : 'uzi', { tactical:i>=2, yaw: Rr(-1, 1), postYaw: Rr(-1, 1) }));
+    D.posts.map(([x, z]) => nearestOpen(x, z, 4) || [x, z]).forEach(([x, z], i) => ganger(x, z, i < 2 ? 'flamer' : i % 2 ? 'shotgun' : 'uzi', { tactical:i>=2, yaw: Rr(-1, 1), postYaw: Rr(-1, 1) }));
     for (let i = 0; i < 12; i++) {
       const g = spawnCiv(); const w = Rpick(['uzi', 'shotgun', 'pistol', 'uzi']);
       Object.assign(g, { kind: 'militia', fac: 'corp', state: 'patrol', walker: true, weapon: w, mag: WEAPONS[w].mag, armed: 1, color: Rpick(GANG), rim: [1, 0.55, 0.15], coat: 1, umb: 0, hp: 60, maxHp: 60, speed: 1.2, skin: Rpick(SKINS) });

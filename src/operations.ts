@@ -6,7 +6,8 @@ import { setGateCells } from './world_load';
 import { spans } from './sites';
 import { SCRIPTS } from './missions';
 import { MS, agents, blackouts, people, militia, mkCarAt, renderObjs, setObj, setTarget, time, stats } from './setup';
-import { alertNpc, explode, lure, say } from './sim';
+import { alertNpc, explode, hurt, lure, say } from './sim';
+import { column, deploy, guard, stock } from './siege';
 
 const city={world:'city',spot:'target',max:4};
 MISSIONS.splice(MISSIONS.findIndex(m=>m.id==='warrens'),0,
@@ -18,9 +19,9 @@ MISSIONS.splice(MISSIONS.findIndex(m=>m.id==='warrens'),0,
 MISSIONS.splice(MISSIONS.findIndex(m=>m.id==='airfield'),0,
   {...city,id:'bridge',code:'0420',title:'Bridge Out',region:'Harrow Bay // south quay',level:'bridge',weather:'storm',
     need:'warrens',reward:18000,spotLabel:'WINCH',targetMsg:'START THE WINCH // HOLD THE QUAY',
-    brief:'Start the *winch*. Keep troops away until all four containers are aboard.',
-    intel:['Wetwire raises bridges for *18s*','Drop crane loads on troops crossing','Five seconds at the winch stops the ship'],
-    threat:'Three assault waves',win:'The freighter cleared the bay.',fail:'Meridian seized the winch.'});
+    brief:'Start the *winch*. Keep troops away until all eight containers are aboard.',
+    intel:['Wetwire raises bridges for *18s*','Drop crane loads on troops crossing','A *Warden* shrugs off bullets. Use rockets, lasers or a crane load','*Supplies* on the quay refill guns and decks','Five seconds at the winch stops the ship'],
+    threat:'Six assault waves and a Warden',win:'The freighter cleared the bay.',fail:'Meridian seized the winch.'});
 MISSIONS.push(
   {...city,id:'archive',code:'0422',title:'Hard Copy',region:'Meridian // records vault',level:'archive',weather:'clear',
     need:'airfield',reward:22000,spotLabel:'ARCHIVE',targetMsg:'RECOVER THE CENTRE CASE // EXIT SOUTH',
@@ -48,22 +49,6 @@ function finish(success=true) {
 }
 const near=(p,x,z,r)=>!p.dead && Math.hypot(p.x-x,p.z-z)<=r;
 const operator=(x,z,r=2.8)=>agents.find(a=>!a.inCar&&!a.link&&near(a,x,z,r));
-const roles = {
-  heavy: {hp:155,scale:1.16,color:[.23,.22,.17]},
-  hunter: {hp:82,scale:1.04,color:[.48,.085,.045],thermal:true},
-  operator: {hp:85,scale:1.02,color:[.09,.24,.34]},
-  medic: {hp:75,scale:1.04,color:[.73,.72,.66]},
-};
-function guard(x,z,weapon='uzi',opts:any={}) {
-  const kit={hp:60,color:[.19,.18,.26],...roles[opts.role],...opts};
-  return militia(x,z,weapon,{tactical:true,rim:[1,.22,.35],maxHp:kit.hp,...kit});
-}
-function deploy(x,z,tx,tz,gun='uzi',opts={}) {
-  const p=guard(x,z,gun,opts);
-  alertNpc(p,tx,tz,'called');
-  p.sent=true;
-  return p;
-}
 function control(x,z,label,action,fx,onHack,duration='') {
   const node={dead:false,type:'control',level:MS.def.id==='bridge'?'civil':'sec',x,y:1.6,z,label,action,fx,duration,onHack};
   WORLD.nodes.push(node);
@@ -83,16 +68,16 @@ SCRIPTS.deadair={
     begin('Tap the relay',148,168,'RELAY','Exit west');
     MS.splice=0;
     for (const n of WORLD.nodes) if(n.type==='cam') n.level='civil';
-    guard(144,153,'uzi',{state:'patrol',wp:[[144,153],[144,159],[142,153],[115,150]],wi:1});
-    guard(102,150,'shotgun',{yaw:Math.PI,postYaw:Math.PI});
+    guard(144,153,'trooper',{state:'patrol',wp:[[144,153],[144,159],[142,153],[115,150]],wi:1});
+    guard(102,150,'breacher',{yaw:Math.PI,postYaw:Math.PI});
   },
   update(dt){
     if (!MS.lockdown && (spotted(dt)||stats.loud>0)) {
       MS.lockdown=true;
       say('LOCKDOWN // BACKDOOR LOST','bad');
-      deploy(157,181,148,168);
-      deploy(132,150,145,166,'shotgun');
-      deploy(65,150,40,164);
+      deploy(157,181,[148,168],'trooper');
+      deploy(132,150,[145,166],'breacher');
+      deploy(65,150,[40,164],'trooper');
     }
     if (MS.objs[0].st!=='open') return;
     MS.splice=operator(148,168)?MS.splice+dt:0;
@@ -116,6 +101,16 @@ function lift(x,up) {
     else if(up) { const dest=p.path.at(-1); p.path=findPath(p.x,p.z,dest.x,dest.z); }
   }
 }
+// Eight containers, six waves. Each wave leans on another crossing, so raising one bridge only moves the crowd.
+const CARGO=8, LOAD=12.5;
+const WAVES=[
+  {at:0,  name:'WEST AND EAST',teams:{0:'grunt 4',2:'grunt 4'}},
+  {at:16, name:'CENTRE',teams:{0:'grunt 3',1:'trooper 6'}},
+  {at:32, name:'EAST',teams:{0:'trooper 3',2:'breacher 4, trooper 4'}},
+  {at:50, name:'WEST',teams:{0:'heavy 1, trooper 7',1:'breacher 4',2:'grunt 4'}},
+  {at:66, name:'ALL BRIDGES',teams:{0:'trooper 6',1:'rifle 3, trooper 3',2:'breacher 5'}},
+  {at:84, name:'WARDEN AT THE CENTRE',teams:{0:'trooper 6',1:'warden 1, trooper 4',2:'trooper 6, rifle 1'}},
+];
 SCRIPTS.bridge={
   setup(){
     begin('Start the winch',54,64,'WINCH','Board the ship');
@@ -129,6 +124,7 @@ SCRIPTS.bridge={
       control(x,48,name+' CRANE','DROP','CRUSH AT LANDING',()=>{lane.dropped=true;});
       return lane;
     });
+    stock();
     if(SAVE.ops?.dock) for(const x of [36,72]) militia(x,56,'rifle',{fac:'follower',state:'post',holdPost:true,yaw:Math.PI,postYaw:Math.PI,rim:[.2,1,.74]});
   },
   update(dt){
@@ -139,6 +135,7 @@ SCRIPTS.bridge={
       if(lane.dropped && box.visible && (box.y-=dt*12)<=.15) {
         box.visible=false;
         explode(x,48,7,180,agents[0],true);
+        for(const p of people) if(!p.dead && p.fac==='corp' && near(p,x,48,3.6)) hurt(p,999,agents[0]);
       }
     }
     if(MS.objs[0].st!=='open' || (!MS.running && !operator(54,64))) return;
@@ -148,25 +145,26 @@ SCRIPTS.bridge={
     MS.capture=breached?MS.capture+dt*(held?.5:1):Math.max(0,MS.capture-dt*2);
     if(MS.capture>=5) {finish(false); return;}
     if(!breached) MS.load+=dt;
-    if(MS.wave<3 && MS.load>=MS.wave*14) {
-      const wave=MS.wave++;
-      for(const [i,x] of spans.entries()) {
-        deploy(x,25,54,63,i===wave?'shotgun':wave?'uzi':'pistol',{raider:true,hp:wave?90:60,...(wave===2 && i===0 && {role:'heavy',hp:155})});
-        if(wave && i!==wave) deploy(x+2,21,54,63,wave===2?'corprifle':'uzi',{raider:true,hp:90});
-      }
+    if(MS.wave<WAVES.length && MS.load>=WAVES[MS.wave].at) {
+      const {name,teams}=WAVES[MS.wave++];
+      say('WAVE '+MS.wave+'/'+WAVES.length+' // '+name,MS.wave===WAVES.length?'bad':'warn');
+      for(const [i,team] of Object.entries(teams)) column(spans[+i],12,[54,63],team,{raider:true});
     }
-    const loaded=Math.floor(MS.load/12);
-    for(let i=0;i<4;i++) {
-      const cargo=WORLD.props['load'+i], progress=MS.load/12-i;
+    const loaded=Math.floor(MS.load/LOAD);
+    for(let i=0;i<CARGO;i++) {
+      const cargo=WORLD.props['load'+i], progress=MS.load/LOAD-i;
       cargo.visible=progress>.78;
-      cargo.y=4.7+Math.max(0,1-progress)*38;
+      cargo.y=4.7+(i>3?2.36:0)+Math.max(0,1-progress)*38;
     }
-    objective(breached?'Clear winch · '+Math.ceil((5-MS.capture)*(held?2:1))+'s':'Defend winch · '+loaded+'/4');
-    if(loaded>=4) finish();
+    objective(breached?'Clear winch · '+Math.ceil((5-MS.capture)*(held?2:1))+'s':'Defend winch · '+loaded+'/'+CARGO);
+    if(loaded>=CARGO) finish();
   },
 };
 
 
+const kindOf=(gun,o:any={})=>o.role || (gun==='corprifle'?'rifle':gun==='shotgun'?'breacher':gun==='pistol'?'grunt':'trooper');
+const post_=(x,z,gun,o:any={})=>guard(x,z,kindOf(gun,o),{gun,...(o.role?{}:{hp:60}),...o});
+const send_=(x,z,tx,tz,gun='uzi',o:any={})=>deploy(x,z,[tx,tz],kindOf(gun,o),{gun,...(o.role?{}:{hp:60}),...o});
 function openDock() {
   const door=WORLD.gates[0];
   door.open=1;
@@ -176,18 +174,18 @@ function security(cryo=false) {
   if(!SAVE.ops?.pass || cryo) control(23,79,'WEST DOOR','OPEN','SERVICE ENTRANCE',openDock);
   if(SAVE.ops?.pass && !cryo) openDock();
   if(cryo) {
-    for(const x of [36,60]) guard(x,49,'corprifle',{thermal:true,hp:145,maxHp:145,holdPost:true});
+    for(const x of [36,60]) post_(x,49,'corprifle',{thermal:true,hp:145,maxHp:145,holdPost:true});
   }
   const posts=[[48,64],[84,63],[39,31],[60,37],[16,20],[80,21]];
-  posts.forEach(([x,z],i)=>guard(x,z,i%3===0?'corprifle':'uzi',{role:i===3?'medic':undefined,thermal:cryo,hp:cryo?95:85}));
+  posts.forEach(([x,z],i)=>post_(x,z,i%3===0?'corprifle':'uzi',{role:i===3?'medic':undefined,thermal:cryo,hp:cryo?95:85}));
   // The centre vault has a standing team behind its barricade.
-  if(!cryo) for(const [x,gun,role] of [[46,'uzi','heavy'],[50,'corprifle']]) guard(+x,32.4,gun as string,{role,hp:100,holdPost:true});
+  if(!cryo) for(const [x,gun,role] of [[46,'uzi','heavy'],[50,'corprifle']]) post_(+x,32.4,gun as string,{role,hp:100,holdPost:true});
 }
 function alarm(dt) {
   if(!MS.lockdown && spotted(dt)) {
     MS.lockdown=true; MS.teams=0; MS.teamAt=time;
     say('SECURITY INBOUND','bad');
-    for(const x of [18,79]) deploy(x,82,48,59,MS.cases?'corprifle':'uzi',MS.cases?{hp:100}:{});
+    for(const x of [18,79]) send_(x,82,48,59,MS.cases?'corprifle':'uzi',MS.cases?{hp:100}:{});
   }
   // A team through a side door every 15s until the job is done, so clearing the hall room by room costs time and blood.
   if(!MS.lockdown || MS.objs[0].st!=='open' || MS.teams>=5 || time<MS.teamAt) return;
@@ -195,8 +193,8 @@ function alarm(dt) {
   if(!door.length) return;
   const [x,z]=door[MS.teams%door.length], from=nearestOpen(x,z,4) || [x,z];
   MS.teams++; MS.teamAt=time+15;
-  deploy(from[0],from[1],known.x,known.z,'uzi');
-  deploy(from[0],from[1]+1.4,known.x,known.z,MS.cases?'corprifle':'uzi',MS.cases?{hp:100}:{});
+  send_(from[0],from[1],known.x,known.z,'uzi');
+  send_(from[0],from[1]+1.4,known.x,known.z,MS.cases?'corprifle':'uzi',MS.cases?{hp:100}:{});
 }
 const sideDoors=[[7,72],[90,72],[7,46],[90,46]];
 SCRIPTS.archive={
@@ -246,7 +244,7 @@ SCRIPTS.cryo={
     MS.pods=[16,48,80].map((x,i)=>({x,name:sleepers[i],progress:0,awake:false}));
     MS.rescued=[];
     MS.clock=control(48,24,'PURGE CLOCK','DELAY','MORE TIME',()=>{ MS.purge+=25; },'+25s');
-    MS.operator=guard(41,30,'corprifle',{role:'operator',thermal:true,hp:130});
+    MS.operator=post_(41,30,'corprifle',{role:'operator',thermal:true,hp:130});
     MS.jam=0;
   },
   update(dt){
@@ -270,11 +268,11 @@ SCRIPTS.cryo={
       if(MS.rescued.length===1) {
         blackouts.push({x:48,z:52,r:80,t:14});
         for (const l of WORLD.lights) if(l.kind!=='pad') l.off=14;
-        for(const x of [16,80]) deploy(x,86,48,44,'corprifle',{role:'hunter'});
+        for(const x of [16,80]) send_(x,86,48,44,'corprifle',{role:'hunter'});
         finish();
       } else if(pursuit) {
         // The second thaw brings a team in from the service doors to cut off the return.
-        for(const x of [8,88]) deploy(x,82,48,85,'corprifle',{role:'hunter'});
+        for(const x of [8,88]) send_(x,82,48,85,'corprifle',{role:'hunter'});
       }
     }
     const n=MS.rescued.length, remaining=MS.pods.filter(p=>!p.awake);
@@ -347,14 +345,14 @@ SCRIPTS.severance={
     });
     device('Siren',48,3,50,WORLD.sirenBulb,'SOUND',()=>lure({x:48,z:50}));
     for (const x of [17,79]) {
-      guard(x,62,'uzi',{hp:100});
-      guard(x+2,43,'corprifle',{hp:100});
+      post_(x,62,'uzi',{hp:100});
+      post_(x+2,43,'corprifle',{hp:100});
     }
-    guard(41,49,'uzi',{role:'heavy'});
-    guard(56,44,'pistol',{role:'medic'});
-    for (const x of [35,61]) guard(x,20.4,'corprifle',{hp:130,holdPost:true});
-    guard(32,23,'corprifle',{role:'hunter'});
-    MS.operator=guard(55,25,'corprifle',{role:'operator'});
+    post_(41,49,'uzi',{role:'heavy'});
+    post_(56,44,'pistol',{role:'medic'});
+    for (const x of [35,61]) post_(x,20.4,'corprifle',{hp:130,holdPost:true});
+    post_(32,23,'corprifle',{role:'hunter'});
+    MS.operator=post_(55,25,'corprifle',{role:'operator'});
     if (SAVE.ops?.ECHO) for(const c of WORLD.cams) c.off=999;
     const support=[SAVE.ops?.ECHO && 'Cameras off',SAVE.ops?.KITE && '+25s',SAVE.ops?.MOTH && 'Fast shutdown'].filter(Boolean);
     if(support.length) MS.support=support.join(' · ');
@@ -380,7 +378,7 @@ SCRIPTS.severance={
       setTarget({x:48,z:22,marker:'CORE'});
       // A quiet trip also cuts that court's distress signal.
       for(const feed of MS.feeds) if(!feed.silent)
-        for(const dx of [0,3]) deploy(feed.x<48?8+dx:88-dx,92,48,42,dx?'uzi':'corprifle',{role:'hunter'});
+        for(const dx of [0,3]) send_(feed.x<48?8+dx:88-dx,92,48,42,dx?'uzi':'corprifle',{role:'hunter'});
     }
     const seconds=SAVE.ops?.MOTH?3:6;
     MS.shutdown=operator(48,22,3)?MS.shutdown+dt:0;
@@ -389,7 +387,7 @@ SCRIPTS.severance={
       blackouts.push({x:48,z:50,r:110,t:999});
       // Security exits the side halls as the core goes dark. They cover
       // the return corridor, leaving both outside routes open.
-      for (const x of [36,60]) deploy(x,68,48,57,'corprifle',{role:'hunter'});
+      for (const x of [36,60]) send_(x,68,48,57,'corprifle',{role:'hunter'});
       objective('Meridian offline');
       finish();
     }

@@ -15,6 +15,7 @@ export const WEAPONS = {
   laser:    { name: 'LASER', cost: 24000, w: 3, kind: 'beam', energy: 30, range: 20, rof: 1.4, dmg: 90, noise: 18, desc: 'Pierces multiple targets.' },
   jack:     { name: 'MIND-JACK', cost: 5000, w: 1, kind: 'jack', energy: 30, range: 7.5, chan: 0.9, noise: 0, desc: 'Jack civilians to gain followers. At *2* you can jack police, at *6* guards.' },
   corprifle:{ name: 'CORP RIFLE', w: 3, kind: 'beam', range: 15, rof: 1.0, dmg: 22, noise: 20, npc: true, drop: 'laser', mag: 99, reload: 1 },
+  cannon:   { name: 'ROTARY CANNON', w: 6, rig: 2, kind: 'bullet', range: 14, rof: 9, dmg: 7, spread: 0.13, noise: 36, npc: true, drop: 'minigun', mag: 80, reload: 2.4 },
   turret:   { name: 'SENTRY', w: 9, kind: 'bullet', range: 15, rof: 6, dmg: 5, spread: 0.1, noise: 30, npc: true, mag: 999, reload: 1 },
 };
 const START_AVAIL = ['pistol', 'uzi', 'shotgun', 'jack'];

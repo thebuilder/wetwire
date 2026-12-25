@@ -7,7 +7,7 @@ import { LEVEL, PEDS, RN, groundY, nearestPed, pedPos } from './layout';
 import { parts, spawnP, tracer, tracers } from './models';
 import { setGateCells } from './world_load';
 import { SFX_SET, camT, findPath, losWalk, nearestNode, nearestOpen, roadRoute, setShake, sfx, shake } from './engine';
-import { GEAR, SAVE, WEAPONS, resDone } from './campaign';
+import { fullAmmo, GEAR, SAVE, WEAPONS, resDone } from './campaign';
 import { CAR_HALF, MS, SKINS, agents, beams, blackouts, cars, corpWaves, decals, dispatchT, driveTo, dyn, flyers, hackJob, heat, heatPeak, lastCombat, lastLoud, militia, missionT, mkCar, mkCarAt, mkPerson, people, pickNext, pickups, rockets, selected, setBlackouts, setCorpWaves, setDispatchT, setHackJob, setHeat, setHeatPeak, setLastCombat, setLastLoud, setObj, setSpotLogT, spotLogT, state, stats, target, time, train, turrets } from './setup';
 import { addFire, burnTick, fires, flameShot, hurtBarrel, ignite, panic } from './chaos';
 import { SCRIPTS, updateChairman } from './missions';
@@ -143,6 +143,8 @@ function dropWeapon(p) {
   let id = p.weapon; if (!id || !WEAPONS[id]) return;
   if (WEAPONS[id].drop) id = WEAPONS[id].drop;
   const w = WEAPONS[id]; if (!w || w.npc) return;
+  // A long fight leaves more guns than anyone needs. The oldest common ones go first.
+  if (pickups.length > 28) { const old = pickups.findIndex(it => WEAPONS[it.id] && WEAPONS[it.id].energy == null && SAVE.avail.includes(it.id) && !it.claim); if (old >= 0) pickups.splice(old, 1); }
   const sp = nearestOpen(p.x + Rr(-0.5, 0.5), p.z + Rr(-0.5, 0.5), 5) || [p.x, p.z];
   pickups.push({ id, x: sp[0], z: sp[1], mag: w.energy != null ? 0 : w.mag, res: 0, spin: R() * 6 });
 }
@@ -326,8 +328,9 @@ function applyHits(shooter, res, dmg, kind, range, far) {
   for (const h of res.hits) {
     if (h.f) { damageFixture(h.f,dmg); continue; }
     if (h.b) { hurtBarrel(h.b, dmg, shooter); continue; }
-    const o = h.p || h.c || h.tu, dm = range && o ? dmg * falloff(Math.hypot(o.x - shooter.x, o.z - shooter.z), range, far) : dmg;
+    const o = h.p || h.c || h.tu; let dm = range && o ? dmg * falloff(Math.hypot(o.x - shooter.x, o.z - shooter.z), range, far) : dmg;
     if (h.p) {
+      if (h.p.plate && kind in h.p.plate) { dm *= h.p.plate[kind]; if (R() < .4) sfx('hit_hard', h.p.x, h.p.z, .8); }
       const covered = h.p.crouch>.55 && !shooter.elev && coverAt(h.p,shooter);
       hurt(h.p,covered ? dm*.42 : dm,shooter);
     }
@@ -351,7 +354,10 @@ function fire(sh, wname, tx, tz, extraSpread?) {
   const yaw = Math.atan2(tx - sh.x, tz - sh.z);
   const sc = sh.scale || 1;
   const baseY = sh.elev || (sh.y != null ? sh.y : groundY(sh.x, sh.z));
-  const mx = sh.x + Math.sin(yaw) * 0.75 * sc + Math.cos(yaw) * 0.3 * sc, mz = sh.z + Math.cos(yaw) * 0.75 * sc - Math.sin(yaw) * 0.3 * sc, my = baseY + (w.rig === 4 ? 1.6 : w.rig ? 1.1 : 1.3) * sc;
+  // The gun sits beside the body. Where that puts a corner in the way of a shot the shooter can see, it leaves from the middle instead.
+  const ux = Math.sin(yaw), uz = Math.cos(yaw), gap = Math.hypot(tx - sh.x, tz - sh.z) - 0.6;
+  const side = wallDist(sh.x + uz * 0.3 * sc, sh.z - ux * 0.3 * sc, ux, uz, gap) < gap && wallDist(sh.x, sh.z, ux, uz, gap) >= gap ? 0 : 0.3 * sc;
+  const mx = sh.x + ux * 0.75 * sc + uz * side, mz = sh.z + uz * 0.75 * sc - ux * side, my = baseY + (w.rig === 4 ? 1.6 : w.rig ? 1.1 : 1.3) * sc;
   const per = sh.dose ? sh.dose.per : 0, crash = sh.crash > 0 ? 2.2 : 1;
   const d = sh.d || null;
   let range = w.range * (1 + 0.4 * per) * (d ? d.range : 1) * (sh.elev ? 1.3 : 1);
@@ -589,6 +595,7 @@ function findHostile(p, range, peopleOnly?) {
 }
 function tryPickup(a, it, forced) {
   if (it.id === 'case') { MS.hasCase = true; setObj('kill', 'done'); U.uPad.value = 1; say(a.name + ' HAS THE DATA CASE // EXTRACT AT THE NE PLAZA', 'warn'); sfx('zap', a.x, a.z, 0.6, 1.3); return true; }
+  if (it.uses) return resupply(a, it);
   const w = WEAPONS[it.id];
   capture(it.id);
   const si = a.slots.indexOf(it.id);
@@ -610,6 +617,19 @@ function tryPickup(a, it, forced) {
   if (old) { const am = a.ammo[old] || { mag: 0, res: 0 }; pickups.push({ id: old, x: a.x + 0.7, z: a.z + 0.3, mag: am.mag, res: am.res, spin: 0, cool: 2 }); delete a.ammo[old]; }
   a.slots[a.cur] = it.id; a.ammo[it.id] = { mag: it.mag, res: it.res };
   say(a.name + ' SWAPPED FOR THE ' + w.name + (agentLoad(a) > a.d.cap ? ' // OVERLOADED, MOVING SLOWER' : ''), agentLoad(a) > a.d.cap ? 'warn' : ''); sfx('ui', a.x, a.z, 0.6, 1.4); hudSquad(); return true;
+}
+/* A crate stays until it is used up, and only spends itself on someone who is short. */
+function resupply(a, it) {
+  let short = a.gear === 'medikit' && a.gearUsed || a.cell < 40;
+  for (const id of a.slots) if (id && fullAmmo(id)) { const w = WEAPONS[id], am = a.ammo[id] || { mag: 0, res: 0 }; if (am.mag + am.res < w.mag * w.mags * .6) short = true; }
+  const deck = GEAR[a.gear]?.charges; if (deck && a.charges < Math.ceil(deck / 2)) short = true;
+  if (!short) return false;
+  for (const id of a.slots) if (id && fullAmmo(id)) a.ammo[id] = fullAmmo(id);
+  a.cell = 100; a.gearUsed = false; if (deck) a.charges = deck;
+  a.reloadT = 0; say(a.name + ' RESUPPLIED', ''); sfx('ui', a.x, a.z, .6, 1.4); hudSquad();
+  if (--it.uses > 0) return false;
+  it.prop.visible = false;
+  return true;
 }
 function agentLoad(a) { return a.slots.reduce((s, id) => s + (id ? WEAPONS[id].w : 0), 0) + (a.gear ? GEAR[a.gear].w : 0); }
 function capture(id) {
@@ -1410,7 +1430,7 @@ function updateHostile(p, dt, skipColonel?) {
     p.repath = time + Rr(1.5, 2.5);
   }
   if (!relentless && time - p.seenT > 45) return startSearch(p);
-  const spd = p.role==='hunter' ? 4.6 : p.role==='heavy' ? 2.45 : p.kind === 'corp' ? 3.9 : 3.3;
+  const spd = p.pace || (p.role==='hunter' ? 4.6 : p.role==='heavy' ? 2.45 : p.kind === 'corp' ? 3.9 : 3.3);
   if (followPath(p, spd, dt)) { p.walk = 1; p.phase += dt * spd * 2.8; }
   else if (!relentless) startSearch(p);
   else { p.walk = lerp(p.walk, 0, Math.min(1, dt * 6)); p.yaw += dt * 0.8; }

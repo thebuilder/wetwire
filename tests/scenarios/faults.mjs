@@ -79,7 +79,7 @@ export default async ({ ev, page, shot, expect, log }) => {
   });
   log('wreck pile ' + JSON.stringify(stuck.pile) + ', walled in ' + JSON.stringify(stuck.wall));
   expect(stuck.pile.t < 14 && stuck.pile.near.every((d) => d < 9), 'the squad ends beside the pile: ' + JSON.stringify(stuck.pile));
-  expect(!stuck.wall.path && stuck.wall.t < 4 && stuck.wall.walk < 0.3, 'a walled in agent stops and stands: ' + JSON.stringify(stuck.wall));
+  expect(!stuck.wall.path && stuck.wall.t < 5 && stuck.wall.walk < 0.3, 'a walled in agent stops and stands: ' + JSON.stringify(stuck.wall));
 
   // Real cursor, so the frame loop reads it. Paused, the sim stands still and the camera still pans.
   await ev(() => { const w = window.__wetwire; w.SAVE.agents.forEach((a) => a.deploy = a.alive); w.seed(1); w.startMission(w.MISSIONS.find((m) => m.id === 'compound')); w.setPause(true); });

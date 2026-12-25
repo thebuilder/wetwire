@@ -43,6 +43,15 @@ function prop(id,x,y,z) {
   (WORLD.props ??= {})[id]={geo,x,y,z,visible:true};
   return geo;
 }
+function supplies(x,z) {
+  const crates=WORLD.crates ??= [], id='crate'+crates.length, g=prop(id,x,.16,z);
+  g.box(-.8,0,-.5,.8,.86,.5,[.1,.3,.27],AB);
+  for (const a of [-.62,.42]) g.box(a,.02,-.53,a+.2,.9,.53,steel,AB);
+  g.box(-.86,.86,-.56,.86,.98,.56,[.14,.4,.35],AB);
+  g.box(-.3,.36,.51,.3,.58,.54,ice,glow);
+  g.box(-.12,.98,-.4,.12,1,.4,ice,glow); g.box(-.4,.98,-.12,.4,1,.12,ice,glow);
+  crates.push({x,z,prop:WORLD.props[id]});
+}
 function freight(id,x,y,z) {
   const g=prop(id,x,y,z);
   g.box(-2.6,0,-1.2,2.6,2.3,1.2,[.49,.18,.08],AB);
@@ -92,7 +101,8 @@ ZONES.quay=()=>{
     freight('drop'+x,x,8,48);
     for (let i=-2;i<=2;i+=4) WORLD.props['drop'+x].geo.box(i,2.3,0,i+.06,6.45,.06,DARK,AB);
   }
-  for(let i=0;i<4;i++) freight('load'+i,44+i*7,-5,87);
+  for(let i=0;i<8;i++) freight('load'+i,44+i%4*7,-5,87);
+  supplies(30,66); supplies(78,66);
   panel(54,63,amber,true); bench(48,60); bench(60,60);
   pad(54,75);
 };

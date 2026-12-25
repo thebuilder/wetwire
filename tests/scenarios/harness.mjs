@@ -26,6 +26,8 @@ export default async ({ ev, expect, log, page }) => {
     const w = window.__wetwire, bot = w.bot, out = {};
     const before = JSON.stringify(w.SAVE.agents) + w.SAVE.cash;
     const squad = (over) => w.combat.SQUADS.find((s) => s.id === 'act1').agents.map((a, i) => ({ ...a, ...(over[i] || {}) }));
+    // Plated, since these runs exercise the phases and not the fight.
+    const tough = (over) => squad(over).map((a) => ({ ...a, mods: { ...a.mods, chest: 3, heart: 2 } }));
     // A phase that times out names itself and fails, even on a plan that would pass any terminal state.
     out.never = bot.run('compound', { name: 'probe', phases: [{ do: 'move', at: [113, 180], name: 'walk' }, { do: 'wait', name: 'never ends', timeout: 2 }, { do: 'extract' }] }, { seed: 3 });
     out.ghost = bot.run('compound', { name: 'win', phases: [{ do: 'pickup', name: 'nothing there', id: 'nothing', timeout: 3 }] }, { seed: 3 });
@@ -36,7 +38,7 @@ export default async ({ ev, expect, log, page }) => {
     out.thrown = bot.run('compound', 'win', { seed: 3 });
     clock.id = 'clock';
     // A plan that uses every kind of phase. Stays, because the colonel may well get away from it.
-    out.kit = bot.run('compound', { name: 'kit', stay: true, squad: squad({ 0: { gear: 'deck' } }), phases: [
+    out.kit = bot.run('compound', { name: 'kit', stay: true, squad: tough({ 0: { gear: 'deck' } }), phases: [
       { do: 'enter', name: 'in the van', car: () => w.MS.van, timeout: 10 },
       { do: 'drive', name: 'to the gate', at: [113, 165], timeout: 20 },
       { do: 'enter', name: 'out', leave: true, timeout: 5 },

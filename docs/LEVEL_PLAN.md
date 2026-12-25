@@ -20,7 +20,6 @@ prototypes.
   their fire killed her about a second after the jack on plain play. The airfield network layer is out of reach (one
   uplink, nothing important within 100 m). Wire can never escape, so his fail text can't fire. Trace burns send HBPD to levels
   with `police: false`. A car waits for ever behind anyone standing in its lane (`sim.ts` car loop), so a squad on the road stops a fleeing limo, and at Varga's firing spot [146,131] the limo never arrives.
-  Open, the shot line: an agent on an attack order can stand firing into a wall corner for good, because line of sight runs from the body and the shot from the muzzle (`sim.ts` `hasLOS`, `fire`). It timed out 0.5% of late squad against 12 turret fights, which is why the `combat` scenario is seeded.
 - **Light.** Lit share of walkable ground: compound 5%, airfield 15%, campus 22%, warrens 35%, docks 39%, downtown 43%.
   Guards see 15 m lit, 6.5 m unlit. Dark maps suit sneaking. Bright maps make a blackout mean something.
 - **Maps don't look distinct.** Three share the same pink and teal tower, and five of six read as dark slate.

@@ -160,7 +160,7 @@ export function uploadCars() {
     const pulse = 0.75 + 0.25 * Math.sin(time * 6 + t.x), g = t.friendly > 0 ? [0.3 * pulse * 2, 1 * pulse * 2, 0.85 * pulse * 2] : [2.2 * pulse, 0.15, 0.25]; ac.iAnim.setXYZW(i, g[0], g[1], g[2], t.dead ? 1 : 0);
   });
   uploadTinted(decalMesh, decals, (d, i, ac) => { setInst(decalMesh, i, d.x, d.y, d.z, d.yaw, d.s); ac.iColor.setXYZ(i, d.col[0], d.col[1], d.col[2]); ac.iAnim.setXYZW(i, d.ty || 0, d.seed || 0, 0, 0); });
-  uploadTinted(itemMesh, pickups, (it, i, ac) => {
+  uploadTinted(itemMesh, pickups.filter((q) => !q.uses), (it, i, ac) => {
     setInst(itemMesh, i, it.x, groundY(it.x, it.z) + 0.35 + Math.sin(time * 2.5 + it.spin) * 0.06, it.z, it.spin * 0.8, it.id === 'launcher' || it.id === 'minigun' ? 1.8 : 1.4);
     ac.iColor.setXYZ(i, 0.3, 0.31, 0.34);
     const g = SAVE.avail.includes(it.id) ? [0.3, 1, 0.85] : [1, 0.62, 0.18]; ac.iAnim.setXYZW(i, g[0], g[1], g[2], 0);
@@ -245,7 +245,7 @@ export function uploadLights() {
     light(d.x,d.y,d.z,d.r,d.c[0]*f,d.c[1]*f,d.c[2]*f);
   }
   for (const it of pickups) {
-    const nw = it.id==='case' || !SAVE.avail.includes(it.id), k = .55+.25*Math.sin(time*4+it.spin);
+    const nw = it.id==='case' || !it.uses && !SAVE.avail.includes(it.id), k = .55+.25*Math.sin(time*4+it.spin);
     light(it.x,.9,it.z,3.2,(nw?1.4:.3)*k,(nw ? .85 : 1.1)*k,(nw ? .25 : .95)*k);
   }
   for (const t of WORLD.towers) if (t.spotOn) {
@@ -437,11 +437,15 @@ export function drawOverlay() {
     }
     if (p.hp < p.maxHp && p !== target) { const w = 16 * DPR; ctx.fillStyle = SG + '0.25)'; ctx.fillRect(s0[0] - w / 2, s0[1] + 9 * DPR, w, 2 * DPR); ctx.fillStyle = SG + '0.9)'; ctx.fillRect(s0[0] - w / 2, s0[1] + 9 * DPR, w * p.hp / p.maxHp, 2 * DPR); }
   }
-  for (const it of pickups) {
-    toScreen(it.x, groundY(it.x, it.z) + 0.3, it.z, s0);
+  // Where guns pile up, only the one that matters most gets its name: new tech and supplies first.
+  const named = [], rank = (it) => it.id === 'case' || it.uses ? 0 : SAVE.avail.includes(it.id) ? 2 : 1;
+  for (const it of pickups.slice().sort((a, b) => rank(a) - rank(b))) {
+    toScreen(it.x, groundY(it.x, it.z) + (it.uses ? 1.4 : 0.3), it.z, s0);
     if (s0[0] < 0 || s0[1] < 0 || s0[0] > SW || s0[1] > SH) continue;
-    const nw = it.id === 'case' || !SAVE.avail.includes(it.id), col = (nw ? AM : PH) + '0.85)';
-    label(it.id === 'case' ? 'DATA CASE' : WEAPONS[it.id].name + (nw ? ' // NEW' : ''), s0[0], s0[1] - 12 * DPR, col);
+    if (named.some(([x, y]) => Math.abs(x - s0[0]) < 92 * DPR && Math.abs(y - s0[1]) < 17 * DPR)) continue;
+    named.push([s0[0], s0[1]]);
+    const nw = it.id === 'case' || !it.uses && !SAVE.avail.includes(it.id), col = (nw ? AM : PH) + '0.85)';
+    label(it.id === 'case' ? 'DATA CASE' : it.uses ? 'SUPPLIES' : WEAPONS[it.id].name + (nw ? ' // NEW' : ''), s0[0], s0[1] - 12 * DPR, col);
   }
   for (const a of agents) {
     if (a.dead) continue;

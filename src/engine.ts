@@ -29,7 +29,7 @@ export const M_COMP = qm(COMP_FS, {
   tC: { value: null }, tN: { value: null }, tD: { value: null }, uRes: { value: new THREE.Vector2() }, uFr: { value: new THREE.Vector4() },
   uNear: { value: 1 }, uFar: { value: 600 }, uVI: { value: new THREE.Matrix4() }, uTime: U.uTime, uOut: { value: 1 }, uRefl: { value: 0.85 },
   uSnap: { value: new THREE.Vector2() }, uDith: { value: 0.55 }, uQ: { value: 1 }, uLevels: { value: 6 }, uHack: { value: 0 }, uExp: { value: 1 }, uPal: { value: palVec }, uPalN: { value: PAL.length },
-  uWireTime: U.uWireTime, uCompound: U.uCompound, uDock: U.uDock, uFog: U.uFog, uUpV: { value: new THREE.Vector3() },
+  uWireTime: U.uWireTime, uCompound: U.uCompound, uDock: U.uDock, uFine: U.uFine, uFog: U.uFog, uUpV: { value: new THREE.Vector3() },
 });
 export const M_FIN = qm(FINAL_FS, { tP: { value: null }, tB1: { value: null }, tB2: { value: null }, uLow: { value: new THREE.Vector2() }, uS: { value: 3 }, uOff: { value: new THREE.Vector2() },
   uM: { value: 2 }, uScreen: { value: new THREE.Vector2() }, uBloom: { value: 0.85 }, uCrt: { value: 0.5 }, uFlash: { value: 0 }, uOpacity: { value: 1 }, uHack: { value: 0 } });

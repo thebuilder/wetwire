@@ -1,7 +1,7 @@
 import { U } from './core';
 import { addDyn } from './sim';
 import { setShake } from './engine';
-import { SAVE, mkRec } from './campaign';
+import { SAVE, heatTier, mkRec } from './campaign';
 import { WORLD, blockCells, openCells } from './world_head';
 import { setGateCells } from './world_load';
 import { findPath, sfx } from './engine';
@@ -152,7 +152,7 @@ function wake(i: number) {
   const [name, x, z] = PODS[i], [gun, sex] = SLEEPERS[name], look = makeAgent(mkRec(name, sex), 4 + i, x, z + 3, 0);
   people.splice(people.indexOf(look), 1);
   return militia(look.x, look.z, gun, { sleeper: true, name, idx: 4 + i, fieldLook: look.fieldLook, color: look.color, skin: look.skin, rim: look.rim, scale: look.scale, coat: 2,
-    fac: 'follower', state: 'follow', slot: i * 4 + 1, hp: 280, maxHp: 280 });
+    fac: 'follower', state: 'follow', slot: i * 4 + 1, hp: 380, maxHp: 380 });
 }
 SCRIPTS.cryo = {
   setup() {
@@ -160,7 +160,7 @@ SCRIPTS.cryo = {
     MS.pods = PODS.map(([name, x, z], i) => ({ name, x, z, left: PURGE[i], progress: 0, awake: false, dark: false }));
     MS.next = MS.pods[0]; MS.purge = PURGE[2]; MS.rescued = [];
     MS.clock = control(74, 38, 'PURGE CLOCK', 'DELAY', 'MORE TIME', () => { for (const p of MS.pods) p.left += 25; }, '+25s');
-    guard(43, 58, 'trooper', { thermal: true }); guard(52, 36, 'rifle', { thermal: true }); guard(70, 26, 'trooper', { thermal: true });
+    guard(43, 58, 'trooper', { thermal: true }); guard(52, 36, 'rifle', { thermal: true }); guard(73, 26, 'trooper', { thermal: true });
     guard(68, 56, 'trooper', { state: 'patrol', wp: [[68, 56], [48, 72]], wi: 1 });
     guard(84, 16, 'breacher', { thermal: true }); guard(92, 62, 'rifle', { thermal: true }); guard(106, 64, 'trooper', { thermal: true }); guard(98, 38, 'heavy', { thermal: true });
     guard(110, 24, 'trooper', { state: 'patrol', wp: [[110, 24], [86, 28], [112, 38]], wi: 1 });
@@ -193,7 +193,7 @@ SCRIPTS.cryo = {
         if (MS.objs[0].st === 'open' && MS.rescued.length >= CREW) {
           finish();
           // The way out goes past whoever they left at the door.
-          if (!MS.door) { MS.door = true; column(HALL.N[0], HALL.N[1], [32, 46], 'heavy 1, trooper 4, rifle 2', {}, true); say('THEY HOLD THE RECEPTION', 'bad'); }
+          if (!MS.door) { MS.door = true; column(HALL.N[0], HALL.N[1], [32, 46], 'heavy 1, trooper ' + (4 - heatTier()) + ', rifle 2', {}, true); say('THEY HOLD THE RECEPTION', 'bad'); }
         }
       } else if (p.left <= 0 && !p.progress) {
         p.dark = true; say(p.name + ' WENT DARK', 'bad');

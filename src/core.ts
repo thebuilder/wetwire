@@ -742,7 +742,7 @@ uniform sampler2D tC; uniform sampler2D tN; uniform sampler2D tD;
 uniform vec2 uRes; uniform vec4 uFr; uniform float uNear; uniform float uFar; uniform mat4 uVI;
 uniform vec2 uSnap; uniform float uTime; uniform float uOut; uniform float uRefl; uniform float uDith; uniform float uQ; uniform float uLevels; uniform float uHack; uniform float uExp;
 ${NETWORK_FS}
-uniform float uCompound; uniform float uDock;
+uniform float uCompound; uniform float uDock; uniform float uFine;
 uniform vec3 uPal[48]; uniform int uPalN; uniform vec3 uFog; uniform vec3 uUpV;
 varying vec2 vUv;
 float lin(vec2 uv){ return uNear + texture2D(tD, uv).r*(uFar - uNear); }
@@ -831,7 +831,7 @@ void main(){
   vec3 qc = col;
   if (uQ > 1.5) {
     qc = floor(clamp(col, 0., 1.)*uLevels + 0.5 + b*uDith) / uLevels;
-  } else if (uQ>.5 && (chr || uDock>.5 || uCompound>.5)) {
+  } else if (uQ>.5 && (chr || uDock>.5 || uCompound>.5 || uFine>.5)) {
     qc = floor(col*31.+.5+b*uDith)/31.;
   } else if (uQ > 0.5) {
     vec3 c2 = col + b*uDith*0.1;
@@ -891,7 +891,7 @@ if (!renderer.capabilities.isWebGL2) { const msg = 'This prototype needs WebGL 2
 renderer.autoClear = false;
 
 export const U = {
-  uCompound: { value: 0 }, uDock: { value: 0 }, uWireTime: { value: 0 },
+  uCompound: { value: 0 }, uDock: { value: 0 }, uFine: { value: 0 }, uWireTime: { value: 0 },
   uTime: { value: 0 }, uViewDir: { value: new THREE.Vector3() },
   uFog: { value: new THREE.Vector3(0.032, 0.028, 0.065) }, uFogDen: { value: 0.022 },
   uLights: { value: null as THREE.DataTexture | null },

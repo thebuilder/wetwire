@@ -74,7 +74,7 @@ defineLevel('relay',{...LEVELS.airfield,name:'Meridian signal station',civs:0,tr
   spots:{start:[112,195],target:[148,168]},uplinks:[{x:136,z:195,label:'SERVICE BOX',r:42}]});
 
 FILLERS.empty=()=>{};
-export const site={kind:'city',fill:'empty',police:false,civs:0,traffic:0,roads:[],style:'campus'};
+export const site={ownFloor:true,kind:'city',fill:'empty',police:false,civs:0,traffic:0,roads:[],style:'campus'};
 export const spans=[22,54,86];
 // The power yard east of the quay, behind a wall with one gate in it.
 export const yardWalls=[[109,46,111,68],[109,76,111,102],[157,46,159,59],[157,69,159,102],[196,46,198,102],[111,99,196,101]], SWITCH=[146,60];

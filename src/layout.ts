@@ -239,7 +239,8 @@ function drawRoads(L) {
     }
   }
   // walkable ground: sidewalks, lots and zones as merged boxes
-  coverRects((i) => CTX[i] === C_WALK || CTX[i] === C_LOT || CTX[i] === C_ZONE, 40, 40, (x0, z0, x1, z1) => G.box(x0, 0, z0, x1, 0.15, z1, [0.12, 0.12, 0.14], [K.WALK, 0, 0, 0]));
+  // A site lays its own floor, and pavement on top of it would hide it.
+  coverRects((i) => CTX[i] === C_WALK || CTX[i] === C_LOT || CTX[i] === C_ZONE && !L.ownFloor, 40, 40, (x0, z0, x1, z1) => G.box(x0, 0, z0, x1, 0.15, z1, [0.12, 0.12, 0.14], [K.WALK, 0, 0, 0]));
   // street lamps along roads, alternating sides
   for (const e of RN.edges) {
     if (e.kind === 'alley' || e.kind === 'path' || AIR[e.kind] || e.len < 14) continue;

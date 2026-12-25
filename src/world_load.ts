@@ -112,6 +112,8 @@ export function loadWorld(id, wx) {
   if (L.kind==='compound' && wx==='rain') {
     WX = { ...WX, rain:.4, fog:[.008,.032,.075], fogDen:.022, sky:[.058,.113,.195], key:[.09,.16,.245] };
   }
+  // Some sites have air of their own, and colours finer than the street palette.
+  if (L.air) WX = { ...WX, ...L.air };
   const b = L.bounds;
   walk.fill(0); opq.fill(0);
   for (let z = b[1]; z < b[3]; z++) walk.fill(1, z * GW + b[0], z * GW + b[2]);
@@ -153,6 +155,7 @@ export function loadWorld(id, wx) {
   }
   for (const t of trainCars) t.visible = !!WORLD.rail;
   U.uPadC.value.set(WORLD.padC[0], WORLD.padC[1]);
+  U.uFine.value = L.air ? 1 : 0;
   U.uFog.value.fromArray(WX.fog); U.uFogDen.value = WX.fogDen; U.uSky.value.fromArray(WX.sky); U.uKey.value.fromArray(WX.key);
   buildVecStatic();
 }

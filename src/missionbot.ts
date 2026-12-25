@@ -397,9 +397,9 @@ const dropLoads:Phase[]=[{do:'call',name:'crane watch',fn:()=>{ watcher=()=>{ if
 const getCase:Phase[]=[{do:'move',at:[56,19],within:3},{do:'wait',until:killed,timeout:6}];
 const hunted=(r:number)=>{ const [x,z]=squadCenter(); return people.some((p)=>!p.dead && p.fac==='corp' && p.alerted && !p.searchT && dist(p,x,z)<r); };
 const pod=(x:number,z:number,name:string):Phase[]=>[{do:'push',at:[x,z+6]},{do:'move',at:[x,z+3],within:3},{do:'wait',until:()=>MS.rescued.includes(name) || MS.pods.some((p)=>p.name===name && p.dark),timeout:12},
-  {do:'hold',name:'cover '+name,spots:[[x-2,z+6],[x+2,z+6],[x-4,z+9],[x+4,z+9]],until:()=>!hunted(55),timeout:80}];
+  {do:'hold',name:'cover '+name,spots:[[x-2,z+6],[x+2,z+6],[x-4,z+9],[x+4,z+9]],until:()=>{ const t=missionT-run.t0; return t>14 && !hunted(55) || t>45; },timeout:80}];
 // Somebody fell: the third pod makes up the number.
-const spare3:Phase[]=[{do:'push',at:[122,46]} as Phase,...pod(144,46,'ECHO'),{do:'push',at:[122,46]} as Phase].map((p)=>({...p,until:()=>MS.rescued.length>1 && p.at?.[0]!==122 && !p.spots || MS.rescued.length>1 && !hunted(55) || !!p.until?.()}));
+const spare3:Phase[]=[{do:'push',at:[122,46]} as Phase,...pod(144,46,'ECHO'),{do:'push',at:[122,46]} as Phase].map((p)=>({...p,until:()=>MS.rescued.length>1 && !(p.do==='hold' && hunted(55)) || !!p.until?.()}));
 // Staff first: seven followers, who arm themselves from whatever the guards drop.
 const crowd=(n=7):Phase[]=>Array.from({length:n},(_,i):Phase=>({do:'jack',name:'staff '+(i+1),target:labCoat,until:()=>missionT>70,timeout:80}));
 const thaw:Phase[]=[{do:'move',at:[59,21],within:3},{do:'wait',until:()=>MS.rescued.length>0,timeout:10},{do:'move',at:[99,77],within:3},{do:'wait',until:killed,timeout:10}];
@@ -552,7 +552,7 @@ export const BOTPLANS: Record<string, Record<string, BotPlan>> = {
     vandal:vandalRun([cutFeed(0),cutFeed(1),cutFeed(2),...shutDown]),
   },
   cryo:{
-    win:{phases:[{do:'push',at:[44,46]},...pod(59,18,'KITE'),{do:'push',at:[84,72]},...pod(99,74,'MOTH'),...spare3,{do:'push',at:[84,72]},{do:'push',at:[44,46]},{do:'push',at:[24,46]},{do:'extract'}]},
+    win:{phases:[{do:'push',at:[44,46]},...pod(59,18,'KITE'),{do:'push',at:[84,72]},...pod(99,74,'MOTH'),...spare3,{do:'push',at:[84,72]},{do:'push',at:[44,46]},...spare3,{do:'push',at:[44,46]},{do:'push',at:[24,46]},{do:'extract'}]},
     deep:{phases:[{do:'push',at:[44,46]},...pod(59,18,'KITE'),{do:'push',at:[84,72]},...pod(99,74,'MOTH'),{do:'push',at:[122,46]},...pod(144,46,'ECHO'),
       {do:'push',at:[122,46]},{do:'push',at:[84,72]},{do:'push',at:[44,46]},{do:'push',at:[24,46]},{do:'extract'}],limit:600},
     ignore:{phases:[...thaw,{do:'extract'}],worse:['lost','wins','rescued']},

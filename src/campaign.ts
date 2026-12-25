@@ -3,7 +3,7 @@ import { type AgentLook, BROWS, HAIRS, MOUTHS, SKINS } from './terminal/doll';
 /* ================================================================ campaign data */
 export const WEAPONS = {
   pistol:   { name: 'PISTOL', cost: 0, w: 1, kind: 'bullet', range: 12, rof: 2.4, dmg: 24, spread: 0.04, mag: 13, mags: 5, reload: 1.1, noise: 13, ammo: 0, desc: 'Accurate and quiet.' },
-  uzi:      { name: 'UZI', cost: 750, w: 2, kind: 'bullet', range: 13, rof: 11, dmg: 8, spread: 0.12, mag: 50, mags: 3, reload: 1.5, noise: 24, ammo: 60, desc: 'Fast, loud and wasteful.' },
+  uzi:      { name: 'UZI', cost: 750, w: 2, kind: 'bullet', range: 13, rof: 11, dmg: 8, spread: 0.12, mag: 50, mags: 5, reload: 1.5, noise: 24, ammo: 60, desc: 'Fast, loud and wasteful.' },
   shotgun:  { name: 'SHOTGUN', cost: 250, w: 2, kind: 'shot', pellets: 7, range: 7.5, rof: 1.2, dmg: 12, spread: 0.28, mag: 12, mags: 3, reload: 2.0, noise: 26, ammo: 40, desc: 'Devastating up close.' },
   rifle:    { name: 'LONG RIFLE', cost: 2500, w: 3, kind: 'bullet', range: 26, rof: 0.8, dmg: 55, spread: 0.006, mag: 10, mags: 3, reload: 2.2, noise: 30, ammo: 80, desc: 'Single shots at long range.' },
   flamer:   { name: 'FLAMER', cost: 3500, w: 3, rig: 3, kind: 'flame', range: 6.5, rof: 10, dmg: 5, mag: 120, mags: 2, reload: 2.2, noise: 16, ammo: 220, desc: 'Ignites people, cars and fuel.' },

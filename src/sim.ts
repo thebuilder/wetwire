@@ -53,7 +53,7 @@ function rayCircle(x0, z0, dx, dz, cx, cz, r) {
   const px = ox - dx * t, pz = oz - dz * t, d2 = px * px + pz * pz; if (d2 > r * r) return -1;
   return t - Math.sqrt(r * r - d2);
 }
-function hasLOS(a, b) { const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < 0.01) return true; return wallDist(a.x, a.z, dx / d, dz / d, d) >= d - 0.6; }
+export function hasLOS(a, b) { const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < 0.01) return true; return wallDist(a.x, a.z, dx / d, dz / d, d) >= d - 0.6; }
 function trace(shooter, x0, z0, dx, dz, range, pierce) {
   const wall = wallDist(x0, z0, dx, dz, range);
   const hits = [], sg = shooter ? group(shooter) : null;
@@ -140,7 +140,7 @@ export function hurt(p, dmg, src) {
   else if (p.fac === 'civ') { p.state = 'flee'; p.fx = src ? src.x : p.x; p.fz = src ? src.z : p.z; p.t = 8; }
 }
 function dropWeapon(p) {
-  let id = p.weapon; if (!id || !WEAPONS[id]) return;
+  let id = p.weapon; if (!id || !WEAPONS[id] || p.sleeper) return;
   if (WEAPONS[id].drop) id = WEAPONS[id].drop;
   const w = WEAPONS[id]; if (!w || w.npc) return;
   // A long fight leaves more guns than anyone needs. The oldest common ones go first.
@@ -159,7 +159,7 @@ function fallFromTower(p, src) {
   p.x = sp[0]; p.z = sp[1];
   for (let i = 0; i < 6; i++) spawnP(p.x, 0.3, p.z, Rr(-2, 2), Rr(1, 2.5), Rr(-2, 2), [0.12, 0.11, 0.1], 0.2, 0.6, 6);
 }
-function kill(p, src) {
+export function kill(p, src) {
   if (p.flank) endFlank(p);
   // Only rank-and-file security can be brought back. Their first down
   // is the only one that awards a kill or drops equipment.
@@ -595,7 +595,7 @@ function findHostile(p, range, peopleOnly?) {
 }
 function tryPickup(a, it, forced) {
   if (it.id === 'case') { MS.hasCase = true; setObj('kill', 'done'); U.uPad.value = 1; say(a.name + ' HAS THE DATA CASE // EXTRACT AT THE NE PLAZA', 'warn'); sfx('zap', a.x, a.z, 0.6, 1.3); return true; }
-  if (it.uses) return resupply(a, it);
+  if (it.uses) return false;
   const w = WEAPONS[it.id];
   capture(it.id);
   const si = a.slots.indexOf(it.id);
@@ -618,17 +618,20 @@ function tryPickup(a, it, forced) {
   a.slots[a.cur] = it.id; a.ammo[it.id] = { mag: it.mag, res: it.res };
   say(a.name + ' SWAPPED FOR THE ' + w.name + (agentLoad(a) > a.d.cap ? ' // OVERLOADED, MOVING SLOWER' : ''), agentLoad(a) > a.d.cap ? 'warn' : ''); sfx('ui', a.x, a.z, 0.6, 1.4); hudSquad(); return true;
 }
-/* A crate stays until it is used up, and only spends itself on someone who is short. */
-function resupply(a, it) {
-  let short = a.gear === 'medikit' && a.gearUsed || a.cell < 40;
-  for (const id of a.slots) if (id && fullAmmo(id)) { const w = WEAPONS[id], am = a.ammo[id] || { mag: 0, res: 0 }; if (am.mag + am.res < w.mag * w.mags * .6) short = true; }
+/* A crate serves whoever stands by it and is short of something, until it is used up */
+export function resupplyTick() {
+  for (const it of pickups) if (it.uses) for (const a of agents) if (!a.dead && !a.inCar && it.uses > 0 && distance(a, it) < 3 && resupply(a)) {
+    if (--it.uses < 1) { it.prop.visible = false; pickups.splice(pickups.indexOf(it), 1); return; }
+  }
+}
+function resupply(a) {
+  let short = a.gear === 'medikit' && a.gearUsed;
+  for (const id of a.slots) if (id && fullAmmo(id)) { const w = WEAPONS[id], am = a.ammo[id] || { mag: 0, res: 0 }; if (am.mag + am.res < w.mag * w.mags * .5) short = true; }
   const deck = GEAR[a.gear]?.charges; if (deck && a.charges < Math.ceil(deck / 2)) short = true;
   if (!short) return false;
   for (const id of a.slots) if (id && fullAmmo(id)) a.ammo[id] = fullAmmo(id);
   a.cell = 100; a.gearUsed = false; if (deck) a.charges = deck;
   a.reloadT = 0; say(a.name + ' RESUPPLIED', ''); sfx('ui', a.x, a.z, .6, 1.4); hudSquad();
-  if (--it.uses > 0) return false;
-  it.prop.visible = false;
   return true;
 }
 function agentLoad(a) { return a.slots.reduce((s, id) => s + (id ? WEAPONS[id].w : 0), 0) + (a.gear ? GEAR[a.gear].w : 0); }
@@ -1422,7 +1425,7 @@ function updateHostile(p, dt, skipColonel?) {
     if (followPath(p, 4.2, dt)) { p.walk = 1.2; p.phase += dt * 4.2 * 2.4; } return;
   }
   if (!p.path || !p.path.length || p.repath < time) {
-    const goal = p.raider ? [54,63] : p.lastKnown;
+    const goal = p.raider || p.lastKnown;
     if (goal) p.path = findPath(p.x, p.z, goal[0], goal[1]);
     // The spot itself may be a roof or a wall: as near as the ground allows is there.
     const end = p.path?.[p.path.length - 1];

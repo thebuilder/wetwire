@@ -148,7 +148,8 @@ function pointerUp(e: PointerEvent) {
     const sel = fieldTeam().filter((a) => !a.inCar);
     if (sel.length) {
       sel.sort((a, b) => Math.hypot(a.x - it.x, a.z - it.z) - Math.hypot(b.x - it.x, b.z - it.z));
-      cmdPickup(sel[0], it, e.shiftKey); return;
+      for (const a of it.uses ? sel : sel.slice(0, 1)) cmdPickup(a, it, e.shiftKey);
+      return;
     }
   }
   if (!e.shiftKey && !p.touch) {

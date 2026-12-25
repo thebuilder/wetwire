@@ -420,6 +420,7 @@ export function drawOverlay() {
   for (const p of people) {
     if (p.dead || p.inCar) continue;
     const gy = p.elev || groundY(p.x, p.z);
+    if (p.sleeper) { toScreen(p.x, gy + 2.5, p.z, s0); label(p.name, s0[0], s0[1] - 6 * DPR, PH + '.9)'); if (p.hp < p.maxHp) { const w = 16 * DPR; ctx.fillStyle = PH + '.25)'; ctx.fillRect(s0[0] - w / 2, s0[1] - 4 * DPR, w, 2 * DPR); ctx.fillStyle = PH + '.9)'; ctx.fillRect(s0[0] - w / 2, s0[1] - 4 * DPR, w * p.hp / p.maxHp, 2 * DPR); } }
     if (p.fac === 'follower') { toScreen(p.x, gy + 2.2, p.z, s0); ctx.strokeStyle = PH + '0.8)'; ctx.beginPath(); ctx.moveTo(s0[0] - 3 * DPR, s0[1] - 2 * DPR); ctx.lineTo(s0[0], s0[1] + 1 * DPR); ctx.lineTo(s0[0] + 3 * DPR, s0[1] - 2 * DPR); ctx.stroke(); continue; }
     if (p.fac !== 'corp' && p.fac !== 'law') continue;
     toScreen(p.x, gy + 2.3, p.z, s0);
@@ -501,8 +502,8 @@ export function drawOverlay() {
     label('CASE DROP',s0[0],s0[1]-22*DPR,AM+'0.95)');
   }
   if(!hackOn && MS.pods && MS.purge>0) for(const pod of MS.pods) {
-    if(pod.awake || (pod.x===48 && k.st==='open')) continue;
-    toScreen(pod.x,4.3,24,s0);
+    if(pod.awake || pod.dark || (pod===MS.next && k.st==='open')) continue;
+    toScreen(pod.x,4.3,pod.z,s0);
     label(pod.name,s0[0],s0[1],AM+'.92)');
   }
   if(!hackOn && MS.cases) for(const {prop,carrier} of MS.cases.slice(1)) {

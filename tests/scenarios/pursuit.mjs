@@ -7,11 +7,11 @@ export default async ({ ev, page, expect, shot }) => {
 
   await start('archive');
   const hunt = await ev(() => {
-    const w = window.__wetwire, g = w.people.find(p => p.fac === 'corp' && !p.holdPost && p.z > 60 && p.x < 60), home = [g.x, g.z];
+    const w = window.__wetwire, g = w.people.find(p => p.fac === 'corp' && !p.holdPost && p.z > 56 && p.z < 66 && p.x < 60), home = [g.x, g.z];
     for (const p of w.people) if (p !== g && p.fac === 'corp') p.dead = p.seen = true;
     for (const a of w.agents) a.hold = true;
     // seen once in the hall, then the whole squad is back at the south wall
-    const heard = [48, 58];
+    const heard = [56, 90];
     w.alertNpc(g, ...heard, 'heard');
     let searched = false, nearest = 1e9, calm = 0, cone = 0;
     for (let i = 0; i < 30 * 60 && !calm; i++) {
@@ -61,7 +61,7 @@ export default async ({ ev, page, expect, shot }) => {
     const w = window.__wetwire;
     for (const p of w.people) if (p.fac === 'corp') p.dead = p.seen = true;
     for (const c of w.WORLD.cams) c.off = 999;
-    for (const a of w.agents) { a.hold = true; a.x = 16; a.z = 26; }
+    for (const a of w.agents) { a.hold = true; a.x = 59; a.z = 21; }
     for (let i = 0; i < 30 * 5; i++) w.step(1 / 30);
     return w.MS.rescued.length === 1 && !w.MS.lockdown;
   }), 'the team sent after the first rescue does not spoil a silent job');

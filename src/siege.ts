@@ -1,5 +1,6 @@
 import { R } from './core';
 import { WORLD } from './world_head';
+import { nearestOpen } from './engine';
 import { alertNpc } from './sim';
 import { militia, pickups } from './setup';
 
@@ -32,13 +33,16 @@ export function deploy(x: number, z: number, to: number[], kind: Kind, opts: any
 export function column(x: number, z: number, to: number[], team: string, opts: any = {}) {
   const dx = to[0] - x, dz = to[1] - z, d = Math.hypot(dx, dz) || 1;
   let n = 0;
+  const total = team.split(', ').reduce((s, part) => s + +part.split(' ')[1], 0), rows = Math.floor((total - 1) / 3);
   for (const part of team.split(', ')) {
     const [kind, count] = part.split(' ');
     for (let i = 0; i < +count; i++, n++) {
-      const back = Math.floor(n / 3) * 1.5, side = (n % 3 - 1) * 1.5 + (R() - .5) * .5;
-      deploy(x - dx / d * back + dz / d * side, z - dz / d * back - dx / d * side, to, kind as Kind, opts);
+      const back = (Math.floor(n / 3) - rows) * 2.2, side = (n % 3 - 1) * 2.4 + (R() - .5) * .8;
+      const px = x - dx / d * back + dz / d * side, pz = z - dz / d * back - dx / d * side, at = nearestOpen(px, pz, 4) || [x, z];
+      // Each file keeps its own lane, so one rocket can't take a whole team.
+      deploy(at[0], at[1], nearestOpen(to[0] + dz / d * side * 1.4, to[1] - dx / d * side * 1.4, 3) || to, kind as Kind, opts);
     }
   }
 }
 /** The level's crates refill guns, cells, deck and medikit for whoever walks up to one, a few times over. */
-export function stock(uses = 4) { for (const { x, z, prop } of WORLD.crates || []) pickups.push({ id: 'supplies', x, z, uses, prop, mag: 0, res: 0, spin: 0 }); }
+export function stock(uses = 8) { for (const { x, z, prop } of WORLD.crates || []) pickups.push({ id: 'supplies', x, z, uses, prop, mag: 0, res: 0, spin: 0 }); }

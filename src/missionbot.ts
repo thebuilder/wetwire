@@ -13,10 +13,11 @@ import { endMission, fmt, setFastEnd } from './flow';
 import { cmdMove, freeAgent, setHoldFire, toggleCar } from './commands';
 import { extractPos, hudTick } from './hud';
 import { type AgentSpec, SQUADS, weaponValue } from './combatsim';
+import { hasLOS } from './sim';
 import { noiseTick, setPause } from './tactical';
 
 type XZ = [number, number];
-export type PhaseKind = 'move' | 'link' | 'unlink' | 'hack' | 'attack' | 'jack' | 'pickup' | 'enter' | 'drive' | 'ram' | 'clear' | 'wait' | 'extract' | 'vandal' | 'call' | 'holster';
+export type PhaseKind = 'move' | 'link' | 'unlink' | 'hack' | 'attack' | 'jack' | 'pickup' | 'enter' | 'drive' | 'ram' | 'clear' | 'wait' | 'extract' | 'vandal' | 'call' | 'holster' | 'push' | 'hold';
 export interface Phase {
   do: PhaseKind;
   name?: string;
@@ -36,6 +37,7 @@ export interface Phase {
   r?: number; // clear: radius, default 30
   t?: number; // wait, vandal: seconds
   fn?: () => void; // call
+  spots?: XZ[]; // hold: one each
 }
 export type BotSquad = string | AgentSpec[];
 export interface BotPlan {
@@ -86,7 +88,10 @@ function nearest(a: any, list: any[]) { let best = null, bd = 1e9; for (const f 
 let jacker: any = null;
 function pickWeapon(a: any, foe: any) {
   if (a === jacker || (a.swapT || 0) > time) return;
-  const d = dist(a, foe.x, foe.z), rocket = foe.model ? a.slots.indexOf('launcher') : -1;
+  const d = dist(a, foe.x, foe.z), tube = a.slots.indexOf('launcher'), am = a.ammo.launcher;
+  // Swapping throws a reload away, so an empty tube is filled before they arrive and stays in hand until somebody is close.
+  if (tube >= 0 && am?.mag === 0 && am.res > 0 && d > (a.cur === tube ? 6 : 16)) { if (a.cur !== tube) { a.cur = tube; a.reloadT = 0; } return; }
+  const rocket = foe.model ? a.slots.indexOf('launcher') : -1;
   const best = rocket >= 0 && weaponValue(a, 'launcher', d) > 0 ? rocket : weaponValue(a, a.slots[1], d) > weaponValue(a, a.slots[0], d) ? 1 : 0;
   const safe = a.slots[best]==='launcher' && !foe.model && a.slots[1-best] ? 1-best : best;
   if (safe !== a.cur && a.slots[safe]) { a.cur = safe; a.reloadT = 0; a.swapT = time + 1; }
@@ -98,6 +103,26 @@ function undying() {
   }
 }
 const assault = (a: any, T: any) => { if (a.inCar || a.link || a.jackTo) return; a.ftarget = T; a.fpoint = null; pickWeapon(a, T); };
+let watcher: (() => void) | null = null;
+/* how full the emptiest gun is, 1 for anything that recharges. A pistol only counts when it is all there is */
+const spare = (a: any) => Math.min(1, ...a.slots.filter((id: string) => id && a.ammo[id] && (id !== 'pistol' || !a.slots.some((q: string) => q && q !== 'pistol'))).map((id: string) => (a.ammo[id].mag + a.ammo[id].res) / (WEAPONS[id].mag * WEAPONS[id].mags)));
+/* picks the gun for who is there: armour and packs get the heavy one, and nobody fires a rocket at the squad's feet */
+function engage(a: any, r: number) {
+  if (a.gear === 'medikit' && !a.gearUsed && a.hp < a.maxHp * .45) { a.gearUsed = true; a.healT = 2; }
+  const foes = liveFoes().filter((f) => (f.alerted || f.kind === 'turret') && dist(a, f.x, f.z) < r && hasLOS(a, f));
+  if (!foes.length || a.inCar || a.link || a.jackTo) { a.ftarget = null; return false; }
+  const ready = (id: string) => !!id && a.slots.includes(id) && (WEAPONS[id].energy != null ? a.cell >= WEAPONS[id].energy : a.ammo[id]?.mag + a.ammo[id]?.res > 0);
+  const boss = foes.find((f) => f.warden), pack = foes.find((f) => dist(a, f.x, f.z) > 7 && foes.filter((q) => dist(q, f.x, f.z) < 3.5).length > 2);
+  const clear = (f: any) => agents.every((q) => q.dead || dist(q, f.x, f.z) > 6);
+  let T = nearest(a, foes), use = '';
+  if (boss && ready('laser')) { T = boss; use = 'laser'; } else if (boss && ready('launcher') && clear(boss)) { T = boss; use = 'launcher'; }
+  else if (pack && ready('launcher') && clear(pack)) { T = pack; use = 'launcher'; }
+  if (a.slots[a.cur] === 'launcher' && a.reloadT > 0 && dist(a, T.x, T.z) > 6) { a.ftarget = null; return true; }
+  if (use) { const i = a.slots.indexOf(use); if (i !== a.cur) { a.cur = i; a.reloadT = 0; a.swapT = time + 1; } } else pickWeapon(a, T);
+  // A named target far off would send them running, so only what is in reach.
+  a.ftarget = ready(a.slots[a.cur]) && dist(a, T.x, T.z) < WEAPONS[a.slots[a.cur]].range * a.d.range ? T : null;
+  return !!a.ftarget;
+}
 const nodeOf = (ph: Phase) => { const m = ph.node; return hackables().find((n) => typeof m === 'function' ? m(n) : n.label.includes(m)); };
 function uplinkFor(ph: Phase) {
   if (ph.uplink) return WORLD.uplinks.find((u) => u.label.includes(ph.uplink));
@@ -216,6 +241,32 @@ const PHASES: Record<PhaseKind, (ph: Phase, st: any, elapsed: number) => boolean
     if (time >= (st.next || 0) && T.some((a) => pathless(a) && dist(a, x, z) > 3)) { order(T, x, z, true); st.next = time + 3; }
     return false;
   },
+  /* walks up in good order: everyone stops to shoot whatever has seen them, and restocks once it is quiet */
+  push(ph, st) {
+    const T = team(ph), [x, z] = pos(ph.at), [cx, cz] = squadCenter();
+    let busy = false;
+    for (const a of T) if (engage(a, 15 * a.d.range)) busy = true;
+    if (busy) { st.next = 0; return false; }
+    if (T.every((a) => dist(a, x, z) <= (ph.within ?? 5))) return true;
+    if (time < (st.next || 0)) return false;
+    st.next = time + 1.5;
+    const low = T.find((a) => spare(a) < .35), crate = low && nearest({ x: cx, z: cz }, pickups.filter((p) => p.uses && dist(p, cx, cz) < 34));
+    if (crate) order(T.filter((a) => spare(a) < .6), crate.x, crate.z, true); else order(T, x, z, !ph.walk);
+    return false;
+  },
+  /* stands at a spot each, shoots what comes and fetches ammunition when a gun runs low */
+  hold(ph) {
+    const T = team(ph);
+    for (const [i, a] of T.entries()) {
+      if (a.inCar || a.link || a.jackTo) continue;
+      const crate = spare(a) < .2 && nearest(a, pickups.filter((p) => p.uses && dist(p, a.x, a.z) < 40));
+      if (crate) { if (pathless(a) && dist(a, crate.x, crate.z) > .9) order([a], crate.x, crate.z, true); a.ftarget = null; continue; }
+      const [x, z] = ph.spots![i % ph.spots!.length];
+      if (engage(a, 20) && dist(a, x, z) < 6) continue;
+      if (pathless(a) && dist(a, x, z) > 1.6) order([a], x, z, dist(a, x, z) > 6);
+    }
+    return !T.length;
+  },
   /* everyone dies, VIPs first. Shots pass through followers (sim.ts trace) and hardly scratch armoured cars, and a fleeing
      crowd can outrun the squad, so followers and anything chased for too long get a blast instead */
   vandal(ph, st, elapsed) {
@@ -236,7 +287,7 @@ const PHASES: Record<PhaseKind, (ph: Phase, st: any, elapsed: number) => boolean
   // Failure scenarios also suppress explicit attacks and put the weapon away.
   holster() { run.holstered = true; return true; },
 };
-const DEFAULT_TIMEOUT: Record<PhaseKind, number> = { move: 120, link: 60, unlink: 1, hack: 60, attack: 180, jack: 60, pickup: 90, enter: 60, drive: 120, ram: 120, clear: 180, wait: 120, extract: 300, vandal: 900, call: 1, holster: 1 };
+const DEFAULT_TIMEOUT: Record<PhaseKind, number> = { move: 120, link: 60, unlink: 1, hack: 60, attack: 180, jack: 60, pickup: 90, enter: 60, drive: 120, ram: 120, clear: 180, wait: 120, extract: 300, vandal: 900, call: 1, holster: 1, push: 150, hold: 180 };
 
 /* ---------------------------------------------------------------- ledger squads */
 /* What each contract needs. A WEAPONS or GEAR id is one carrier, so two uzis are listed twice, and a mod and version covers the
@@ -247,7 +298,7 @@ export const NEEDS: Record<string, string[]> = {
   halden: ['jack'],
   varga: ['deck', 'launcher', 'arms1'],
   warrens: ['chest1'],
-  deadair: ['deck'], bridge: ['deck'], archive: ['deck', 'eyes1', 'heart1', 'rifle'], cryo: ['deck'], severance: ['deck'],
+  deadair: ['deck'], bridge: ['deck', 'uzi', 'uzi', 'uzi', 'uzi', 'medikit', 'medikit', 'medikit'], archive: ['deck', 'eyes1', 'heart1'], cryo: ['deck'], severance: ['deck'],
   airfield: ['deck'],
 };
 export interface LedgerRow { id: string; bought: string[]; spent: number; low: number; fee: number; cash: number }
@@ -331,12 +382,19 @@ const guardOf = () => nearest(jackOf() || agents[0], people.filter((p) => !p.dea
 const toCase: Phase[] = [{ do: 'attack', name: 'courier', until: () => !!MS.caseDropped, timeout: 60 }, { do: 'pickup', name: 'the case', id: 'case', until: () => MS.hasCase, timeout: 30 }, { do: 'extract', name: 'pad' }];
 const tapRelay:Phase[]=[{do:'move',at:[148,168],within:2.6},{do:'wait',until:killed,timeout:10}];
 const winch:Phase={do:'move',at:[54,64],within:3,who:[1,2,3]};
-const defend:Phase={do:'wait',until:killed,timeout:70};
-const getCase:Phase[]=[{do:'move',at:[48,25],within:3},{do:'wait',until:killed,timeout:6}];
-const thaw:Phase[]=[{do:'move',at:[48,26],within:3},{do:'wait',until:killed,timeout:10}];
+const defend:Phase={do:'wait',until:killed,timeout:160};
+// A load is worth its charges when a pack is on the landing, and on the Warden.
+const dropLoads:Phase[]=[{do:'call',name:'crane watch',fn:()=>{ watcher=()=>{ if (hackJob || !killed || MS.objs[0].st!=='open') return; for (const [i,x] of [22,54,86].entries()) { const c=people.filter((p)=>!p.dead && p.fac==='corp' && Math.abs(p.x-x)<4 && p.z>41 && p.z<51), n=WORLD.nodes.find((q)=>q.label===['WEST','CENTRE','EAST'][i]+' CRANE'); if (!MS.lanes[i].dropped && (c.length>=4 || c.some((p)=>p.warden)) && agents.some((a)=>a.link && a.charges>0)) { startHack(n); return; } } }; }}];
+const getCase:Phase[]=[{do:'move',at:[56,19],within:3},{do:'wait',until:killed,timeout:6}];
+const hunted=(r:number)=>{ const [x,z]=squadCenter(); return people.some((p)=>!p.dead && p.fac==='corp' && p.alerted && !p.searchT && dist(p,x,z)<r); };
+const pod=(x:number,z:number,name:string):Phase[]=>[{do:'push',at:[x,z+6]},{do:'move',at:[x,z+3],within:3},{do:'wait',until:()=>MS.rescued.includes(name) || MS.pods.some((p)=>p.name===name && p.dark),timeout:12},
+  {do:'hold',name:'cover '+name,spots:[[x-2,z+6],[x+2,z+6],[x-4,z+9],[x+4,z+9]],until:()=>!hunted(70),timeout:60}];
+const thaw:Phase[]=[{do:'move',at:[59,21],within:3},{do:'wait',until:killed,timeout:10}];
 const vandalRun=(steps:Phase[]):BotPlan=>({immortal:true,phases:[{do:'vandal'},...steps,{do:'extract'}]});
-const cutFeed=(i:number):Phase=>({do:'attack',target:()=>MS.feeds[i]});
-const shutDown:Phase[]=[{do:'move',at:[48,22],within:3},{do:'wait',until:killed,timeout:10}];
+
+const cutFeed=(i:number):Phase=>({do:'attack',target:()=>MS.feeds[i],timeout:60});
+const cutLoud=(i:number,at:XZ):Phase[]=>[{do:'push',at},cutFeed(i)];
+const shutDown:Phase[]=[{do:'move',at:[75,83],within:3},{do:'wait',until:killed,timeout:160}];
 export const BOTPLANS: Record<string, Record<string, BotPlan>> = {
   compound: {
     win: { phases: [
@@ -444,28 +502,42 @@ export const BOTPLANS: Record<string, Record<string, BotPlan>> = {
     vandal:vandalRun(tapRelay),
   },
   bridge:{
-    win:{phases:[{do:'link',uplink:'QUAY CONTROL'},winch,{do:'hack',node:'WEST BRIDGE'},{do:'hack',node:'EAST BRIDGE'},{do:'unlink'},{do:'move',at:[48,62]},defend,{do:'extract'}]},
+    win:{phases:[winch,{do:'link',uplink:'QUAY CONTROL'},...dropLoads,{do:'hold',spots:[[50,62],[58,62],[46,62],[62,62]],until:killed},{do:'unlink'},{do:'extract'}],limit:500},
     ignore:{phases:[winch,{do:'move',at:[8,76]},defend,{do:'extract'}],expect:['fail','dead']},
     lose:{immortal:true,phases:[{do:'holster'},winch,{do:'move',at:[8,76]},defend,{do:'extract'}]},
     vandal:vandalRun([winch,defend]),
   },
   archive:{
-    win:{phases:[{do:'hack',node:'WEST DOOR',until:()=>WORLD.gates[0].open===1},{do:'unlink'},{do:'move',at:[23,72]},{do:'move',at:[21,45]},{do:'move',at:[80,25],within:3},{do:'clear',at:[48,31],r:12},...getCase,{do:'extract'}]},
+    win:{phases:[{do:'push',at:[56,92]},{do:'push',at:[56,49]},{do:'push',at:[56,24]},...getCase,
+      {do:'hold',name:'hold the vault side',spots:[[53,48],[59,48],[50,46],[62,46]],until:()=>MS.wave>3 && !hunted(40),timeout:150},{do:'push',at:[56,92]},{do:'push',at:[56,119],within:6},{do:'extract'}]},
+    /* the hall as a weapon: one agent on the stack controls, closing the aisle on whoever is in it */
+    stacks:{phases:[{do:'push',at:[56,92]},{do:'push',at:[56,49]},{do:'push',at:[56,24]},...getCase,{do:'link',uplink:'STACK CONTROL'},{do:'call',name:'stack watch',fn:()=>{ watcher=()=>{
+        if (hackJob || !agents.some((a)=>a.link && a.charges>0)) return;
+        const bay=MS.bays.find((q)=>{ const n=people.filter((p)=>!p.dead && p.fac==='corp' && Math.abs(p.x-q.x)<3 && p.z>58 && p.z<84); return q.want && (n.length>=4 || n.some((p)=>p.warden)); });
+        if (bay) startHack(bay.node); }; }},
+      {do:'hold',name:'hold the vault side',spots:[[53,48],[59,48],[50,46],[62,46]],until:()=>MS.wave>3 && !hunted(40),timeout:170},{do:'unlink'},{do:'push',at:[56,92]},{do:'push',at:[56,119],within:6},{do:'extract'}]},
     ignore:{phases:[...getCase,{do:'extract'}],worse:['lost','wins','asset']},
-    lose:{phases:[{do:'holster'},{do:'move',at:[48,57]},{do:'wait',t:120}]},
+    lose:{phases:[{do:'holster'},{do:'move',at:[56,57]},{do:'wait',t:120}]},
     vandal:vandalRun(getCase),
   },
   severance:{
-    win:{phases:[{do:'hack',node:'WEST FEED'},{do:'hack',node:'EAST FEED'},{do:'unlink'},
-      {do:'move',at:[48,70]},{do:'clear',at:[48,50],r:18},...shutDown,{do:'extract'}]},
-    ignore:{phases:[cutFeed(0),cutFeed(1),...shutDown,{do:'extract'}],worse:['lost','time','wins']},
-    lose:{immortal:true,phases:[{do:'hack',node:'WEST FEED'},{do:'unlink'},{do:'wait',timeout:115},{do:'extract'}]},
-    vandal:vandalRun([cutFeed(0),cutFeed(1),...shutDown]),
+    /* the quiet way in: the west feed from the street, the other two from the core bus, and only half the teams come */
+    win:{phases:[{do:'hack',node:'WEST FEED'},{do:'unlink'},{do:'push',at:[62,82]},{do:'hack',node:'NORTH FEED'},{do:'hack',node:'EAST FEED'},{do:'unlink'},{do:'move',at:[75,82.5],within:1.4,who:[0]},{do:'wait',until:()=>MS.running,timeout:8},
+      {do:'hold',spots:[[74,84],[66,66],[84,66],[84,84]],until:killed,timeout:150},{do:'extract'}]},
+    /* all three feeds shot, so every team comes at full strength: this one takes heavy weapons */
+    loud:{phases:[...cutLoud(0,[28,82]),...cutLoud(1,[70,32]),...cutLoud(2,[122,82]),{do:'push',at:[84,84]},{do:'move',at:[75,82.5],within:1.4,who:[0]},{do:'wait',until:()=>MS.running,timeout:8},
+      {do:'hold',spots:[[74,84],[66,66],[84,66],[84,84]],until:killed,timeout:150},{do:'extract'}]},
+    ignore:{phases:[cutFeed(0),cutFeed(1),cutFeed(2),...shutDown,{do:'extract'}],worse:['lost','time','wins']},
+    lose:{immortal:true,phases:[{do:'hack',node:'WEST FEED'},{do:'unlink'},{do:'wait',timeout:150},{do:'extract'}]},
+    vandal:vandalRun([cutFeed(0),cutFeed(1),cutFeed(2),...shutDown]),
   },
   cryo:{
-    win:{phases:[{do:'move',at:[48,70]},{do:'clear',at:[48,55],r:17},...thaw,{do:'move',at:[80,26],within:3},{do:'wait',t:4.5},{do:'extract'}]},
+    win:{phases:[{do:'push',at:[44,46]},{do:'push',at:[59,24]},{do:'move',at:[59,21],within:3},{do:'wait',until:killed,timeout:12},
+      {do:'hold',name:'meet the first team',spots:[[57,24],[61,24],[55,27],[63,27]],until:()=>!hunted(60),timeout:60},{do:'push',at:[24,46]},{do:'extract'}]},
+    deep:{phases:[{do:'push',at:[44,46]},...pod(59,18,'KITE'),{do:'push',at:[84,72]},...pod(99,74,'MOTH'),{do:'push',at:[122,46]},...pod(144,46,'ECHO'),
+      {do:'push',at:[122,46]},{do:'push',at:[84,72]},{do:'push',at:[44,46]},{do:'push',at:[24,46]},{do:'extract'}],limit:600},
     ignore:{phases:[...thaw,{do:'extract'}],worse:['lost','wins','rescued']},
-    lose:{immortal:true,phases:[{do:'wait',timeout:120},{do:'extract'}]},
+    lose:{immortal:true,phases:[{do:'wait',timeout:220},{do:'extract'}]},
     vandal:vandalRun(thaw),
   },
   warrens: {
@@ -643,6 +715,7 @@ function think() {
   const ph: Phase = r.ph, elapsed = missionT - r.t0;
   if ((ph.until && ph.until()) || PHASES[ph.do](ph, r.st, elapsed)) { enterPhase(r.pi + 1); return; }
   if (elapsed > (ph.timeout ?? (ph.t != null ? ph.t + 1 : DEFAULT_TIMEOUT[ph.do]))) stuck(ph, r.pi, elapsed);
+  watcher?.();
   if (!r.holstered) fightBack();
 }
 function stuck(ph: Phase, i: number, after: number) {
@@ -668,7 +741,7 @@ function begin(id: string, planArg: string | BotPlan, opts: RunOpts, stopAt?: st
   let ledger: Ledger | null = null, short: any = null;
   if (spec === 'ledger') try { ledger = squadFor(id, plan); } catch (e) { short = e; }
   keepSave = SAVE; setSAVE(ledger ? ledger.save : freshSave()); applySquad(spec);
-  setFastEnd(true); setPause(false); frames = []; jacker = null;
+  setFastEnd(true); setPause(false); frames = []; jacker = watcher = null;
   seed(sd);
   const name = plan.name || 'custom';
   run = {

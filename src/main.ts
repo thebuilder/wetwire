@@ -8,6 +8,7 @@ import './layout';
 import './levels';
 import './levels2';
 import './sites';
+import './meridian';
 import './models';
 import './world_load';
 import './engine';
@@ -17,6 +18,7 @@ import './sim';
 import './chaos';
 import './missions';
 import './operations';
+import './endgame';
 import { advanceArrival } from './arrival';
 import { missionMenu } from './missionmenu';
 import { $, CFG, Geo, R, REDUCED, U, angDiff, clamp, glCanvas, lerp, renderer, rng, rngState, seed, setRngState } from './core';
@@ -27,8 +29,8 @@ import { PMAX, weatherScene, scene } from './models';
 import { HK, SCAN, WX, loadWorld, vecScene } from './world_load';
 import { AU, SFX_SET, SONGS, VIEW, DPR, MG, M_BLUR, M_BR, M_COMP, M_COPY, M_FIN, OFF, PPU, S, SH, SW, advanceZoom, audioInit, camT, findPath, camYaw, camYawTo, computeCams, drawGrids, type PixelGrid, pass, playMusic, playSet, resize, setCamYaw, setCamYawTo, setShake, setSound, sfx, shake, snapCam, toScreen, vecCam } from './engine';
 import { MISSIONS, practice, SAVE, WEAPONS, fileInfo, openFile, setSAVE } from './campaign';
-import { MS, advanceWireView, agents, beams, cars, driveTo, flyers, hackJob, hackOn, hackT, heat, missionT, mkCarAt, people, pickups, selected, setBeams, setObj, setTime, setTimeScale, startMission, state, stats, target, time, timeScale, turrets, train } from './setup';
-import { alertNpc, jackBlocked, sayLog, separatePeople, damageCar, dispatchPolice, explode, hackables, orderJack, spookVarga, startHack, updateAmbient, updateCar, updateDirector, updateParticles, updatePerson, updateRockets, updateTurret } from './sim';
+import { MS, rockets, advanceWireView, agents, beams, cars, driveTo, flyers, hackJob, hackOn, hackT, heat, missionT, mkCarAt, people, pickups, selected, setBeams, setObj, setTime, setTimeScale, startMission, state, stats, target, time, timeScale, turrets, train } from './setup';
+import { alertNpc, resupplyTick, jackBlocked, sayLog, separatePeople, damageCar, dispatchPolice, explode, hackables, orderJack, spookVarga, startHack, updateAmbient, updateCar, updateDirector, updateParticles, updatePerson, updateRockets, updateTurret } from './sim';
 import { drawScanner, fires, scanClick, updateBarrels, updateFires } from './chaos';
 import { endMission, fmt, setFastEnd, setupAttract, updateMission } from './flow';
 import { aimAt, aimLock, cmdAttack, cmdMove, isJack, selAlive, setAimLock, setHack, setSlot, toggleCar, towerUnder } from './commands';
@@ -52,6 +54,7 @@ function step(dt) {
   for (const c of cars) updateCar(c, dt);
   for (const t of turrets) updateTurret(t, dt);
   updateRockets(dt); updateParticles(dt); updateAmbient(dt); updateDirector(dt); updateFires(dt); updateBarrels(dt);
+  resupplyTick();
   if (state === 'play') updateMission(dt);
   if (people.length > PMAX - 20) { const i = people.findIndex((p) => p.dead && p.kind !== 'agent' && p !== target); if (i >= 0) people.splice(i, 1); }
 }
@@ -168,7 +171,7 @@ setCombatStep(step);
 setBotHooks(step, renderFrame);
 window.__wetwire = { pixelScale: () => S, pixelsPerMetre: () => PPU, combat: combatApi, bot: botApi, targetPos, AU, SONGS, SFX_SET, playMusic, playSet, setSound, term, termUI, showTerminal, openPage, deploy, openFile, fileInfo, endIntro: skipBoot,
   get GW() { return GW; }, get walk() { return walk; }, get opq() { return opq; }, defineLevel, briefBitmap, findPath, SCAN, rng, ZONES, FILLERS, FEATURES, get G() { return G; },
-  seed, rngState, setRngState, R, setFastEnd, setPause, Geo, renderFrame, hudTick, drawScanner, sayLog, get stats() { return stats; }, get turrets() { return turrets; },
+  seed, rngState, setRngState, R, setFastEnd, setPause, Geo, renderFrame, hudTick, drawScanner, sayLog, get stats() { return stats; }, get turrets() { return turrets; }, get rockets() { return rockets; },
   step, startMission, endMission, alertNpc, jackBlocked, setObj, mkCarAt, toggleCar, setHack, inspectHack, intercept, cmdMove, cmdAttack, setSlot, orderJack, startHack, hackables, explode, toScreen, resize, CFG, camT, MISSIONS, WEAPONS,
   get SAVE() { return SAVE; }, set SAVE(v) { setSAVE(v); }, get MS() { return MS; }, get WORLD() { return WORLD; }, get time() { return time; }, get missionT() { return missionT; }, get state() { return state; },
   get agents() { return agents; }, get people() { return people; }, get cars() { return cars; }, get pickups() { return pickups; }, get target() { return target; }, get heat() { return heat; }, get hackJob() { return hackJob; },

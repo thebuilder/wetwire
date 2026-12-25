@@ -24,9 +24,9 @@ const TABLE = {
   warrens: { objects: [{ name: 'junk bridge', at: [40, 182], h: 0 }, { name: "Hulk's west end", at: [66, 182], h: 0 }] },
   deadair:{objects:[{name:'Service box',at:[136,195],h:1.8}]},
   bridge:{hard:true,objects:[{name:'Winch',at:[54,63],h:1.8}]},
-  archive:{hard:true,objects:[{name:'Delivery van',at:[23,96],h:2}]},
-  severance:{hard:true,objects:[{name:'Switchyard',at:[48,85],h:2}]},
-  cryo:{hard:true,objects:[{name:'Reception',at:[39,85],h:2}]},
+  archive:{hard:true,objects:[{name:'West gate',at:[42,105],h:2}]},
+  severance:{hard:true,objects:[{name:'Uplink',at:[69,127],h:2}]},
+  cryo:{hard:true,objects:[{name:'Reception',at:[32,52],h:2}]},
   airfield: { objects: [{ name: 'NW fuel tank', at: [191.5, 183.5], h: 3 }, { name: 'NE fuel tank', at: [210.5, 183.5], h: 3 }] },
 };
 if (process.env.FIRSTSIGHT_FAR) TABLE.compound.objects.push({ name: 'far object', at: [113, 10], h: 0 });

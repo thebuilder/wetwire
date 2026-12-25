@@ -6,7 +6,8 @@ export default async ({ page, ev, shot, expect, log }) => {
   await ev(() => { const w = window.__wetwire; w.termUI.screen = 'title'; w.termUI.screenT = performance.now(); });
   await wait(1900); await shot('intro');
   // On a busy machine the screenshot outlasts the intro, so rewind it before the key.
-  await ev(() => { window.__wetwire.termUI.screenT = performance.now() - 500; });
+  await ev(() => { const ui = window.__wetwire.termUI; ui.screenT = performance.now(); ui.titleAge = 99; });
+  await page.waitForFunction(() => window.__wetwire.termUI.titleAge < 99);   // the key handler reads the age the last frame drew
   await page.keyboard.press('x'); await wait(300);
   expect(await ev(() => window.__wetwire.termUI.screen) === 'title', 'the first key only skips the intro');
   await shot('title');

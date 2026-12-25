@@ -260,12 +260,12 @@ export default async ({ page, log, expect }) => {
         const w=window.__wetwire, a=w.agents[0], u=w.WORLD.uplinks.find(u=>u.label==='POWER POLE 7');
         w.CFG.timeScale=0; a.x=u.x+.8; a.z=u.z+.8; a.path=null; a.orders=[]; a.link=u; u.agent=a;
         w.camT.set(u.x,0,u.z); w.setHack(true);
-        await new Promise(done=>setTimeout(done,3000));
-        w.renderFrame();
-        const c=document.querySelector('#ov'), d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
-        const mint=x=>{ let n=0; for (let y=230;y<c.height-400;y++) { const i=(y*c.width+x)*4; if (d[i+3]>200 && Math.abs(d[i]-133)<12 && d[i+1]>240 && Math.abs(d[i+2]-225)<12) n++; } return n; };
-        const out={pins:document.querySelectorAll('#wirePins .connected:not(.source)').length,edge:mint(6)+mint(c.width-7)};
-        return out;
+        const c=document.querySelector('#ov');
+        const mint=x=>{ let n=0; const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; for (let y=230;y<c.height-400;y++) { const i=(y*c.width+x)*4; if (d[i+3]>200 && Math.abs(d[i]-133)<12 && d[i+1]>240 && Math.abs(d[i+2]-225)<12) n++; } return n; };
+        // The view fades in over drawn frames, which are few on a busy machine.
+        let edge=0;
+        for (let i=0;i<60 && edge<5;i++) { await new Promise(done=>setTimeout(done,500)); w.renderFrame(); edge=mint(6)+mint(c.width-7); }
+        return {pins:document.querySelectorAll('#wirePins .connected:not(.source)').length,edge};
       });
       await shot('wires');
       await ev(()=>{ const w=window.__wetwire, a=w.agents[0]; w.setHack(false); a.link.agent=null; a.link=null; w.CFG.timeScale=1; });

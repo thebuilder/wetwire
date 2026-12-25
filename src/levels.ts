@@ -1,7 +1,7 @@
 import { pierBlock, quayCrane, quayLights } from './harbour';
 import { K, TAU, clamp, lerp, pick, rng, rr } from './core';
 import { AB, DARK, G, NEONS, WORLD, addBarrel, blockCells, cellOk } from './world_head';
-import { CONT_COLS, WATER_Y, addLight, bench, cbox, floodTall, genBuilding, genCampusLab, genCorp, genDorm, genField, genGreen, genMarket, genPark, genParking, genPlaza, genYard, lampPost, lawn, path, solid } from './city_fns';
+import { CONT_COLS, WATER_Y, addLight, bench, cbox, floodTall, DISTRICT, genBuilding, genCampusLab, genCorp, genDorm, genField, genGreen, genMarket, genPark, genParking, genPlaza, genYard, lampPost, lawn, path, shipping, solid } from './city_fns';
 import { fenceRun, flowerBed, genCompound, hedge, leafTree, tree } from './world_build';
 import { CTX, C_ROAD, C_VOID, FEATURES, FILLERS, LE, LEVEL, RN, ZONES, coverRects, defineLevel, lci } from './layout';
 
@@ -39,12 +39,42 @@ export function ridgeRoof(x0, z0, x1, z1, h, rh, col) {
     G.poly([[x0, h, z0], [x1, h, z0], [xm, h + rh, z0]], col, AB, IN); G.poly([[x0, h, z1], [x1, h, z1], [xm, h + rh, z1]], col, AB, IN);
   }
 }
+// Walls and roofs per yard: the foundry in rust and ochre, the west yard in green and teal, the terminal side in red and blue.
+const YARDS = {
+  foundry: { walls: [[0.5, 0.23, 0.12], [0.46, 0.32, 0.16], [0.4, 0.2, 0.16]], roofs: [[0.55, 0.19, 0.08], [0.5, 0.33, 0.1], [0.36, 0.25, 0.22]] },
+  west: { walls: [[0.2, 0.38, 0.34], [0.36, 0.38, 0.34], [0.24, 0.32, 0.4]], roofs: [[0.08, 0.36, 0.32], [0.18, 0.34, 0.14], [0.3, 0.34, 0.36], [0.46, 0.24, 0.1]] },
+  terminal: { walls: [[0.42, 0.4, 0.4], [0.26, 0.3, 0.46], [0.44, 0.24, 0.24]], roofs: [[0.52, 0.09, 0.1], [0.1, 0.22, 0.5], [0.38, 0.38, 0.42]] },
+};
+const DIGITS = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001', '111100111001111', '111100111101111', '111001001001001', '111101111101111', '111101111001111'];
+/** Sheet seams, skylights, vents and a painted shed number, laid on the two slopes of a ridge roof. */
+function roofSheets(x0: number, z0: number, x1: number, z1: number, h: number, rh: number, col: number[], n: number) {
+  const along = x1 - x0 >= z1 - z0, u0 = along ? x0 : z0, u1 = along ? x1 : z1, m = along ? (z0 + z1) / 2 : (x0 + x1) / 2, half = (along ? z1 - z0 : x1 - x0) / 2;
+  // u runs along the ridge, v up the slope from the eave in metres
+  const lay = (s: number, a: number, v0: number, b: number, v1: number, up: number, c: number[], aux = AB) => {
+    const at = (u: number, v: number) => { const y = h + rh * v / half + up, w = m + s * (half - v); return along ? [u, y, w] : [w, y, u]; };
+    G.poly([at(a, v0), at(b, v0), at(b, v1), at(a, v1)], c, aux, along ? [(a + b) / 2, h - 2, m] : [m, h - 2, (a + b) / 2]);
+  };
+  const seam = col.map((v) => v * 0.55), pale = col.map((v) => v * 0.5 + 0.3), skylit = n % 3 > 0;
+  for (const s of [-1, 1]) {
+    for (let u = u0 + 2; u < u1 - 0.5; u += 2) lay(s, u, 0, u + 0.12, half, 0.03, seam);
+    lay(s, u0, 0, u0 + 0.9, half, 0.04, pale); lay(s, u1 - 0.9, 0, u1, half, 0.04, pale);
+    if (half > 4) for (let u = u0 + 3, i = 0; u + 1.8 < u1 - 2; u += 4, i++) lay(s, u + 0.16, half * 0.62, u + 1.88, half * 0.86, 0.06, skylit ? (i * 5 + n) % 4 ? [1, 0.6, 0.24] : [0.35, 0.8, 1] : [0.05, 0.08, 0.13], skylit ? [K.LAMP, (i * 7 + n) % 3 ? 0.42 : 0.12, 0, 0] : AB);
+  }
+  for (let u = u0 + 3; u + 1.6 < u1 - 2; u += 6) { const [a, b, c, d] = along ? [u, m - 0.55, u + 1.6, m + 0.55] : [m - 0.55, u, m + 0.55, u + 1.6]; G.box(a, h + rh - 0.25, b, c, h + rh + 0.55, d, [0.3, 0.32, 0.38], AB); }
+  // the number reads from the south and east, where the camera starts
+  const q = Math.min(1, half * 0.11), left = along ? u0 + 2.4 : u1 - 2.4, dir = along ? 1 : -1;
+  if (half > 5 && u1 - u0 > 12) [n % 9 + 1, n % 7].forEach((digit, k) => { for (let i = 0; i < 15; i++) if (DIGITS[digit][i] === '1') { const a = left + dir * (k * 4 + i % 3) * q, v = 0.8 + (4 - Math.floor(i / 3)) * q; lay(1, Math.min(a, a + dir * q), v, Math.max(a, a + dir * q), v + q, 0.07, [0.8, 0.78, 0.7]); } });
+}
 export function genWarehouse(x0, z0, x1, z1, o, h) {
   h = h || Math.round(rr(6, 9));
-  const col = pick(WH_COLS).map((v) => v * rr(0.85, 1.1));
+  let col = pick(WH_COLS).map((v) => v * rr(0.85, 1.1));
+  const n = Math.abs(Math.round(x0 * 31 + z0 * 17 + x1 * 5)), yard = DISTRICT !== 'docks' ? null : x0 >= 90 ? YARDS.terminal : z0 < 96 ? YARDS.foundry : YARDS.west;
+  if (yard) col = yard.walls[n % yard.walls.length];
   solid(x0, 0, z0, x1, h, z1, col, AB); blockCells(x0, z0, x1, z1);
   G.box(x0 - 0.05, h - 1.2, z0 - 0.05, x1 + 0.05, h - 0.9, z1 + 0.05, col.map((v) => v * 0.6), AB);
-  ridgeRoof(x0, z0, x1, z1, h, Math.min(2.4, Math.min(x1 - x0, z1 - z0) * 0.18), col.map((v) => v * 0.75));
+  const rh = Math.min(2.4, Math.min(x1 - x0, z1 - z0) * 0.18), roof = yard ? yard.roofs[(n >> 2) % yard.roofs.length].map((v) => v * 1.35) : col.map((v) => v * 0.75);
+  ridgeRoof(x0, z0, x1, z1, h, rh, roof);
+  if (yard) roofSheets(x0, z0, x1, z1, h, rh, roof, n);
   if (!o || !o.inside) return;
   const sides = [];
   if (o.open.n) sides.push(['x', z0, -1, x0, x1]); if (o.open.s) sides.push(['x', z1, 1, x0, x1]);
@@ -65,7 +95,7 @@ function genFactory(x0, z0, x1, z1, zn) {
   const W = x1 - x0;
   G.box(x0, 0.15, z0, x1, 0.16, z1, [0.11, 0.105, 0.1], [K.WALK, 0, 0, 0]);
   // sawtooth hall
-  const hx0 = x0 + 3, hx1 = x0 + Math.round(W * 0.55), hz0 = z0 + 3, hz1 = z1 - 5, h = 8, col = [0.21, 0.19, 0.17];
+  const hx0 = x0 + 3, hx1 = x0 + Math.round(W * 0.55), hz0 = z0 + 3, hz1 = z1 - 5, h = 8, col = [0.46, 0.22, 0.13];
   solid(hx0, 0, hz0, hx1, h, hz1, col, [K.BLDG, 0, 0.41, 3]); blockCells(hx0, hz0, hx1, hz1);
   const IN = [(hx0 + hx1) / 2, h - 2, (hz0 + hz1) / 2];
   for (let x = hx0; x < hx1 - 0.5; x += 4) {
@@ -98,8 +128,8 @@ function genFactory(x0, z0, x1, z1, zn) {
   const tz = z1 - 12, tx0 = hx1 + 4;
   let lastTank = 0;
   for (let tx = tx0; tx + 4 < x1 - 2; tx += 9) {
-    G.prism(tx + 3.5, tz, 0, 7, 7, 7, 7, 7, 12, [0.34, 0.35, 0.33], AB);
-    G.prism(tx + 3.5, tz, 7, 8.2, 7, 7, 3, 3, 12, [0.3, 0.31, 0.29], AB);
+    G.prism(tx + 3.5, tz, 0, 7, 7, 7, 7, 7, 12, [0.5, 0.46, 0.4], AB); G.prism(tx + 3.5, tz, 4.6, 6, 7.1, 7.1, 7.1, 7.1, 12, [0.75, 0.24, 0.05], AB);
+    G.prism(tx + 3.5, tz, 7, 8.2, 7, 7, 3, 3, 12, [0.42, 0.4, 0.36], AB);
     G.box(tx + 0.3, 3, tz - 0.4, tx + 0.5, 7, tz + 0.4, [0.9, 0.62, 0.15], AB);
     blockCells(tx, tz - 3.5, tx + 7, tz + 3.5); WORLD.edges.push([tx, 0, tz - 3.5, tx + 7, 8.2, tz + 3.5]);
     lastTank = tx + 3.5;
@@ -180,7 +210,7 @@ function ship(x0, z0, x1, z1, col, loading=false) {
     const count=1+Math.floor(rng()*2);
     for(let i=0;i<count;i++) {
       const y=4.7+i*2.6;
-      obox(ax,u,y,v,u+6,y+2.6,v+2.4,pick(CONT_COLS),AB);
+      obox(ax,u,y,v,u+6,y+2.6,v+2.4,shipping(pick(CONT_COLS)),AB);
       obox(ax,u-.025,y+2.45,v-.025,u+6.025,y+2.61,v+2.425,steel,AB);
       for(const dv of [.24,.92,1.48,2.16]) obox(ax,u+6,y+.13,v+dv,u+6.07,y+2.44,v+dv+.065,steel,AB);
       obox(ax,u+.38,y+1.51,v+2.4,u+1.31,y+2.13,v+2.45,[.65,.57,.45],AB);
@@ -427,7 +457,7 @@ defineLevel('downtown', {
 
 defineLevel('docks', {
   kind: 'city', name: 'Harrow Bay docks', style: 'docks', fill: 'docks', seed: 52031, bounds: [0, 0, 226, 226], lotMax: 24, core: [140, 90],
-  voids: [[196, -200, 420, 420], [112, 195, 420, 420]],
+  voids: [[196, -200, 420, 420], [112, 195, 420, 420]], verge: 'kerb',
   roads: [
     { name: 'Quay Rd', pts: [[187, -60], [187, 164], [165, 186], [60, 186], [30, 216], [30, 290]], w: 12 },
     { name: 'Harbour St', pts: [[-60, 40], [187, 40]], w: 10 },

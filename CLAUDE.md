@@ -82,7 +82,8 @@ room its own floor (`slabs`), light and kind of cover, so a screenshot without t
 and sky, draws it in fine colour steps instead of the street palette, which turns dark colours into the same slate, and cuts away anything above
 waist height in front of an agent. Downtown, the Warrens, the campus and the airfield use it too, with a set
 of colours per area (`QUARTERS` in `levels2.ts`, `CAMPUS` and `SECTOR` in `city_fns.ts`). `pave` is a level's pavement colour, and `verge` lays
-smooth pavement along slanted streets, over grass or plain kerb. `roofDeck` and `roofTop` dress flat roofs by position, so they leave the level's random stream alone.
+smooth pavement along slanted streets, over grass or plain kerb. `roofDeck` and `roofTop` dress flat roofs by position, so they leave the level's random stream alone. The docks keep their own storm light and grading (`uDock`)
+instead of `air`; it is so blue that paint there needs strong colours (`SHIPPING` for containers, `YARDS` and `roofSheets` for the sheds).
 
 ## Waves and money
 

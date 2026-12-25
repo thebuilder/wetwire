@@ -125,7 +125,7 @@ void main(){
   bool heavy = build == 1., hunched = build == 2., upright = build == 3., quick = build == 4.;
   bool specialist = iMisc.z < 0.;
   bool agent = iMisc.z > 4.5;
-  bool kestrel = iMisc.z == 5., oda = iMisc.z == 6., vance = iMisc.z == 7., saint = iMisc.z == 8.;
+  bool munk = iMisc.z == 5., oda = iMisc.z == 6., vance = iMisc.z == 7., saint = iMisc.z == 8.;
   if (a.z > 0.5 && a.z < 1.5) c = iColor; else if (a.z > 1.5 && a.z < 2.5) c = iSkin;
   float hide = 0.;
   if (part > 5.5 && part < 6.5) hide = step(0.5, abs(iMisc.y - 1. - (part - 6.)*10.));   // iMisc.y: 0 no gun, 1 a gun, 2 minigun, 3 flamer, 4 launcher
@@ -225,7 +225,7 @@ void main(){
       // Offset the resting arms slightly on the lighter coats.
       if (saint && isLeft) { sh += .27*rest; el -= .49*rest; ad -= .048*rest; }
       if (oda && !isLeft) { sh += .19*rest; el -= .59*rest; }
-      if (kestrel && isLeft) el -= .34*rest;
+      if (munk && isLeft) el -= .34*rest;
     }
     // a carried weapon stays up across the body: the arms don't swing with it
     float csh = isLeft ? -0.42 : -0.22 + 0.05*s*gait, cel = isLeft ? -1.05 : -0.72, cad = isLeft ? 0.5 : -0.14;

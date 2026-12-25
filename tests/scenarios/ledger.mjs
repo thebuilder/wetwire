@@ -25,7 +25,7 @@ export default async ({ ev, expect, log, page, shot }) => {
   for (const [id, b] of Object.entries(books)) {
     log(id.padEnd(9) + b.rows.at(-1).bought.join(', ').padEnd(70) + ' low ' + b.rows.at(-1).low);
     expect(b.rows.every((q) => q.low >= 0 && q.cash >= 0), id + ': cash never negative, ' + JSON.stringify(b.rows));
-    expect(b.save.agents[0].name === 'KESTREL' && b.save.agents[0].gear === 'deck' && b.save.agents[0].charges === 3, id + ': Kestrel holds the deck');
+    expect(b.save.agents[0].name === 'MUNK' && b.save.agents[0].gear === 'deck' && b.save.agents[0].charges === 3, id + ': Munk holds the deck');
   }
   log(JSON.stringify(books.airfield.rows.map((q) => [q.id, q.spent, q.low, q.fee, q.cash])));
   expect(r.fees.join() === '8000,10000,12000,14000,9500,16000,18000,20000,22000,26000,30000', 'first-win fees across the campaign, got ' + r.fees);
@@ -40,7 +40,7 @@ export default async ({ ev, expect, log, page, shot }) => {
   expect(/not in the armoury/.test(r.locked), 'a locked weapon says so, got ' + r.locked);
   expect(/locked until/.test(r.mod), 'a locked mod says so, got ' + r.mod);
   expect(/nobody can carry/.test(r.heavy), 'too much to carry says so, got ' + r.heavy);
-  expect(r.twoDecks.spent === 1500 && r.twoDecks.bought.length === 1 && !r.twoDecks.bought[0].includes('KESTREL'), 'needs are totals: a second deck buys one, for someone else, ' + JSON.stringify(r.twoDecks));
+  expect(r.twoDecks.spent === 1500 && r.twoDecks.bought.length === 1 && !r.twoDecks.bought[0].includes('MUNK'), 'needs are totals: a second deck buys one, for someone else, ' + JSON.stringify(r.twoDecks));
   expect(/not in the armoury/.test(r.mk2), 'a campaign without research cannot buy a MK2 after the compound');
   expect(r.kept && r.keptAfterRuns, 'the player\'s save is untouched');
 

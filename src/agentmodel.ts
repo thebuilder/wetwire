@@ -2,7 +2,7 @@ import type { Geo } from './core';
 import { personParts, black, leather, steel, oxblood, ash, graphite, cloth, skin, lining, trim } from './personparts';
 import type { AgentLook } from './terminal/doll';
 
-export const outfits = ['KESTREL', 'ODA', 'VANCE', 'SAINT'] as const;
+export const outfits = ['MUNK', 'ODA', 'VANCE', 'SAINT'] as const;
 export type FieldLook = Pick<AgentLook, 'hair' | 'scar'> & { outfit: number, mods?: AgentLook['mods'] };
 
 export function agentBody(g:Geo, look:FieldLook) {
@@ -65,7 +65,7 @@ export function agentBody(g:Geo, look:FieldLook) {
     }
   }
 
-  if (name==='KESTREL') {
+  if (name==='MUNK') {
     // A sliver of shirt and tie under the lapels, deck on the right hip.
     panel(0,ash,[[-.093,1.493,.153],[.093,1.493,.153],[0,1.231,.158]]);
     panel(0,black,[[-.022,1.478,.16],[.022,1.478,.16],[.035,1.258,.161],[-.035,1.258,.161]]);

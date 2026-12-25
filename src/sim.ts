@@ -57,6 +57,7 @@ export function hasLOS(a, b) { const dx = b.x - a.x, dz = b.z - a.z, d = Math.hy
 function trace(shooter, x0, z0, dx, dz, range, pierce) {
   const wall = wallDist(x0, z0, dx, dz, range);
   const hits = [], sg = shooter ? group(shooter) : null;
+  let hulk = 1e9;
   for (const p of people) {
     if (p.dead || p === shooter || p.inCar) continue;
     if (sg && group(p) === sg) continue;
@@ -69,6 +70,8 @@ function trace(shooter, x0, z0, dx, dz, range, pierce) {
     const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
     let best = -1;
     for (const o of [-1.4, 0, 1.4]) { const t = rayCircle(x0, z0, dx, dz, c.x + fx * o, c.z + fz * o, 1.05); if (t >= 0 && (best < 0 || t < best)) best = t; }
+    // Nobody aims around a wreck, so it covers like a crate does and never stops a shot dead. Only a shot at the hulk itself hits it.
+    if (c.wreck && shooter?.ftarget !== c) { if (best >= 0) hulk = Math.min(hulk, best); continue; }
     if (best >= 0 && best < wall) hits.push({ t: best, c });
   }
   for (const tu of turrets) {
@@ -84,6 +87,7 @@ function trace(shooter, x0, z0, dx, dz, range, pierce) {
     const t=rayCircle(x0,z0,dx,dz,f.x,f.z,f.fixture==='Generator' ? 1 : .68);
     if (t>=0 && t<=wall) hits.push({t,f});
   }
+  for (const h of hits) h.over = h.t > hulk;
   hits.sort((a, b) => a.t - b.t);
   if (!pierce) return hits.length ? { end: hits[0].t, hits: [hits[0]] } : { end: wall, hits: [] };
   const stop = hits.find((h) => h.c || h.tu || h.b || h.f);
@@ -331,7 +335,7 @@ function applyHits(shooter, res, dmg, kind, range, far) {
     const o = h.p || h.c || h.tu; let dm = range && o ? dmg * falloff(Math.hypot(o.x - shooter.x, o.z - shooter.z), range, far) : dmg;
     if (h.p) {
       if (h.p.plate && kind in h.p.plate) { dm *= h.p.plate[kind]; if (R() < .4) sfx('hit_hard', h.p.x, h.p.z, .8); }
-      const covered = h.p.crouch>.55 && !shooter.elev && coverAt(h.p,shooter);
+      const covered = h.over || h.p.crouch>.55 && !shooter.elev && coverAt(h.p,shooter);
       hurt(h.p,covered ? dm*.42 : dm,shooter);
     }
     else if (h.c) damageCar(h.c, kind === 'beam' ? dm * 0.8 : dm * 0.55, shooter, kind);

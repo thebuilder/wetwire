@@ -43,7 +43,9 @@ The plan for growing this into a six hour game (story, contracts, progression, d
 | `sim.ts` | agents, NPC AI, police, combat, hacking, vehicles |
 | `chaos.ts` | fire, explosive barrels, panic; the scanner |
 | `missions.ts` | per-mission scripts (`SCRIPTS[id]`) for the first contracts, intel |
-| `operations.ts`, `sites.ts` | the Meridian contracts (deadair, bridge, archive, cryo, severance): their scripts, and their maps |
+| `operations.ts`, `sites.ts` | the Meridian contracts: their rows in `MISSIONS`, the scripts for deadair and bridge, and the bridge map |
+| `endgame.ts`, `meridian.ts` | the scripts for archive, cryo and severance, and their maps |
+| `siege.ts` | enemy kinds from grunt to Warden, `column()` for a team that marches in, `stock()` for supply crates |
 | `kessel.ts`, `harbour.ts` | scenery for the compound and the docks |
 | `cover.ts`, `coverghost.ts` | where a squad takes cover for a click, and the ghosts that preview it |
 | `fieldorders.ts` | what a click means here: cursors, order labels, queued orders |
@@ -71,6 +73,15 @@ An alert is not forever. A guard who sees or hears something hunts the last know
 or the guard is a cop or corp. After losing contact the guard searches (amber cone, "?"), then stands down, returns to the
 post and stays `wary`, spotting faster. Colonel, raiders, bosses and named targets never stand down. All of it is in `sim.ts`:
 `alertNpc`, `startSearch`, `standDown`. Script code that needs a guard to hold ground sets `holdPost`.
+
+## Waves and money
+
+Late contracts are tuned by weapon: pistols lose, plain uzis mostly lose, one heavy weapon (minigun, laser, launcher) turns the fight, and a
+full late kit wins with few losses. The `win` plan of every contract has to pass on the ledger squad, what the campaign can pay for by then
+(`NEEDS` in `missionbot.ts`). Teams march in lanes so one rocket can't take a whole column.
+
+There is no recruiting. A dead agent stays on the roster and `rebuild()` in `campaign.ts` brings them back, with mods, traits and the kit the
+squad carried home, for `rebuildCost()`. With nobody left alive the price never exceeds the cash in hand, so a wipe can't lock a save.
 
 ## Publishing
 

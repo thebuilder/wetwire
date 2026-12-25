@@ -82,7 +82,7 @@ export default async ({ev, page, expect, shot}) => {
     step(2.2);
     w.endMission('win');
     w.openFile(0);
-    result.reserve=w.SAVE.reserve?.map(a=>a.name);
+    result.joined=w.SAVE.agents.slice(4).map(a=>[a.name,a.alive,a.slots[0]].join());
     start('cryo');
     only(); at(w.agents[0],59,21); step(2.2);
     const first=w.people.filter(p=>p.sent && !p.dead).length;
@@ -104,11 +104,10 @@ export default async ({ev, page, expect, shot}) => {
   expect(result.pursuit,'the second thaw brings a larger team than the first');
   expect(result.fights && result.fell,'a thawed operative fights, and has to make it out alive');
   expect(result.purged,'one rescue keeps the exit open after the purge');
-  expect(result.extra && result.fast && result.reserve?.join()==='MOTH','rewards survive reload and repeats '+JSON.stringify(result));
-  await click('recruit');
+  expect(result.extra && result.fast && result.joined.join()==='MOTH,true,shotgun','rewards survive reload and repeats '+JSON.stringify(result));
+  await click('ag4');
   await page.waitForTimeout(250);
-  expect(await ev(()=>window.__wetwire.termUI.candidate?.name==='MOTH'),'rescued operative is available');
-  await shot('recruit');
+  await shot('joined');
   await ev(()=>{
     const w=window.__wetwire;
     w.SAVE.done={compound:true};

@@ -23,15 +23,15 @@ After Varga, take the optional relay job or head straight to the Warrens. Bridge
 Chairman Okonkwo, Hard Copy, Cold Storage and the finale, Severance.
 
 After a failed contract, restart from deployment or accept the result. A captured agent
-can be freed by completing Dead Air. Dead agents stay in the squad record.
+can be freed by completing Dead Air. A dead agent can be rebuilt for a price, with their mods and whatever kit the squad carried home.
 
 Try a contract with a practice squad on the dev server. Campaign saves stay untouched.
 
 - [Dead Air](http://localhost:8765/?practice=deadair): Tap the relay with two agents. Stay unseen to get an airfield backdoor.
-- [Bridge Out](http://localhost:8765/?practice=bridge): Hold the winch against three waves while the ship loads.
-- [Hard Copy](http://localhost:8765/?practice=archive): Extract the centre case. The east vault has codes that speed up the next rescue.
-- [Cold Storage](http://localhost:8765/?practice=cryo): Save at least one operative before the purge. Each survivor joins the recruit pool.
-- [Severance](http://localhost:8765/?practice=severance): Cut both feeds, disconnect the core and get back to the pad. Hacking each feed silences its call for backup.
+- [Bridge Out](http://localhost:8765/?practice=bridge): Hold the winch against six waves while the ship loads. Supply crates refill whoever stands by them.
+- [Hard Copy](http://localhost:8765/?practice=archive): Extract the centre case. The stack controls open, close and crush the aisles. The east vault has codes that speed up the next rescue.
+- [Cold Storage](http://localhost:8765/?practice=cryo): Save at least one operative before the purge. A thawed operative fights beside you and, if they get out, joins the squad.
+- [Severance](http://localhost:8765/?practice=severance): Cut three feeds, then hold the core while it shuts down. A hacked feed halves the teams from that side.
 - [Data Courier](http://localhost:8765/?practice=courier): Intercept the van at the docks.
 
 ## Layout

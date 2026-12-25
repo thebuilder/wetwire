@@ -3,8 +3,8 @@ import { WORLD } from './world_head';
 import { LEVEL, RN, inPlay } from './layout';
 import { loadWorld } from './world_load';
 import { camT, playMusic, playSet } from './engine';
-import { GEAR, NAMES, RESEARCH, SAVE, WEAPONS, ammoCost, chargeCost, fullAmmo, mkRec, refill, researchUnlocked, store, unlocksOf } from './campaign';
-import { MS, agents, clearMission, heat, heatPeak, lastCombat, missionT, mkCar, setAgents, setMS, setMissionT, setObj, setState, setTarget, spawnCiv, spawnFlyers, state, stats, target, time } from './setup';
+import { GEAR, RESEARCH, SAVE, WEAPONS, ammoCost, chargeCost, fullAmmo, mkRec, refill, researchUnlocked, store, unlocksOf } from './campaign';
+import { MS, agents, clearMission, heat, heatPeak, lastCombat, missionT, mkCar, people, setAgents, setMS, setMissionT, setObj, setState, setTarget, spawnCiv, spawnFlyers, state, stats, target, time } from './setup';
 import { squadCenter } from './sim';
 import { setHack } from './commands';
 import { holdFire, setHoldFire } from './input';
@@ -55,10 +55,6 @@ export function endMission(res) {
   if (!fastEnd) MS.endTimer = window.setTimeout(() => showEnd(res, L, retry), res === 'win' ? 1400 : res === 'abort' ? 400 : 2200);
 }
 export const fmt = (n) => Math.round(n).toLocaleString('en-US');
-export function freeName(offset = 0) {
-  const available = NAMES.filter(n => !SAVE.agents.some(r => r.name === n));
-  return available[offset] || 'AGENT ' + (SAVE.agents.length + 1 + offset - available.length);
-}
 /* Everyone alive goes out full again, billed in the ledger. What the money doesn't cover stays empty, and the squad screen can still refill it. */
 function restock(add, rows, funds) {
   let bill = 0; const short = new Set();
@@ -104,17 +100,19 @@ function settle(res) {
     }
     if (def.id === 'cryo') for (const name of MS.rescued) {
       if (ops[name]) continue;
-      const rec = mkRec(name,name==='MOTH'?'f':'m');
+      const rec: any = mkRec(name,name==='MOTH'?'f':'m'), gun = people.find(p=>p.sleeper && p.name===name)?.weapon;
       rec.deploy=false;
-      (SAVE.reserve ??= []).push(rec);
+      if (gun) { rec.slots=[gun,null]; rec.loot=[gun]; rec.ammo={[gun]:fullAmmo(gun)}; }
+      SAVE.agents.push(rec);
       ops[name]=true;
-      rows.push([name+' available for recruitment',0]);
+      rows.push([name+' joins the squad',0]);
     }
     if (def.id === 'courier') bonus('False manifest // silent handoff', 1800, !!MS.delivered && stats.shots === 0 && !stats.civ);
     if (WORLD.kind === 'compound') bonus('Silent bonus // no alarm', 2500, MS.alarm < 2);
     if (WORLD.kind === 'city' && LEVEL.police !== false) bonus('Low profile bonus // stayed CALM', 3000, heatPeak < 20 && !stats.cops);
     if (WORLD.kind === 'city' && LEVEL.police === false && LEVEL.civs !== 0) bonus('Clean job // no civilian casualties', 2500, !stats.civ);
-    if (['archive', 'cryo', 'severance'].includes(def.id)) bonus('Silent bonus // no lockdown', 4000, !MS.lockdown);
+    if (def.id === 'severance') bonus('Silent bonus // all feeds hacked', 4000, MS.feeds.every((f) => f.silent));
+    if (['archive', 'cryo'].includes(def.id)) bonus('Silent bonus // no lockdown', 4000, !MS.lockdown);
   }
   if (stats.civ > 0) add('Civilian casualties x' + stats.civ + ' // cleanup', -150 * stats.civ);
   if (stats.cops > 0) add('Officers down x' + stats.cops + ' // settlements', -400 * stats.cops);
@@ -162,6 +160,14 @@ function settle(res) {
     r.charges = a.charges; r.kills += a.kills || 0; r.missions++;
     if (r.gear === 'medikit' && a.gearUsed) r.gear = null;
   }
+  // The squad brings the fallen home, with any paid kit that nobody else is carrying. With nobody left to do it, the kit stays out there.
+  const home = agents.some(a=>!a.dead);
+  for (const a of agents) if (a.dead && !a.rec.captive) {
+    const r = a.rec;
+    r.slots = r.slots.map(id => home && id && !r.loot?.includes(id) && bought[id]-- > 0 ? id : null);
+    r.loot = [];
+    if (!home || (r.gear==='medikit' && a.gearUsed)) r.gear = null;
+  }
   for (const r of SAVE.agents) if (r.alive) for (const id of r.slots) if (id && WEAPONS[id].ammo === 0) refill(r, id);   // free to reload, so nobody has to ask
   const hadResearch = researchUnlocked();
   if (res === 'win') SAVE.done[def.id] = true;
@@ -173,7 +179,6 @@ function settle(res) {
     if (R0.left <= 0) { const x = RESEARCH.find((y) => y.id === R0.active); R0.done[x.id] = true; R0.active = null; if (x.unlock && !SAVE.avail.includes(x.unlock)) SAVE.avail.push(x.unlock); rows.push(['Research complete // ' + x.name, 0]); MS.researched = x.name; }
   }
   SAVE.cash = Math.max(0, SAVE.cash + total);
-  if (!SAVE.agents.some((r) => r.alive)) { SAVE.agents.push(mkRec(freeName(), R() < 0.5 ? 'm' : 'f')); rows.push(['Company replacement // one agent, pistol', 0]); }
   return { rows, total, lost, captured: MS.captured.slice(), unlockedResearch: !hadResearch && researchUnlocked() };
 }
 function showEnd(res, L, retry) {
@@ -190,9 +195,9 @@ function showEnd(res, L, retry) {
   if (res === 'fail' && MS.def.fail) bits.push(MS.def.fail);
   else if (res === 'fail') bits.push(MS.def.id === 'halden' ? 'Dr. Halden did not make it. No fee.' : MS.def.id === 'courier' ? 'The data reached Meridian. No fee, but the squad came home.' : 'The target got away. No fee, but the squad came home.');
   if (res === 'abort') bits.push('Recalled before the job was done.');
-  if (res === 'dead') bits.push(agents.some(a=>a.captured)?'No one made it back. Tap the relay in Dead Air to free the captive.':'Every agent flatlined. Their gear is gone with them.');
+  if (res === 'dead') bits.push(agents.some(a=>a.captured)?'No one made it back. Tap the relay in Dead Air to free the captive.':'Every agent flatlined. Their weapons stayed in the field.');
   if (MS.asset) bits.push('*' + MS.asset + '*');
-  if (L.lost.length && res !== 'dead') bits.push('Lost: ' + L.lost.join(', ') + '. Their weapons and mods are gone.');
+  if (L.lost.length && res !== 'dead') bits.push('Lost: ' + L.lost.join(', ') + '. Kessel can rebuild them.');
   if (MS.researched) bits.push('*Research complete: ' + MS.researched + '.*');
   if (L.captured.length) bits.push('*Captured tech, now in the armoury: ' + L.captured.map((id) => WEAPONS[id].name).join(', ') + '.*');
   setDEBRIEF({ res, retry,

@@ -3,14 +3,14 @@
 import { $, REDUCED, clamp, glCanvas } from './core';
 import { WEATHER } from './world_load';
 import { AU, audioInit, playMusic, setSound, sfx } from './engine';
-import { agentStats, practice, CAP, GEAR, MISSIONS, MOD_COST, MOD_NEED, MOD_ORDER, MOD_TXT, RESEARCH, SAVE, SAVE_FILES, WEAPONS, ammoCost, chargeCost, derive, fileInfo, freshSave, fullAmmo, lookOf, mkRec, openFile, recWeight, refill, resDone, researchUnlocked, saveFile, setSAVE, store } from './campaign';
+import { agentStats, practice, CAP, GEAR, MISSIONS, MOD_COST, MOD_NEED, MOD_ORDER, MOD_TXT, RESEARCH, SAVE, SAVE_FILES, WEAPONS, ammoCost, chargeCost, derive, fileInfo, freshSave, fullAmmo, lookOf, openFile, rebuild, rebuildCost, recWeight, refill, resDone, researchUnlocked, saveFile, setSAVE, store } from './campaign';
 import { beginArrival } from './arrival';
 import { startMission, restartMission } from './setup';
 import { openCombatSim } from './combatsim';
 import { hasIntel, intelCost } from './missions';
 import { briefBitmap, plotBrief } from './maps';
 import { ICON_IMG } from './icons';
-import { fmt, freeName } from './flow';
+import { fmt } from './flow';
 import { type Luma, drawArt, loadImage, toLuma } from './terminal/art';
 import { BROWS, HAIRS, type ModPart, MOUTHS, SKINS, dollBitmap } from './terminal/doll';
 import { bigText, bigWidth, drawLogo } from './terminal/logo';
@@ -54,14 +54,13 @@ const savePrefs = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(p
 
 const UI = {
   screen: 'title', screenT: performance.now(), powerT: performance.now(), page: 'contracts', fileSel: saveFile,
-  conSel: null, candidates: [] as ReturnType<typeof mkRec>[], candidate: null as ReturnType<typeof mkRec> | null, armSel: 0, slotSel: 0, shopSel: null, sqTab: 'gear', modSel: 0, lookSel: 0, resSel: 0, wipeArm: 0,
+  conSel: null, armSel: 0, slotSel: 0, shopSel: null, sqTab: 'gear', modSel: 0, lookSel: 0, resSel: 0, wipeArm: 0,
   glide: false, titleAge: 0, leftTitle: 0, cmd: '', msg: 'READY', msgHue: 0 as Hue, msgT: 0, woke: false, scroll: {} as Record<string, number>,
 };
 
 /* ---------------------------------------------------------------- small helpers */
 const ui = (vol = 0.4, rate = 1) => sfx('ui', null, null, vol, rate);
 const deployedAlive = () => SAVE.agents.filter((r) => r.alive && r.deploy);
-const aliveIdx = (): number[] => SAVE.agents.map((r, i) => (r.alive ? i : -1)).filter((i) => i >= 0);
 const contractUnlocked = (m) => {
   if (m.id === 'deadair' && SAVE.agents.some(a => a.captive)) return true;
   if (SAVE.done[m.id] || (m.id === 'airfield' && SAVE.ops?.legacyAirfield) || (m.id === 'varga' && SAVE.ops?.legacyVarga)) return true;
@@ -194,7 +193,7 @@ function enterFile(i: number) {
   wake(); openFile(i); UI.fileSel = i; planDefReset(); ui(0.6, 1.2);
   if (REDUCED) finishLogin(); else go('login');
 }
-function planDefReset() { UI.candidate = null; UI.resSel = 0; planDef = null; UI.conSel = null; UI.armSel = 0; UI.slotSel = 0; UI.shopSel = null; UI.wipeArm = 0; }
+function planDefReset() { UI.resSel = 0; planDef = null; UI.conSel = null; UI.armSel = 0; UI.slotSel = 0; UI.shopSel = null; UI.wipeArm = 0; }
 function drawSelect(t: Term, now: number) {
   // arriving from the title: the wordmark glides up, the box opens from its middle, then the files fade in in turn
   const el = UI.glide ? (now - UI.screenT) / 1000 : 9, w = Math.min(84, t.cols - 8), x = Math.floor((t.cols - w) / 2), boxH = fileBoxH(), markH = markRows(t);
@@ -239,10 +238,6 @@ function drawChrome(t: Term, now: number) {
       if (!practice) t.button(narrow ? 2 : 20,t.rows-(narrow ? 4 : 5),' CHANGE SQUAD ','refit',refitDebrief,{b:.85});
       drawAction(t,'RESTART MISSION','retry',retryDebrief);
     } else drawAction(t, practice ? 'MAIN MENU' : 'CONTINUE', 'continue', continueDebrief);
-  } else if (UI.candidate) {
-    t.button(2, t.rows - 5, ' ESC  CANCEL ', 'cancel-recruit', cancelRecruit, { b: 0.9 });
-    const cost = hireCost(UI.candidate);
-    drawAction(t, 'HIRE  ' + fmt(cost) + ' CR', 'hire', SAVE.cash >= cost ? hire : null);
   } else drawDeployBar(t);
   t.hline(0, t.rows - 3, t.cols, '─', { b: 0.3 });
   const n = t.put(2, t.rows - 2, '> ' + UI.cmd, { b: 0.95 });
@@ -367,67 +362,37 @@ function drawContracts(t: Term, c: Rect, now: number) {
 }
 
 /* ---------------------------------------------------------------- squad */
-const selectedRec = () => { const r = SAVE.agents[UI.armSel]; if (r && r.alive) return r; UI.armSel = Math.max(0, SAVE.agents.findIndex((x) => x.alive)); return SAVE.agents[UI.armSel]; };
+const selectedRec = () => SAVE.agents[UI.armSel] ??= SAVE.agents[UI.armSel = 0];
 function toggleDeploy(i: number) {
   const x = SAVE.agents[i], max = planDef ? planDef.max : 4;
+  if (!x.alive) return;
   if (!x.deploy && deployedAlive().length >= max) { tStatus('ONLY ' + max + ' AGENTS CAN DEPLOY', 'bad'); return; }
   x.deploy = !x.deploy; store(); ui();
 }
-function hireCost(n: ReturnType<typeof mkRec>) {
-  if (SAVE.reserve?.includes(n)) return 0;
-  return 3000 + (n.gear ? GEAR[n.gear].cost : 0) + (n.slots[1] ? WEAPONS[n.slots[1]].cost : 0);
-}
-function recruit() {
-  if (aliveIdx().length >= 8) return;
-  const deploy = deployedAlive().length < (planDef?.max ?? 4);
-  UI.candidates = ['pistol', 'shotgun', 'deck'].map((kit, i) => {
-    const n = mkRec(freeName(i), (SAVE.agents.length + i) % 2 ? 'f' : 'm');
-    n.deploy = deploy;
-    if (kit === 'deck') { n.gear = kit; n.charges = GEAR.deck.charges; }
-    if (kit === 'shotgun') { n.slots[1] = kit; n.ammo[kit] = fullAmmo(kit); }
-    return n;
-  });
-  UI.candidates = [...(SAVE.reserve || []), ...UI.candidates].slice(0,3);
-  UI.candidate = UI.candidates[0]; UI.lookSel = 0; tStatus(''); ui();
-}
-function cancelRecruit() { UI.candidate = null; ui(); }
-function hire() {
-  const agent = UI.candidate;
-  if (!agent || SAVE.cash < hireCost(agent) || aliveIdx().length >= 8) return;
-  SAVE.cash -= hireCost(agent);
-  if (SAVE.reserve) SAVE.reserve=SAVE.reserve.filter(a=>a!==agent);
-  SAVE.agents.push(agent);
-  UI.candidate = null; UI.armSel = SAVE.agents.length - 1;
-  UI.sqTab = 'gear'; UI.slotSel = 0; UI.shopSel = null;
-  store(); ui(0.6, 1.2); tStatus(agent.name + ' RECRUITED');
+function rebuildAgent(r: any) {
+  if (r.alive || r.captive || SAVE.cash < rebuildCost(r)) return;
+  r.deploy = deployedAlive().length < (planDef?.max ?? 4);
+  rebuild(r); store(); sfx('zap', null, null, 0.6, 0.8); tStatus(r.name + ' REBUILT');
 }
 function drawRoster(t: Term, r: Rect) {
-  const alive = aliveIdx(), lost = SAVE.agents.filter(a=>!a.alive);
   t.box(r, 'SQUAD');
-  const end = r.y+r.h-2;
-  if (lost.length) {
-    const n = Math.min(lost.length, Math.max(0, end-r.y-1-alive.length*(alive.length<=5 ? 2 : 1)));
-    lost.slice(lost.length-n).forEach((a,i)=>{
-      t.put(r.x+2,end-n+i,a.name,{b:.65});
-      t.right(r.x+r.w-2,end-n+i,a.captive?'HELD':a.fell || 'KIA',{b:.75,hue:a.captive?2:1});
-    });
-  }
-  const two = alive.length <= 5, step = two ? 2 : 1;
-  alive.forEach((i, row) => {
-    const a = SAVE.agents[i], y = r.y + 1 + row * step, on = UI.armSel === i, id = 'ag' + i;
+  const two = SAVE.agents.length * 2 <= r.h - 2, step = two ? 2 : 1;
+  SAVE.agents.forEach((a, i) => {
+    const y = r.y + 1 + i * step, on = UI.armSel === i, id = 'ag' + i, hue: Hue = a.alive ? 0 : a.captive ? 2 : 1;
+    if (y + step > r.y + r.h - 1) return;
     t.region({ x: r.x + 1, y, w: r.w - 2, h: step }, id, () => { if (UI.armSel !== i) { UI.armSel = i; UI.shopSel = null; ui(); } });
     const hot = on || t.hover === id;
-    t.button(r.x + 2, y, a.deploy ? '[x]' : '[ ]', 'dep' + i, () => toggleDeploy(i), { b: a.deploy ? 0.9 : 0.4 });
+    if (a.alive) t.button(r.x + 2, y, a.deploy ? '[x]' : '[ ]', 'dep' + i, () => toggleDeploy(i), { b: a.deploy ? 0.9 : 0.4 });
     t.clip({ x: r.x + 6, y, w: r.w - 8, h: step });
-    t.put(r.x + 6, y, a.name, { b: hot ? 1 : 0.7, inv: on });
-    if (two) t.put(r.x + 6, y + 1, a.slots.filter(Boolean).map((s) => WEAPONS[s].name).join(' ') || 'UNARMED', { b: 0.5 });
+    t.put(r.x + 6, y, a.name, { b: hot ? 1 : 0.7, inv: on, hue });
+    if (!a.alive) t.right(r.x + r.w - 2, y, a.captive ? 'HELD' : a.fell || 'KIA', { b: 0.8, hue });
+    if (two) t.put(r.x + 6, y + 1, a.slots.filter(Boolean).map((s) => WEAPONS[s].name).join(' ') || 'UNARMED', { b: a.alive ? 0.5 : 0.3 });
     t.clip(null);
   });
-  if (alive.length < 8) drawLineAt(t, r.x + 2, r.y + r.h - 2, [btn('+ RECRUIT', 'recruit', recruit)]);
 }
 function drawFigure(t: Term, r: Rect, a: any) {
   t.box(r, a.callsign ? a.name+' // '+a.callsign : a.name);
-  t.pixels({ x: r.x + 1, y: r.y + 1, w: r.w - 2, h: r.h - 2 }, dollBitmap(lookOf(a), !UI.candidate && UI.sqTab === 'mods' ? MOD_ORDER[UI.modSel] as ModPart : undefined));
+  t.pixels({ x: r.x + 1, y: r.y + 1, w: r.w - 2, h: r.h - 2 }, dollBitmap(lookOf(a), a.alive && UI.sqTab === 'mods' ? MOD_ORDER[UI.modSel] as ModPart : undefined));
 }
 function drawStats(t: Term, r: Rect, a: any) {
   t.box(r, 'STATS');
@@ -577,7 +542,7 @@ function stepLook(r: any, key: string, d: number) {
   lookOf(r);
   if (key === 'scar') r.look.scar = !r.look.scar;
   else { const a = LOOK_OPTS[key] as readonly (string | number)[]; r.look[key] = a[(a.indexOf(r.look[key]) + d + a.length) % a.length]; }
-  if (r !== UI.candidate) store();
+  store();
   ui(0.3, 1.2);
 }
 function drawLookTab(t: Term, c: Rect, r: any) {
@@ -592,34 +557,32 @@ function drawLookTab(t: Term, c: Rect, r: any) {
     t.button(c.x + 24, y, ' > ', 'look+' + key, () => { UI.lookSel = i; stepLook(r, key, 1); }, { b: 0.75 });
   });
 }
+/* What a rebuild brings back, and its price. */
+function drawFallen(t: Term, c: Rect, r: any) {
+  t.put(c.x, c.y, r.captive ? 'HELD' : r.fell || 'KIA', { b: 1, hue: r.captive ? 2 : 1 });
+  const kit = [...r.slots.filter(Boolean).map((id) => WEAPONS[id].name), ...(r.gear ? [GEAR[r.gear].name] : [])];
+  let y = c.y + 2;
+  if (!r.captive) for (const name of kit.length ? kit : ['PISTOL']) t.put(c.x, y++, name, { b: 0.8 });
+  y++;
+  for (const k of MOD_ORDER) if (r.mods[k]) {
+    t.put(c.x, y, k.toUpperCase(), { b: 0.6 });
+    for (let n = 0; n < 3; n++) t.cell(c.x + 8 + n * 2, y, '▬', n < r.mods[k] ? { b: 1, hue: 2 } : { b: 0.28 });
+    y++;
+  }
+  if (r.captive) return;
+  const cost = rebuildCost(r);
+  drawLineAt(t, c.x, c.y + c.h - 1, [btn('REBUILD ' + fmt(cost) + ' CR', 'rebuild', SAVE.cash >= cost ? () => rebuildAgent(r) : null, true)]);
+}
 function drawSquad(t: Term, c: Rect) {
   const rw = 28, fw = t.compact ? c.w - rw : 28, r = selectedRec(), sh = 9;
   const [top, P] = panes(t, c, rw + fw, 22);
   const figure = { x: c.x + rw, y: c.y, w: fw, h: top.h };
-  if (UI.candidate) {
-    const n = UI.candidate, x = P.x, y = c.y + 2;
-    const list = inner({ ...top, w: rw });
-    t.box({ ...top, w: rw }, 'RECRUITS');
-    UI.candidates.forEach((agent, i) => {
-      const row = y + i * 4, active = agent === n;
-      const kit = agent.gear || agent.slots[1];
-      listRow(t, list, row, 'candidate-' + i, active, agent.name, fmt(hireCost(agent)), false, active ? 2 : 0, () => { UI.candidate = agent; ui(); });
-      t.put(list.x + 2, row + 1, kit ? 'PISTOL + ' + kit.toUpperCase() : 'PISTOL', { b: 0.6 });
-    });
-    drawFigure(t, figure, n);
-    t.box(P, 'APPEARANCE');
-    drawLookTab(t, { x: x + 3, y: P.y + 2, w: 28, h: 5 }, n);
-    const balance = SAVE.cash - hireCost(n);
-    t.put(x + 3, c.y + c.h - 5, n.deploy ? 'ACTIVE SQUAD' : 'RESERVE', { b: 0.9, hue: 2 });
-    t.put(x + 3, c.y + c.h - 3, balance < 0 ? fmt(-balance) + ' CR SHORT' : fmt(balance) + ' CR LEFT', { b: 0.8, hue: balance < 0 ? 1 : 0 });
-    return;
-  }
   drawRoster(t, { ...top, w: rw, h: top.h - sh });
-  if (!r || !r.alive) return;
   drawStats(t, { x: c.x, y: c.y + top.h - sh, w: rw, h: sh }, r);
   drawFigure(t, figure, r);
   const ir = inner(P);
   t.box(P, 'AGENT FILE');
+  if (!r.alive) { drawFallen(t, ir, r); return; }
   let x = ir.x;
   for (const [id, label] of [['gear', 'LOADOUT'], ['mods', 'CYBORG MODS'], ['look', 'LOOK']]) x += t.button(x, ir.y, ' ' + label + ' ', 'tab-' + id, () => { UI.sqTab = id; ui(0.4, 1.2); }, { inv: UI.sqTab === id, b: UI.sqTab === id ? 1 : 0.7 }) + 1;
   const body = { x: ir.x, y: ir.y + 2, w: ir.w, h: ir.h - 2 };
@@ -758,7 +721,12 @@ function continueDebrief() {
   if (practice) { location.replace(location.pathname); return; }
   if (DEBRIEF?.retry) store();
   if (DEBRIEF?.res==='win') { UI.conSel=null; UI.scroll.con=0; }
-  DEBRIEF = null; ui(); openPage('contracts'); }
+  DEBRIEF = null; ui();
+  // Somebody to rebuild comes before the next contract.
+  const down = SAVE.agents.findIndex((a) => !a.alive && !a.captive);
+  if (down >= 0) UI.armSel = down;
+  openPage(down >= 0 ? 'squad' : 'contracts');
+}
 
 /* ---------------------------------------------------------------- the frame */
 function draw(t: Term, now: number) {
@@ -790,7 +758,6 @@ export function openPage(p) {
     tStatus('COMPLETE MILITIA COMPOUND TO UNLOCK RESEARCH', 'warn');
     return;
   }
-  UI.candidate = null;
   if (UI.page !== p) UI.wipeArm = 0;
   if (p === 'contracts') plotted = null;
   UI.page = p; UI.cmd = '';
@@ -802,18 +769,17 @@ export { UI as termUI };
 
 /* ---------------------------------------------------------------- keyboard and commands */
 function primaryAction() {
-  if (UI.candidate) { hire(); return; }
   if (UI.page === 'debrief') return DEBRIEF?.retry ? retryDebrief() : continueDebrief();
   if (UI.page === 'contracts') { const a = nextStep().on; if (a) a(); return; }
   if (UI.page === 'research') { const a = researchAction(selectedProject()); if (a.on) a.on(); return; }
   if (UI.page === 'squad') {
-    const r = selectedRec(); if (!r) return;
+    const r = selectedRec();
+    if (!r.alive) { rebuildAgent(r); return; }
     if (UI.sqTab === 'gear') { const a = shopAction(r); if (a.on) a.on(); }
     else if (UI.sqTab === 'mods') { const a = modAction(r, MOD_ORDER[UI.modSel]); if (a.on) a.on(); }
   }
 }
 function moveList(d: number) {
-  if (UI.candidate) { UI.lookSel = clamp(UI.lookSel + d, 0, LOOK_ROWS.length - 1); return; }
   if (UI.page === 'contracts') {
     const contracts = visibleContracts(), i = contracts.indexOf(currentContract(contracts));
     UI.conSel = contracts[clamp(i + d, 0, contracts.length - 1)];
@@ -824,25 +790,24 @@ function moveList(d: number) {
     UI.resSel = RESEARCH.indexOf(projects[clamp(i + d, 0, projects.length - 1)]);
   }
   else if (UI.page === 'squad') {
+    if (!selectedRec().alive) return;
     if (UI.sqTab === 'gear') { const ids = shopIds(); shopItem(); UI.shopSel = ids[clamp(ids.indexOf(UI.shopSel) + d, 0, ids.length - 1)]; }
     else if (UI.sqTab === 'mods') UI.modSel = clamp(UI.modSel + d, 0, MOD_ORDER.length - 1);
     else UI.lookSel = clamp(UI.lookSel + d, 0, LOOK_ROWS.length - 1);
   }
 }
 function moveSide(d: number) {
-  if (UI.candidate) { stepLook(UI.candidate, LOOK_ROWS[UI.lookSel], d); return; }
   if (UI.page !== 'squad') return;
-  if (UI.sqTab === 'look') { const r = selectedRec(); if (r) stepLook(r, LOOK_ROWS[UI.lookSel], d); return; }
-  const a = aliveIdx(); if (!a.length) return;
-  UI.armSel = a[(a.indexOf(UI.armSel) + d + a.length) % a.length]; UI.shopSel = null;
+  if (UI.sqTab === 'look' && selectedRec().alive) { const r = selectedRec(); stepLook(r, LOOK_ROWS[UI.lookSel], d); return; }
+  const n = SAVE.agents.length;
+  UI.armSel = (UI.armSel + d + n) % n; UI.shopSel = null;
 }
 function runCommand(raw: string) {
   const [c, arg] = raw.trim().toLowerCase().split(/\s+/);
   if (!c) return;
-  if (UI.candidate) { if (c === 'hire') hire(); else if (c === 'cancel') cancelRecruit(); else if (PAGES.includes(c)) openPage(c); return; }
   UI.msg = ''; UI.msgHue = 0;
   if (UI.page === 'debrief') { if (c === 'continue') continueDebrief(); else if (c === 'restart') retryDebrief(); return; }
-  const agent = SAVE.agents.findIndex((a) => a.alive && a.name.toLowerCase() === (c === 'mark' ? arg : c));
+  const agent = SAVE.agents.findIndex((a) => a.name.toLowerCase() === (c === 'mark' ? arg : c));
   if (PAGES.includes(c)) { ui(0.4, 1.4); openPage(c); }
   else if (c === 'mark' && agent >= 0) { toggleDeploy(agent); openPage('squad'); }
   else if (agent >= 0) { UI.armSel = agent; UI.shopSel = null; openPage('squad'); }
@@ -850,12 +815,12 @@ function runCommand(raw: string) {
   else if (c === 'select' || c === 'pick' || c === 'buy' || c === 'fund') primaryAction();
   else if (c === 'gear' || c === 'loadout' || c === 'mods' || c === 'look') { UI.sqTab = c === 'loadout' ? 'gear' : c; openPage('squad'); }
   else if (c === 'refill') term.click('refillall');
-  else if (c === 'recruit') { openPage('squad'); recruit(); }
+  else if (c === 'rebuild') { const down = SAVE.agents.findIndex((a) => !a.alive && !a.captive && (!arg || a.name.toLowerCase() === arg)); if (down >= 0) { UI.armSel = down; openPage('squad'); rebuildAgent(SAVE.agents[down]); } }
   else if (c === 'sound') { setSound(!AU.on); if (AU.on) playMusic('theme', 1.5); tStatus('SOUND ' + (AU.on ? 'ON' : 'OFF')); }
   else if (c === 'phosphor' && PALETTES[arg]) { prefs.phosphor = arg; applyPhosphor(); savePrefs(); }
   else if (c === 'logout') logOut();
   else if (c === 'sim') openCombatSim();
-  else if (c === 'help') tStatus(availablePages().join(' ').toUpperCase() + ' // SELECT DEPLOY MARK BUY GEAR MODS LOOK REFILL SOUND LOGOUT');
+  else if (c === 'help') tStatus(availablePages().join(' ').toUpperCase() + ' // SELECT DEPLOY MARK BUY GEAR MODS LOOK REFILL REBUILD SOUND LOGOUT');
   else tStatus('UNKNOWN COMMAND: ' + c.toUpperCase() + ' // TRY HELP', 'bad');
 }
 window.addEventListener('keydown', (e) => {
@@ -874,14 +839,14 @@ window.addEventListener('keydown', (e) => {
   const locked = UI.page === 'debrief', scrollKey = { contracts: 'con', squad: 'shop', research: 'res', system: 'man', debrief: 'deb' }[UI.page];
   if (e.key === 'Enter') { if (e.repeat) return; const c = UI.cmd; UI.cmd = ''; if (c.trim()) runCommand(c); else primaryAction(); return; }
   if (e.key === 'Backspace') { UI.cmd = UI.cmd.slice(0, -1); return; }
-  if (e.key === 'Escape') { UI.cmd = ''; if (UI.candidate) cancelRecruit(); return; }
+  if (e.key === 'Escape') { UI.cmd = ''; return; }
   if (e.key === 'PageDown' || e.key === 'PageUp') { UI.scroll[scrollKey] = Math.max(0, (UI.scroll[scrollKey] || 0) + (e.key === 'PageDown' ? 6 : -6)); return; }
-  if (e.key === 'Tab') { e.preventDefault(); if (UI.candidate) { UI.candidate = UI.candidates[(UI.candidates.indexOf(UI.candidate) + 1) % UI.candidates.length]; ui(); return; } if (UI.page === 'squad') { const tabs = ['gear', 'mods', 'look']; UI.sqTab = tabs[(tabs.indexOf(UI.sqTab) + (e.shiftKey ? 2 : 1)) % 3]; ui(0.4, 1.2); } return; }
+  if (e.key === 'Tab') { e.preventDefault(); if (UI.page === 'squad') { const tabs = ['gear', 'mods', 'look']; UI.sqTab = tabs[(tabs.indexOf(UI.sqTab) + (e.shiftKey ? 2 : 1)) % 3]; ui(0.4, 1.2); } return; }
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); moveList(e.key === 'ArrowDown' ? 1 : -1); return; }
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { moveSide(e.key === 'ArrowRight' ? 1 : -1); return; }
   if (locked) return;
   const page = availablePages()[Number(e.key) - 1];
   if (!UI.cmd && page) { ui(0.4, 1.4); openPage(page); return; }
-  if (e.key === ' ' && !UI.cmd) { e.preventDefault(); if (UI.page === 'squad' && !UI.candidate && selectedRec()) toggleDeploy(UI.armSel); return; }
+  if (e.key === ' ' && !UI.cmd) { e.preventDefault(); if (UI.page === 'squad') toggleDeploy(UI.armSel); return; }
   if (e.key.length === 1 && UI.cmd.length < 60) UI.cmd += e.key;
 });

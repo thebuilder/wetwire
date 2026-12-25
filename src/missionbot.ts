@@ -299,7 +299,7 @@ export const NEEDS: Record<string, string[]> = {
   varga: ['deck', 'launcher', 'arms1'],
   warrens: ['chest1'],
   deadair: ['deck'], bridge: ['deck', 'uzi', 'uzi', 'uzi', 'uzi', 'medikit', 'medikit', 'medikit'], archive: ['deck', 'eyes1', 'heart1'], cryo: ['deck'], severance: ['deck'],
-  airfield: ['deck'],
+  airfield: ['deck', 'laser', 'medikit', 'medikit', 'medikit'],
 };
 export interface LedgerRow { id: string; bought: string[]; spent: number; low: number; fee: number; cash: number }
 export interface Ledger { save: any; rows: LedgerRow[] }
@@ -551,7 +551,7 @@ export const BOTPLANS: Record<string, Record<string, BotPlan>> = {
       {do:'unlink'},
       {do:'move',at:[98,116]},
       { do: 'attack', name: 'wire', timeout: 120 },
-      { do: 'extract', name: 'lot' },
+      { do:'push', at:[150,92], within:8 }, { do:'push', at:[171,75], within:5 }, { do:'extract', name:'lot' },
     ] },
     lose: { immortal: true, limit: 300, phases: [
       { do: 'attack', name: 'wake the den', target: () => nearest(agents[0], people.filter((p) => !p.dead && p.fac === 'corp' && p.kind === 'militia')), until: () => people.some((p) => !p.dead && p.fac === 'corp' && p.alerted), timeout: 120 },
@@ -568,9 +568,9 @@ export const BOTPLANS: Record<string, Record<string, BotPlan>> = {
   airfield: {
     win: { phases: [
       fireDiscipline(true),
-      { do:'move',at:[76,150]}, {do:'wait',until:()=>!MS.inside},
+      { do:'move',at:[76,150]}, {do:'wait',until:()=>!MS.inside}, fireDiscipline(false),
       { do:'attack', name:'okonkwo', until:killed, timeout:180 },
-      { do:'extract', name:'pad' },
+      { do:'push', at:[60,152] }, { do:'push', at:[44,164], within:8 }, { do:'push', at:[23,173], within:5 }, { do:'extract', name:'pad' },
     ] },
     lose: { immortal: true, phases: [{ do: 'wait', name: 'wheels up', timeout: 300 }, { do: 'extract', name: 'pad' }] },
     ignore: { expect: ['fail', 'dead'], phases: [

@@ -8,7 +8,8 @@ playtested.
 The systems are ahead of the content. The game already has stealth with light and alarms, police heat, a hacking layer,
 mind-jacking with followers, vehicles, watchtowers, fire and panic, weapon pickups, cyborg mods and research.
 There are eleven contracts, 40 to 60 minutes of play: the original six plus Dead Air, Bridge Out, Hard Copy, Cold Storage
-and Severance. The last three share one map shape, and Severance ends the story in six words.
+and Severance. Each late contract has a map and an idea of its own: a winch to hold,
+aisles that crush, pods on a clock, three feeds and a core.
 
 So the plan is mostly **content that forces the systems to matter**. No system is sacred: each one has to earn its place
 in a six hour game, and anything that doesn't gets changed or cut.
@@ -24,7 +25,7 @@ in a six hour game, and anything that doesn't gets changed or cut.
 | Scanner, field tips | **Keep** | Do their job |
 | Weapon pickups, captured tech | **Keep** | Rewards exploring, and now feeds research |
 | Cyborg mods | **Keep, change** | Add visible builds, and make sure each part changes how an agent plays, not only a stat |
-| Permadeath | **Keep** | Makes squads matter, with looks and voices to give it weight |
+| Permadeath | **Replaced** | A dead agent is rebuilt for money, mods and all. Losing them for good only made players restart |
 | Police heat | **Keep, change** | City missions only, and pays off as martial law in act 4 |
 | Research | **Change** | Expand the three branches from 15 projects to about 18 |
 | Territory and tax | **Cut** | Contract fees and performance bonuses fund the squad. The district mechanics, story beats and tax projections below are shelved ideas for the longer campaign. |
@@ -188,9 +189,9 @@ Captured tech feeds it: amber pickups unlock projects, so exploring pays.
 
 ### Squad
 
-- Permadeath stays, with looks, names and voices, so a loss is a person. Show a memorial in the Squad page.
+- Death costs money: a base price and a share of the agent's mods and kit. The same people come back each time, which is the point of the story.
 - Mods define roles: heavy (arms, chest), scout (legs, eyes), hacker (brain).
-- Recruits get better and cost more as the game goes on, and in act 3 they arrive with a reminder of where they come from.
+- No recruiting. The operatives thawed in Cold Storage are the only new faces, and in act 3 a rebuild comes with a reminder of where the bodies come from.
 
 ### Territory
 
@@ -200,7 +201,7 @@ Grow from 6 districts to about 12, and give each one a perk, so tax becomes a re
 | --- | --- |
 | Docks | Cheap ammo |
 | Campus | Research goes faster |
-| Warrens | Cheap recruits |
+| Warrens | Cheaper rebuilds |
 | Sector 9 | Bigger fees |
 | Airfield | Faster extraction |
 

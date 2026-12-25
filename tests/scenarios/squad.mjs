@@ -26,23 +26,35 @@ export default async ({ page, ev, shot, expect }) => {
   await click('dep1');
   expect(await ev(() => window.__wetwire.SAVE.agents[1].deploy === false), 'unmarked agent 2');
   await click('dep1');
-  const before = await ev(() => window.__wetwire.SAVE.cash);
-  await click('recruit');
-  await click('candidate-2');
-  expect(await ev(() => window.__wetwire.termUI.candidate.charges === 3), 'deck recruit comes with three charges');
+  // A death on a won contract: the body comes home with its mods and the kit nobody else carried, and money puts it back on its feet.
+  const died = await ev(() => {
+    const w = window.__wetwire, oda = w.SAVE.agents[1], step = (s) => { for (let t = 0; t < s; t += 1 / 30) w.step(1 / 30); };
+    w.setFastEnd(true); oda.mods.chest = 1; oda.traits = ['Ghost'];
+    w.startMission(w.MISSIONS.find((m) => m.id === 'compound')); step(.5);
+    w.agents[1].dead = true; w.endMission('win'); w.setFastEnd(false);
+    w.SAVE.cash = 9000; w.termUI.armSel = 1; w.showTerminal('squad');
+    return { alive: oda.alive, fell: oda.fell, slots: w.SAVE.agents[1].slots, n: w.SAVE.agents.length };
+  });
+  expect(!died.alive && died.fell === 'KIA 0412' && died.slots[1] === 'uzi' && died.n === 4, 'the body and its uzi come home, got ' + JSON.stringify(died));
   await page.waitForTimeout(500);
-  await shot('recruit');
-  await click('look+hair');
-  await page.keyboard.press('Escape'); await frame();
-  expect(await ev(cash => {
-    const w=window.__wetwire;
-    return !w.termUI.candidate && w.SAVE.cash===cash && w.SAVE.agents.length===4;
-  },before), 'cancel leaves money and squad untouched');
-  await click('recruit'); await click('look+hair');
-  const hair = await ev(() => window.__wetwire.termUI.candidate.look.hair);
-  await click('hire');
-  expect(await ev(({before,hair}) => {
-    const s=window.__wetwire.SAVE;
-    return s.cash===before-3000 && s.agents.length===5 && !s.agents[4].deploy && s.agents[4].look.hair===hair;
-  },{before,hair}), 'confirm hires the previewed reserve for 3000');
+  await shot('fallen');
+  expect(!(await ev(() => window.__wetwire.term.click('buy'))) && !(await ev(() => window.__wetwire.term.click('dep1'))), 'the fallen are neither armed nor marked');
+  await click('rebuild');
+  const back = await ev(() => { const { cash, agents: a } = window.__wetwire.SAVE; return { cash, alive: a[1].alive, mods: a[1].mods, slots: a[1].slots, traits: a[1].traits, deploy: a[1].deploy, ammo: a[1].ammo.uzi }; });
+  expect(back.cash === 9000 - 2500, 'arms, chest and an uzi cost 2,500 to bring back, got ' + (9000 - back.cash));
+  expect(back.alive && back.deploy && back.mods.arms === 1 && back.mods.chest === 1 && back.slots[1] === 'uzi' && back.traits[0] === 'Ghost' && back.ammo.res > 0, 'a rebuilt agent is who they were, got ' + JSON.stringify(back));
+  await shot('rebuilt');
+  // A wipe with no money left can still be climbed out of, but the kit stayed in the field.
+  const wipe = await ev(() => {
+    const w = window.__wetwire; w.setFastEnd(true);
+    w.startMission(w.MISSIONS.find((m) => m.id === 'compound')); w.step(1 / 30);
+    for (const a of w.agents) a.dead = true;
+    w.endMission('dead'); w.setFastEnd(false);
+    w.SAVE.cash = 0; w.termUI.armSel = 1; w.showTerminal('squad');
+    return { alive: w.SAVE.agents.filter((a) => a.alive).length, slots: w.SAVE.agents[1].slots };
+  });
+  expect(!wipe.alive && !wipe.slots.some(Boolean), 'nobody brings the kit home, got ' + JSON.stringify(wipe));
+  await click('rebuild');
+  expect(await ev(() => { const s = window.__wetwire.SAVE; return s.cash === 0 && s.agents[1].alive && s.agents[1].slots[0] === 'pistol' && s.agents[1].mods.arms === 1; }), 'the first one back costs what is left');
+  expect(!(await ev(() => { const w = window.__wetwire; w.termUI.armSel = 0; return w.term.click('rebuild'); })), 'the next one has to be paid for');
 };

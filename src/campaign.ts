@@ -91,7 +91,6 @@ export const MISSIONS: any[] = [
     threat: 'Police, Meridian laser teams and two turrets' },
 ];
 export const unlocksOf = (def: any): string[] => [].concat(def.unlock || []);
-export const NAMES = ['MARLOW', 'IVY', 'KADE', 'ROOK', 'SABLE', 'JUNO', 'TEAGUE', 'NOVAK', 'REI', 'CASS'];
 // Save files. The first keeps the original key, so saves from before there were files just appear in it.
 const requested = new URLSearchParams(location.search).get('practice');
 export const practice = ['compound','courier','halden','varga','warrens','airfield','deadair','bridge','archive','cryo','severance'].includes(requested) ? requested : null;
@@ -114,6 +113,8 @@ const readFile = (i) => {
       const project = RESEARCH.find(p => p.id === s.res.active);
       if (project && s.res.left > project.jobs) s.res.left = project.jobs;
     }
+    // Operatives who waited in the old recruit pool are simply on the books.
+    if (s.reserve) { s.agents.push(...s.reserve); delete s.reserve; }
     // Honour contracts already open in six-contract saves.
     if (!s.ops) s.ops = { legacyVarga: !!s.done.courier, legacyAirfield: !!s.done.warrens };
     return s;
@@ -139,7 +140,7 @@ function defaultLook(name, sex) {
 export function lookOf(r): AgentLook { if (!r.look) r.look = defaultLook(r.name, r.sex); return { sex: r.sex, mods: r.mods, ...r.look }; }
 export function fullAmmo(id) { const w = WEAPONS[id]; return w && w.energy == null ? { mag: w.mag, res: w.mag * (w.mags - 1) } : null; }
 export function mkRec(name, sex) { return { name, sex, look: defaultLook(name, sex), alive: true, deploy: true, mods: { arms: 0, legs: 0, chest: 0, eyes: 0, heart: 0, brain: 0 }, slots: ['pistol', null], gear: null, ammo: { pistol: fullAmmo('pistol') }, charges: 0, kills: 0, missions: 0 }; }
-export function freshSave() { const k = mkRec('KESTREL', 'm'); k.gear = 'deck'; k.charges = 3; return { researchTree: true, ops: {}, cash: 5000, agents: [k, mkRec('ODA', 'f'), mkRec('VANCE', 'm'), mkRec('SAINT', 'f')], avail: START_AVAIL.slice(), done: {}, recruits: 0 }; }
+export function freshSave() { const k = mkRec('KESTREL', 'm'); k.gear = 'deck'; k.charges = 3; return { researchTree: true, ops: {}, cash: 5000, agents: [k, mkRec('ODA', 'f'), mkRec('VANCE', 'm'), mkRec('SAINT', 'f')], avail: START_AVAIL.slice(), done: {} }; }
 export function store(company = SAVE) {
   if (practice) return;
   try {
@@ -152,4 +153,18 @@ export function setSAVE(v: typeof SAVE) { return SAVE = v; }
 export function recWeight(r) { let w = 0; for (const s of r.slots) if (s) w += WEAPONS[s].w; if (r.gear) w += GEAR[r.gear].w; return w; }
 export function ammoCost(r, id) { const w = WEAPONS[id]; if (!w || w.energy != null || !w.ammo) return 0; const a = r.ammo[id] || { mag: 0, res: 0 }; const miss = w.mag * w.mags - (a.mag + a.res); return Math.max(0, Math.ceil(miss / w.mag * w.ammo)); }
 export function chargeCost(r) { if (!r.gear || !GEAR[r.gear].charges) return 0; return (GEAR[r.gear].charges - r.charges) * CHARGE_COST; }
+/* A body can always be built again, with its mods, its traits and whatever kit came home. A company with nobody left pays what it has. */
+export function rebuildCost(r): number {
+  const worth = MOD_ORDER.reduce((n, k) => n + MOD_COST.slice(1, r.mods[k] + 1).reduce((a, b) => a + b, 0), 0)
+    + [...r.slots.filter((id) => id && !r.loot?.includes(id)), r.gear].reduce((n, id) => n + (id ? (WEAPONS[id] || GEAR[id]).cost : 0), 0);
+  const cost = 1500 + Math.round(worth * .2 / 100) * 100;
+  return SAVE.agents.some((a) => a.alive) ? cost : Math.min(cost, SAVE.cash);
+}
+export function rebuild(r) {
+  SAVE.cash -= rebuildCost(r);
+  r.alive = true; delete r.fell;
+  if (!r.slots.some(Boolean)) r.slots[0] = 'pistol';
+  r.ammo = {}; for (const id of r.slots) if (id && fullAmmo(id)) refill(r, id);
+  r.charges = GEAR[r.gear]?.charges || 0;
+}
 export function refill(r, id) { r.ammo[id] = fullAmmo(id); }

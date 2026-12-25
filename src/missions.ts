@@ -1,3 +1,4 @@
+import { column } from './siege';
 import { $, U, R, Rpick, Rr, angDiff, lerp } from './core';
 import { WORLD } from './world_head';
 import { pedPos, randomPed } from './layout';
@@ -30,6 +31,17 @@ const GANG = [[0.3, 0.08, 0.06], [0.22, 0.2, 0.08], [0.12, 0.12, 0.14], [0.35, 0
 function ganger(x, z, weapon, o) { return militia(x, z, weapon, Object.assign({ color: Rpick(GANG), rim: [1, 0.55, 0.15], coat: 1, hp: 60, maxHp: 60 }, o)); }
 
 /* ---------------------------------------------------------------- the Warrens */
+const CREWS = [4, 5, 6, 8, 10];
+/* one street's worth of gangers, arriving together */
+function crew(n: number, from?: number[]) {
+  const [cx, cz] = squadCenter();
+  let at = from || [0, 0], k = 0;
+  if (!from) do { const [seg, s] = randomPed(); at = pedPos(seg, s); k++; } while (k < 40 && (Math.hypot(at[0] - cx, at[1] - cz) < 42 || Math.hypot(at[0] - cx, at[1] - cz) > 80));
+  for (let i = 0; i < n; i++) {
+    const [x, z] = nearestOpen(at[0] + (i % 3 - 1) * 2, at[1] + Math.floor(i / 3) * 2, 5) || at;
+    alertNpc(ganger(x, z, i % 5 === 0 ? 'flamer' : Rpick(['uzi', 'shotgun']), {}), cx, cz, 'heard');
+  }
+}
 SCRIPTS.warrens = {
   setup(def, L) {
     for (const p of people) if (p.kind === 'civ') { p.color = Rpick([[0.22, 0.16, 0.1], [0.14, 0.15, 0.16], [0.25, 0.08, 0.06], [0.1, 0.16, 0.14], [0.2, 0.2, 0.12]]); }
@@ -51,7 +63,14 @@ SCRIPTS.warrens = {
     MS.objs = [{ id: 'kill', text: 'Kill Jax "Wire" Oduya', st: 'open' }, { id: 'out', text: 'Reach the pickup lot', st: 'open' }];
   },
   update(dt) {
+    // With Wire dead, what is left of the crews gets between the squad and the lot.
+    if (MS.objs[0].st === 'done' && MS.gangT > 0 && !MS.cutOff) { MS.cutOff = true; crew(7, [146, 64]); crew(7, [173, 95]); say('CREWS AT THE LOT', 'bad'); }
     if (MS.gangCalled) {
+      // A bigger crew off another street every time, until the squad is out or the district has nobody left to send.
+      if (MS.crews < CREWS.length && time >= MS.crewAt && people.filter((p) => !p.dead && p.fac === 'corp').length < 34) {
+        crew(CREWS[MS.crews++]); MS.crewAt = time + 20;
+        if (MS.crews > 1) say('CREW ' + MS.crews + ' COMING', 'warn');
+      }
       if (!target.dead && MS.objs[0].st === 'open' && time >= MS.boltAt) {
         if (!MS.bolting) {
           MS.bolting=true;
@@ -70,11 +89,7 @@ SCRIPTS.warrens = {
     if (people.some((p) => !p.dead && p.fac === 'corp' && p.alerted)) {
       MS.gangT = (MS.gangT || 0) + dt;
       if (MS.gangT > 8) {
-        MS.gangCalled = true; MS.boltAt=time+52; const sc = squadCenter();
-        for (let i = 0; i < 4; i++) {
-          let seg, s0, k = 0; do { [seg, s0] = randomPed(); k++; } while (k < 20 && Math.hypot(pedPos(seg, s0)[0] - sc[0], pedPos(seg, s0)[1] - sc[1]) < 45);
-          const pp = pedPos(seg, s0), g = ganger(pp[0], pp[1], i === 0 ? 'flamer' : Rpick(['uzi', 'shotgun']), {}); alertNpc(g, sc[0], sc[1], 'heard');
-        }
+        MS.gangCalled = true; MS.boltAt=time+52; MS.crews=0; MS.crewAt=time;
         say('THE WARRENS ARE AWAKE // MORE CREWS COMING', 'bad');
       }
     }
@@ -109,14 +124,21 @@ SCRIPTS.airfield = {
   update(dt) {
     const v = MS.vtol;
     if (MS.groundStop > 0) MS.groundStop -= dt;
+    if (MS.cutOff && time > MS.cutOff) { MS.cutOff = Infinity; column(48, 205, [32, 176], 'trooper 6, breacher 3'); }
+    // With the chairman dead and the alarm up, the hangar empties across the way out.
+    if (MS.objs[0].st === 'done' && MS.resp && !MS.cutOff) {
+      MS.cutOff = time + 14; MS.resp2 = 0; column(41, 120, [30, 160], 'trooper 7, rifle 1');
+      say('HANGAR TEAM CUTTING OFF THE PICKUP', 'bad');
+    }
     const held = MS.groundStop > 0 || (v && v.stall > 0);
     if (!held) MS.ct += dt;
     // security: cameras call it in, then the terminal empties its guards
     for (const c of WORLD.cams) if (c.spot && time - (MS.camT || -9) > 4) { MS.camT = time; for (const q of people) if (!q.dead && q.fac === 'corp' && q.kind === 'corp' && Math.hypot(q.x - c.x, q.z - c.z) < 45) alertNpc(q, ...squadCenter(), 'seen'); }
     const alerted = people.some((q) => !q.dead && q.fac === 'corp' && q.alerted);
     if (alerted && !MS.resp) MS.resp = time + 6;
-    if (MS.resp && time > MS.resp && !MS.resp1) { MS.resp1 = true; spawnCorp(4); MS.resp2 = time + 45; }
-    if (MS.resp2 && time > MS.resp2) { MS.resp2 = 0; spawnCorp(3); }
+    if (MS.resp && time > MS.resp && !MS.resp1) { MS.resp1 = true; spawnCorp(4); MS.resp2 = time + 40; MS.resps = 0; }
+    // Meridian keeps sending while the squad is on the field, a bigger team each time.
+    if (MS.resp2 && time > MS.resp2) { MS.resp2 = ++MS.resps < 4 ? time + 32 : 0; spawnCorp(2 + MS.resps); }
     if (MS.inside) {
       const text='Okonkwo exits · '+Math.max(0,Math.ceil(45-time))+'s';
       if(MS.objs[0].text!==text) { MS.objs[0].text=text; renderObjs(); }

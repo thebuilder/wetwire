@@ -486,6 +486,10 @@ export function moveToward(p, tx, tz, spd, dt) {
   if (cellOk(nx, nz)) { p.x = nx; p.z = nz; }
   else if (cellOk(nx, p.z)) p.x = nx;
   else if (cellOk(p.x, nz)) p.z = nz;
+  else if (!cellOk(p.x, p.z)) {   // jacked off a sidewalk inside a planter, or shut in by a gate: out the nearest side, since no single step reaches open ground
+    const out = nearestOpen(p.x, p.z, 4), ex = out ? out[0] - p.x : 0, ez = out ? out[1] - p.z : 0, e = Math.hypot(ex, ez) || 1;
+    p.x += ex / e * Math.min(e, spd * dt); p.z += ez / e * Math.min(e, spd * dt);
+  }
   p.yaw += angDiff(p.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 12);
   const hit = pushOutOfCars(p);
   if (hit && p.path && p.path.length && (p.detour !== hit || time - p.detourT > 2)) detourAround(p, hit);

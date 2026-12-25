@@ -70,6 +70,18 @@ export default async ({ ev, page, expect, shot }) => {
   await ev(() => { for (const s of window.__wetwire.MS.stashes) s.onBreak(); });
   expect(await ev(() => window.__wetwire.jackBlocked(window.__wetwire.target)) === 'IMMUNE TO MIND-JACK', 'a contract to kill cannot be jacked into a soft lock');
   await start('halden');
+  const freed = await ev(() => {
+    const w = window.__wetwire, T = w.target, a = w.agents[0];
+    let cell = null;
+    for (let z = 170; z < 195 && !cell; z++) for (let x = 100; x < 140 && !cell; x++) if (!w.walk[z * w.GW + x] && w.walk[z * w.GW + x - 1] && w.walk[z * w.GW + x - 2]) cell = [x + .4, z + .4];
+    Object.assign(T, { x: cell[0], z: cell[1], fac: 'follower', state: 'follow', leader: a, slot: 1, path: null });
+    for (const p of w.people) if (p.fac === 'corp') p.dead = p.seen = true;
+    a.x = cell[0] - 6; a.z = cell[1];
+    for (let i = 0; i < 30 * 5; i++) w.step(1 / 30);
+    return Math.hypot(T.x - a.x, T.z - a.z);
+  });
+  expect(freed < 4, 'a follower jacked inside a planter gets out ' + freed);
+  await start('halden');
   expect(await ev(() => window.__wetwire.jackBlocked(window.__wetwire.target)) === '', 'Halden still can');
 
   await start('airfield');

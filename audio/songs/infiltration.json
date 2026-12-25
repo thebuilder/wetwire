@@ -16,15 +16,6 @@
       "mml": "@pulse-bass v14 o2 l8 q4 L [ [e e >e< e e e >e< e]4 [f f >f< f f f >f< f]2 [e e >e< e e e >e< e]2 ]2"
     },
     {
-      "id": "fm2",
-      "kind": "fm",
-      "instrument": "data-blip",
-      "volume": 0.45,
-      "pan": 0,
-      "muted": false,
-      "mml": "@data-blip v12 o5 L [r16 b16 r8 r4 r8. f16 r4 r4 r16 e16 r8 r4 b16 r16 r8]8"
-    },
-    {
       "id": "fm3",
       "kind": "fm",
       "instrument": "soft-pluck",

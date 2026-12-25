@@ -2,12 +2,12 @@ import type { Geo } from './core';
 import { personParts, black, leather, steel, oxblood, ash, graphite, cloth, skin, lining, trim } from './personparts';
 import type { AgentLook } from './terminal/doll';
 
-export const outfits = ['MUNK', 'YATES', 'BRANDT', 'SAINT'] as const;
+export const outfits = ['MUNK', 'ODA', 'BRANDT', 'SAINT'] as const;
 export type FieldLook = Pick<AgentLook, 'hair' | 'scar'> & { outfit: number, mods?: AgentLook['mods'] };
 
 export function agentBody(g:Geo, look:FieldLook) {
   const name = outfits[look.outfit];
-  const heavy = name === 'BRANDT', runner = name === 'YATES', punk = name === 'SAINT';
+  const heavy = name === 'BRANDT', runner = name === 'ODA', punk = name === 'SAINT';
   const w = heavy ? 1.18 : runner ? .87 : punk ? .95 : 1;
   const { shape, block, panel } = personParts(g);
   shape(15,black,0,0,.83,1.03,.37*w,.26,.3*w,.23);

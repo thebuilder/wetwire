@@ -107,10 +107,10 @@ export default async ({ page, ev, shot, expect }) => {
     const old = {...w.SAVE,done:{compound:true,halden:true}};
     delete old.researchTree;
     delete old.res;
-    old.agents = old.agents.map((r, i) => ({...r, name:['KESTREL','ODA','VANCE'][i] || r.name}));
+    old.agents = old.agents.map((r, i) => ({...r, name:['KESTREL','RIZZO','VANCE'][i] || r.name}));
     localStorage.setItem('wetwire.save.v2.2', JSON.stringify(old));
     w.openFile(1);
     const done = w.SAVE.res.done;
-    return done.deck2 && done.mods2 && done.mods3 && !done.firmware && w.SAVE.agents.slice(0, 4).map(r => r.name).join() === 'MUNK,YATES,BRANDT,SAINT';
+    return done.deck2 && done.mods2 && done.mods3 && !done.firmware && w.SAVE.agents.slice(0, 4).map(r => r.name).join() === 'MUNK,ODA,BRANDT,SAINT';
   }), 'new progression persists and legacy saves keep existing unlocks and take the new agent names');
 };

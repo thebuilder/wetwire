@@ -254,6 +254,23 @@ export default async ({ page, log, expect }) => {
     expect(await ev(id=>window.__wetwire.agents.every(a=>a.ftarget?.id===id),guard.id), name + ': Fire still targets a neutral once');
     await p.touchscreen.tap(width/2,height/2+55);
     expect(await ev(()=>window.__wetwire.agents.every(a=>!a.ftarget && a.orders[0]?.kind==='move')), name + ': Fire releases after one shot order');
+    if (name==='portrait') {
+      // At walking zoom every device here is off screen, but the wires still lead to them.
+      const wires = await ev(async () => {
+        const w=window.__wetwire, a=w.agents[0], u=w.WORLD.uplinks.find(u=>u.label==='POWER POLE 7');
+        w.CFG.timeScale=0; a.x=u.x+.8; a.z=u.z+.8; a.path=null; a.orders=[]; a.link=u; u.agent=a;
+        w.camT.set(u.x,0,u.z); w.setHack(true);
+        await new Promise(done=>setTimeout(done,3000));
+        w.renderFrame();
+        const c=document.querySelector('#ov'), d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+        const mint=x=>{ let n=0; for (let y=230;y<c.height-400;y++) { const i=(y*c.width+x)*4; if (d[i+3]>200 && Math.abs(d[i]-133)<12 && d[i+1]>240 && Math.abs(d[i+2]-225)<12) n++; } return n; };
+        const out={pins:document.querySelectorAll('#wirePins .connected:not(.source)').length,edge:mint(6)+mint(c.width-7)};
+        return out;
+      });
+      await shot('wires');
+      await ev(()=>{ const w=window.__wetwire, a=w.agents[0]; w.setHack(false); a.link.agent=null; a.link=null; w.CFG.timeScale=1; });
+      expect(!wires.pins && wires.edge>4, 'wires run off the edge to devices out of view, '+JSON.stringify(wires));
+    }
     await ev(() => window.__wetwire.endMission('win'));
     await p.waitForFunction(() => window.__wetwire.term.where('continue'));
     await tap('continue');

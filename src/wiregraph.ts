@@ -72,13 +72,17 @@ export function drawNetwork(nodes, hover, plan, drawForecast) {
   // The objective and menu share the entire top edge on portrait phones.
   const portrait = portraitPhone.matches;
   const positions = new Map<object,number[]>();
-  const items = [];
+  const items = [], offscreen = [];
   function add(n, icon, name, selected, path = null) {
     const key = device(n), p = pos(n);
     const x = p[0]/DPR, y = p[1]/DPR;
     const hub = icon === 'uplink';
     const important = selected || n === source || path && (icon==='fleet' || icon==='crane' || icon==='van' || icon==='junction' || n.action || name==='QUAY GRID');
-    if (!important && (x<42 || y<42 || x>w-42 || y>h-85 || (portrait || x>objectiveLeft-28) && y<top)) return;
+    if (!important && (x<42 || y<42 || x>w-42 || y>h-85 || (portrait || x>objectiveLeft-28) && y<top)) {
+      // No room for a pin, but its wire still shows which way to pan.
+      if (path) offscreen.push({key,path,p});
+      return;
+    }
     // Give the moving target its own callout above the road. Other pins
     // stay on the device unless two touch targets would overlap.
     let px = clamp(x,60,w-60), py = clamp(y,52,h-103);
@@ -132,12 +136,17 @@ export function drawNetwork(nodes, hover, plan, drawForecast) {
   // Comparing devices must never replace a selected or uploading program.
   const peek = !hackJob && focus && items.find(item=>item.key===focus && !item.selected);
   const estimate = peek && describePin(peek.n,peek.icon==='uplink');
+  const onRoute = (key, via) => focus===via || plan?.path?.includes(key);
+  for (const {key,path,p} of offscreen) {
+    const via = path[path.length-1], highlight = onRoute(key,via);
+    branch(positions.get(via) || pos(via),p,highlight ? amber : mint,!!active,highlight,true);
+  }
   // Draw each hop from its real parent, including paths via live relays.
   for (const item of items) {
     const {path,location,bright,color,edge,p} = item;
     if (path) {
       const via = path[path.length-1];
-      const highlight = bright || focus===via || plan?.path?.includes(item.key);
+      const highlight = bright || onRoute(item.key,via);
       branch(positions.get(via) || pos(via),location,highlight ? amber : color,!!active,highlight,true);
     }
     if (Math.hypot(location[0]-p[0],location[1]-p[1])>5*DPR)

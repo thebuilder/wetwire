@@ -14,6 +14,7 @@ The plan for growing this into a six hour game (story, contracts, progression, d
 - `npm run combat`: combat simulator from the shell, every squad preset against every enemy mix. In the game, type `sim` at the terminal. It runs real fights through `step()`, so check it after changing weapons, armour or enemy AI.
 - `npm test`: typecheck, build, then headless smoke tests. `node tests/run.mjs squad traffic` runs only those scenarios. Screenshots go to `tests/shots/`; look at them after UI or rendering changes.
 - `node tests/play.mjs [ids] [--seeds 5] [--plans win,vandal] [--squad act1] [--film id] [--heat 60] [--from 6]`: the mission bot plays contracts to the end, one gate line per contract, records in `tests/out/`. Build first.
+- `node tests/campaign.mjs [typical,heavy,thrifty] [--seeds 4] [--from 1] [--verbose 1]`: whole campaigns on one carried save, with shopping, research, heat and rebuilds, one line per contract. About ten seconds a campaign. Run it after changing prices, rewards or waves. Build first.
 - `node tests/tour.mjs [levels] [--near x,z] [--geometry]`: contact sheets of every landmark from four yaws, in `tests/shots/tour/`. Build first.
 - `node tests/tour.mjs --lint [levels]`: the floater lint alone (`tests/floaters.mjs`), what hangs in the air with nothing under it. Advisory.
 - `node scripts/snapshot.mjs <id>`: a tar of the sources outside the repo, a rollback point for uncommitted work.
@@ -61,6 +62,7 @@ The plan for growing this into a six hour game (story, contracts, progression, d
 | `maps.ts` | contract briefing maps, drawn as vectors into a bitmap with colours in the CRT's channels |
 | `present.ts` | per-frame instance upload and the 2D overlay |
 | `main.ts` | frame loop, startup, `window.__wetwire` |
+| `campaignbot.ts` | the campaign bot behind `tests/campaign.mjs`: what each kind of player buys (`WISHES`, `LAB`), and one save carried through every contract |
 | `combatsim.ts` | the combat simulator: arena, squad bot, batch runner and its tool page |
 | `missionbot.ts` | the mission harness behind `tests/play.mjs`, reached through `__wetwire.bot`: plans, contract runs, ledger squads |
 | `terminal/term.ts` | immediate-mode character grid and WebGL CRT pass. `tick()` runs from the game's frame loop while the terminal is on screen |
@@ -91,6 +93,8 @@ instead of `air`; it is so blue that paint there needs strong colours (`SHIPPING
 Late contracts are tuned by weapon: pistols lose, plain uzis mostly lose, one heavy weapon (minigun, laser, launcher) turns the fight, and a
 full late kit wins with few losses. The `win` plan of every contract has to pass on the ledger squad, what the campaign can pay for by then
 (`NEEDS` in `missionbot.ts`). Teams march in lanes so one rocket can't take a whole column.
+A real campaign arrives better equipped than the ledger squad (bonuses, Dead Air, research, the thawed crew): about 65,000 CR of kit at the airfield and 125,000 at Severance. So tune the
+last contracts against `tests/campaign.mjs` too. `hurt` is health lost in agents: 2 to 4 is a good late fight, `thrifty` should not get past the airfield, and `blunt` replays the contract without finesse.
 
 Company heat (`SAVE.heat`) carries over: noise, dead civilians and dead cops raise it, each contract cools it by 10, and LIE LOW buys it down. Its tier
 (`heatTier`) adds posted guards, bigger teams and more police. Measure at heat 0 and 60, over ten seeds or more: five can all be lucky. Late cash goes to help for hire (`SUPPORT`), which

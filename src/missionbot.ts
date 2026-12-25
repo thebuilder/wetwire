@@ -52,7 +52,7 @@ export interface BotPlan {
   worse?: Measure[]; // ignore: must score worse than the win plan on one of these. Without it, ignore must lose
 }
 export type Measure = 'wins' | 'lost' | 'followers' | 'time' | 'asset' | 'rescued';
-export interface RunOpts { heat?: number; hired?: Record<string, number>; seed?: number; film?: boolean; squad?: BotSquad; limit?: number }
+export interface RunOpts { heat?: number; hired?: Record<string, number>; seed?: number; film?: boolean; squad?: BotSquad; limit?: number; save?: any }   // save: a campaign to play on, changed by the run
 export interface Frame { t: number; label: string; url: string }
 export interface RunRecord {
   id: string; plan: string; seed: number; squad: string; result: string; pass: boolean; t: number;
@@ -64,7 +64,7 @@ export interface RunRecord {
   phases: { name: string; do: string; t0: number; t1: number | null }[];
   events: { t: number; type: string; [k: string]: any }[];
   frames: number; framesSkipped: number; ms: { total: number; sim: number; bot: number; film: number; perSimS: number; botPerSimS: number };
-  stoppedAt?: string; worse?: Measure[]; followersLost: number;
+  stoppedAt?: string; worse?: Measure[]; followersLost: number; hurt: number;   // hurt: health lost, in agents
 }
 
 let simStep: (dt: number) => void = () => {}, render: () => void = () => {};
@@ -306,7 +306,7 @@ export const NEEDS: Record<string, string[]> = {
   varga: ['deck', 'launcher', 'arms1'],
   warrens: ['chest1', 'uzi', 'uzi', 'uzi', 'uzi', 'medikit', 'medikit', 'medikit'],
   deadair: ['deck'], bridge: ['deck', 'uzi', 'uzi', 'uzi', 'uzi', 'medikit', 'medikit', 'medikit'], archive: ['deck', 'eyes1', 'heart1'], cryo: ['deck'], severance: ['deck'],
-  airfield: ['deck', 'laser', 'medikit', 'medikit', 'medikit'],
+  airfield: ['deck', 'laser', 'eyes1', 'heart1', 'medikit', 'medikit', 'medikit'],
 };
 export interface LedgerRow { id: string; bought: string[]; spent: number; low: number; fee: number; cash: number }
 export interface Ledger { save: any; rows: LedgerRow[] }
@@ -592,7 +592,8 @@ export const BOTPLANS: Record<string, Record<string, BotPlan>> = {
       fireDiscipline(true),
       { do:'move',at:[76,150]}, {do:'wait',until:()=>!MS.inside}, fireDiscipline(false),
       { do:'attack', name:'okonkwo', until:killed, timeout:180 },
-      { do:'push', at:[60,152] }, { do:'push', at:[44,164], within:8 }, { do:'push', at:[23,173], within:5 }, { do:'extract', name:'pad' },
+      { do:'push', at:[60,152] }, { do:'push', at:[44,164], within:8 }, { do:'push', at:[23,173], within:5 },
+      { do:'hold', name:'hold the pad', spots:[[23,171],[26,175],[20,175],[25,170]], until:()=>!MS.padHot && !hunted(30), timeout:120 }, { do:'extract', name:'pad' },
     ] },
     lose: { immortal: true, phases: [{ do: 'wait', name: 'wheels up', timeout: 300 }, { do: 'extract', name: 'pad' }] },
     ignore: { expect: ['fail', 'dead'], phases: [
@@ -761,8 +762,8 @@ function begin(id: string, planArg: string | BotPlan, opts: RunOpts, stopAt?: st
   const spec = opts.squad ?? plan.squad ?? 'ledger', sd = opts.seed ?? 1;
   const phases = plan.stay || plan.phases.some((p) => p.do === 'extract') ? plan.phases : [...plan.phases, { do: 'extract' } as Phase];
   let ledger: Ledger | null = null, short: any = null;
-  if (spec === 'ledger') try { ledger = squadFor(id, plan); } catch (e) { short = e; }
-  keepSave = SAVE; setSAVE(ledger ? ledger.save : freshSave()); applySquad(spec);
+  if (spec === 'ledger' && !opts.save) try { ledger = squadFor(id, plan); } catch (e) { short = e; }
+  keepSave = SAVE; setSAVE(opts.save ?? (ledger ? ledger.save : freshSave())); applySquad(spec);
   if (opts.heat) SAVE.heat = opts.heat;
   if (opts.hired) SAVE.hired = { ...opts.hired };
   setFastEnd(true); setPause(false); frames = []; jacker = watcher = null;
@@ -772,7 +773,7 @@ function begin(id: string, planArg: string | BotPlan, opts: RunOpts, stopAt?: st
     plan, phases, stay: !!plan.stay, limit: opts.limit ?? plan.limit ?? 900, film: !!opts.film, stopAt, halted: false, cv: null,
     phName: (i: number) => { const p = phases[i]; return p ? p.name || p.do : 'end of plan'; },
     pi: -1, ph: null, st: {}, t0: 0, planEnd: 0, tick: 0, nextThink: 0, nextFilm: 0, want: '', lastFilm: -99, skipped: 0, filmMs: 0, simMs: 0, botMs: 0,
-    hash: FNV, objSig: '', objSt: {}, seenDead: new Set<number>(), seenAlert: new Set<number>(), hacks: 0, lastSay: null, idle: new Map(), jog: new Map(), lastEv: 0, longestGap: { s: 0, from: 0 }, events: [], vandalLeft: null, error: null,
+    hash: FNV, objSig: '', objSt: {}, seenDead: new Set<number>(), seenAlert: new Set<number>(), hacks: 0, lastSay: null, hurt: 0, hp: new Map(), idle: new Map(), jog: new Map(), lastEv: 0, longestGap: { s: 0, from: 0 }, events: [], vandalLeft: null, error: null,
     rec: { id, plan: name, seed: sd, squad: typeof spec === 'string' ? spec : 'custom', result: '', pass: false, t: 0, objectives: [], firstAlert: null, peakHeat: 0, agentsLost: 0, stats: null, longestGap: { s: 0, from: 0 }, longestHostileIdle: { s: 0 }, stuckPhase: null, finalPositions: null, say: [], hash: 0, warn: [], error: null, phases: [], events: [], frames: 0, framesSkipped: 0, ms: null, worse: plan.worse, followersLost: 0 } as RunRecord,
   };
   // a contract whose setup throws fails its run like one that throws later
@@ -785,6 +786,7 @@ function advance() {
       if (missionT >= r.limit) { stuck(r.ph || ({ name: 'end of plan', do: 'wait' } as Phase), r.pi, missionT - r.t0); break; }
       const a = performance.now();
       if (time >= r.nextThink) { r.nextThink = time + THINK; think(); if (r.halted) break; }
+      for (const a of agents) { const hp = Math.max(0, a.hp) / a.maxHp, was = r.hp.get(a) ?? 1; if (hp < was) r.hurt += was - hp; r.hp.set(a, hp); }
       if (r.tick % TICKS_HUD === 0) { hudTick(); drawScanner(); }
       if (r.tick % TICKS_HASH === 0) r.hash = foldState(r.hash);
       const b = performance.now();
@@ -810,7 +812,7 @@ function finish(): RunRecord {
   if (!ended) { try { endMission('abort'); } catch (e: any) { r.error = r.error || String(e && e.stack || e); rec.result = 'error'; } }
   const expect = r.plan.expect || EXPECT[rec.plan] || TERMINAL;
   rec.pass = !r.error && rec.result !== 'timeout' && expect.includes(rec.result);
-  rec.error = r.error; rec.peakHeat = Math.round(heatPeak); rec.agentsLost = agents.length - live.length; rec.stats = { ...stats, asset: MS.asset, rescued: MS.rescued?.length, charges: agents.reduce((n, a) => n + (a.charges || 0), 0), cash: SAVE.cash };
+  rec.error = r.error; rec.hurt = +r.hurt.toFixed(2); rec.peakHeat = Math.round(heatPeak); rec.agentsLost = agents.length - live.length; rec.stats = { ...stats, asset: MS.asset, rescued: MS.rescued?.length, charges: agents.reduce((n, a) => n + (a.charges || 0), 0), cash: SAVE.cash };
   rec.longestGap = r.longestGap; rec.events = r.events;
   rec.say = sayLog.slice(-30).map((m) => [+m.t.toFixed(1), m.msg]);
   if (r.vandalLeft !== null) (rec as any).vandalLeft = r.vandalLeft;

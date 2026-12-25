@@ -21,7 +21,7 @@ export function updateMission(dt) {
   const k = MS.objs[0];
   if (k.st !== 'open') {
     let at;
-    if (WORLD.kind === 'city') { const [px, pz] = WORLD.padC; at = alive.every((a) => !a.inCar && Math.abs(a.x - px) < 5.5 && Math.abs(a.z - pz) < 5.5);
+    if (WORLD.kind === 'city') { const [px, pz] = WORLD.padC; at = !MS.padHot && alive.every((a) => !a.inCar && Math.abs(a.x - px) < 5.5 && Math.abs(a.z - pz) < 5.5);
       if (at && MS.def.id === 'halden' && k.st === 'done' && !(target && !target.dead && target.fac === 'follower' && Math.abs(target.x - px) < 6.5 && Math.abs(target.z - pz) < 6.5)) at = false; }
     else { const v = MS.van, [ex, ez] = extractPos(); at = alive.every((a) => a.inCar === v || (!a.inCar && Math.hypot(a.x - ex, a.z - ez) < 6.5)); }   // a wrecked van is no ride home, the squad walks back up the road
     if (at) { setObj('out', k.st === 'done' ? 'done' : 'fail'); endMission(k.st === 'done' ? 'win' : 'fail'); return; }

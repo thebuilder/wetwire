@@ -219,11 +219,12 @@ SCRIPTS.cryo = {
 
 /* ---------------------------------------------------------------- Severance */
 const LAST: Wave[] = [
-  { at: 0, name: 'WEST AND NORTH', teams: [['W', 'trooper 6'], ['N', 'grunt 5']] },
-  { at: 13, name: 'EAST', teams: [['E', 'breacher 6, trooper 4'], ['W', 'grunt 4']] },
-  { at: 27, name: 'RIFLES FROM THE NORTH', teams: [['N', 'rifle 5, trooper 5'], ['E', 'heavy 1']] },
-  { at: 42, name: 'WARDEN FROM THE WEST', teams: [['W', 'warden 1, trooper 5'], ['E', 'hunter 3']] },
-  { at: 58, name: 'EVERYONE', teams: [['E', 'warden 1, breacher 5'], ['N', 'trooper 8'], ['W', 'trooper 6']] },
+  { at: 0, name: 'WEST AND NORTH', teams: [['W', 'trooper 8'], ['N', 'grunt 8']] },
+  { at: 13, name: 'EAST', teams: [['E', 'breacher 8, trooper 6'], ['W', 'grunt 8']] },
+  { at: 27, name: 'RIFLES FROM THE NORTH', teams: [['N', 'rifle 8, trooper 6'], ['E', 'heavy 2, trooper 4']] },
+  { at: 42, name: 'WARDEN FROM THE WEST', teams: [['W', 'warden 1, trooper 8'], ['E', 'hunter 6']] },
+  { at: 58, name: 'HEAVIES FROM THE EAST', teams: [['E', 'heavy 3, trooper 6'], ['N', 'rifle 6']] },
+  { at: 76, name: 'EVERYONE', teams: [['E', 'warden 1, breacher 8'], ['N', 'warden 1, trooper 10'], ['W', 'trooper 10']] },
 ];
 const CORE = [75, 82];
 SCRIPTS.severance = {
@@ -279,7 +280,7 @@ SCRIPTS.severance = {
     MS.capture = breached ? MS.capture + dt * (held ? .5 : 1) : Math.max(0, MS.capture - dt * 2);
     if (MS.capture >= 5) { objective('Power restored'); finish(false); return; }
     if (!breached) MS.sever += dt;
-    const total = SAVE.ops?.MOTH ? 72 : 86, k = MS.sever / total;
+    const total = SAVE.ops?.MOTH ? 92 : 108, k = MS.sever / total;
     waves(LAST, MS.sever, GATES, CORE, { raider: CORE }, (g) => MS.feeds['WNE'.indexOf(g)]?.silent);
     objective(breached ? 'Clear the core · ' + Math.ceil((5 - MS.capture) * (held ? 2 : 1)) + 's' : 'Severing · ' + Math.floor(k * 100) + '%');
     if (k < 1) return;

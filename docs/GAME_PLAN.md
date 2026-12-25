@@ -154,9 +154,19 @@ half pay".
 
 ### Money
 
-The campaign starts at 5,000 CR. First wins pay 8,000, 10,000, 12,000, 14,000, 16,000 and
-20,000 CR. That puts 65,000 CR within reach before the finale, including starting cash and excluding bonuses.
-Replays pay a quarter of the fee and no bonuses.
+The campaign starts at 5,000 CR, and first wins pay from 8,000 (compound) to 30,000 CR (Severance). Replays pay a quarter of
+the fee and no bonuses. Measured by playing whole campaigns in order (`tests/campaign.mjs`), a player who spends as they go has:
+
+| Before | Cash in hand | Worth of kit after shopping |
+| --- | --- | --- |
+| Courier | 11,500 | 13,000 |
+| Varga | 17,000 | 34,000 |
+| Warrens | 12,000 | 46,000 |
+| Airfield | 20,000 | 68,000 |
+| Cold Storage | 25,000 | 95,000 |
+| Severance | 30,000 | 125,000 |
+
+Little is left over at any point, so no contract is a money pit and none is a windfall. A player who never upgrades is stopped by the late contracts.
 
 V1, V2 and V3 cost 2,000, 4,000 and 7,500 CR per implant. Taking one part through V3 costs 13,500 CR.
 All six parts cost 81,000 CR per agent, or **324,000 CR** for four agents, before research and equipment.

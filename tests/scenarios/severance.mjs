@@ -66,15 +66,15 @@ export default async ({ev,expect,log})=>{
     corps().forEach(p=>p.dead=true);
     at(w.agents[0],75,82);
     step(3.3);
-    // The west feed was hacked, so its six troopers come as three.
+    // The west feed was hacked, so its eight troopers come as four.
     const sent=corps().filter(p=>p.sent);
-    r.halved=w.MS.running && sent.filter(p=>p.x<40).length===3 && sent.filter(p=>p.z<40).length===5;
+    r.halved=w.MS.running && sent.filter(p=>p.x<40).length===4 && sent.filter(p=>p.z<40).length===8;
     // An empty core is lost in five seconds, and a held one goes dark with everyone on the wire.
     corps().forEach(p=>p.dead=true);
     const intruder=sent[0]; intruder.dead=false; intruder.stun=99; at(intruder,75,83.5); at(w.agents[0],75,130);
     w.agents.forEach(a=>{a.hold=true; a.slots=[null,null];});
     step(4); r.contested=w.MS.capture>3 && w.MS.objs[0].st==='open'; intruder.dead=true; step(2);
-    w.MS.sever=71.9; w.MS.wave=5; step(.5);
+    w.MS.sever=91.9; w.MS.wave=6; step(.5);
     r.core=w.MS.objs[0].st==='done' && !corps().length;
     return r;
   });

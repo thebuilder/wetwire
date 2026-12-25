@@ -39,6 +39,7 @@ import { edgeScroll, holdFire, hover, keys, mouse, selectAll, setHover, zoomPivo
 import { hudTick, targetPos } from './hud';
 import { combatApi, setCombatStep } from './combatsim';
 import { botApi, setBotHooks } from './missionbot';
+import { playCampaign } from './campaignbot';
 import { deploy, openPage, planDef, showTerminal, skipBoot, term, termShown, termUI } from './pages';
 import { drawOverlay, hackList, setHackList, uploadCars, uploadCut, uploadFX, uploadLights, uploadPeople, uploadVec } from './present';
 import { noiseTick, paused, setPause, tipTick } from './tactical';
@@ -170,7 +171,7 @@ resize();
 requestAnimationFrame(frame);
 setCombatStep(step);
 setBotHooks(step, renderFrame);
-window.__wetwire = { pixelScale: () => S, pixelsPerMetre: () => PPU, combat: combatApi, bot: botApi, targetPos, AU, SONGS, SFX_SET, playMusic, playSet, setSound, term, termUI, showTerminal, openPage, deploy, openFile, fileInfo, endIntro: skipBoot,
+window.__wetwire = { pixelScale: () => S, pixelsPerMetre: () => PPU, combat: combatApi, bot: { ...botApi, campaign: playCampaign }, targetPos, AU, SONGS, SFX_SET, playMusic, playSet, setSound, term, termUI, showTerminal, openPage, deploy, openFile, fileInfo, endIntro: skipBoot,
   get GW() { return GW; }, get walk() { return walk; }, get opq() { return opq; }, defineLevel, briefBitmap, findPath, SCAN, rng, ZONES, FILLERS, FEATURES, get G() { return G; },
   seed, rngState, setRngState, R, setFastEnd, setPause, Geo, renderFrame, hudTick, drawScanner, sayLog, get stats() { return stats; }, get turrets() { return turrets; }, get rockets() { return rockets; },
   step, startMission, endMission, alertNpc, jackBlocked, setObj, mkCarAt, toggleCar, setHack, inspectHack, intercept, cmdMove, cmdAttack, setSlot, orderJack, startHack, hackables, explode, toScreen, resize, CFG, camT, MISSIONS, WEAPONS,

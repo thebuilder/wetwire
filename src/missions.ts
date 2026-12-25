@@ -116,6 +116,11 @@ SCRIPTS.warrens = {
 };
 
 /* ---------------------------------------------------------------- Meridian airfield */
+const CUT_OFF = [
+  { at: 0, from: [41, 120], to: [30, 160], team: 'trooper 9, rifle 3' },
+  { at: 10, from: [48, 205], to: [32, 176], team: 'trooper 6, breacher 4' },
+  { at: 18, from: [41, 120], to: [30, 160], team: 'heavy 2, trooper 7' },
+];
 const WALK_AT = 120, BOARD_WAIT = 16, RUSH_WAIT = 6;
 SCRIPTS.airfield = {
   setup(def, L) {
@@ -143,11 +148,13 @@ SCRIPTS.airfield = {
   update(dt) {
     const v = MS.vtol;
     if (MS.groundStop > 0) MS.groundStop -= dt;
-    if (MS.cutOff && time > MS.cutOff) { MS.cutOff = Infinity; column(48, 205, [32, 176], 'trooper 6, breacher 3'); }
-    // With the chairman dead and the alarm up, the hangar empties across the way out.
-    if (MS.objs[0].st === 'done' && MS.resp && !MS.cutOff) {
-      MS.cutOff = time + 14; MS.resp2 = 0; column(41, 120, [30, 160], 'trooper 7, rifle 1');
-      say('HANGAR TEAM CUTTING OFF THE PICKUP', 'bad');
+    // With the chairman dead and the alarm up, the hangar empties across the way out, and nothing lands on a pad with guards around it.
+    if (MS.objs[0].st === 'done' && MS.resp) {
+      const [ex, ez] = WORLD.padC;
+      if (!MS.cutOff) { MS.cutOff = time; MS.cuts = 0; MS.resp2 = 0; say('HANGAR TEAM CUTTING OFF THE PICKUP', 'bad'); }
+      if (MS.cuts < CUT_OFF.length && time >= MS.cutOff + CUT_OFF[MS.cuts].at) { const c = CUT_OFF[MS.cuts++]; column(c.from[0], c.from[1], c.to, c.team); }
+      const hot = people.some((p) => !p.dead && p.fac === 'corp' && Math.hypot(p.x - ex, p.z - ez) < 20);
+      if (hot !== !!MS.padHot) { MS.padHot = hot; U.uPad.value = hot ? 0 : 1; MS.objs[1].text = hot ? 'Clear the pickup pad' : 'Reach the pickup pad'; renderObjs(); }
     }
     const held = MS.groundStop > 0 || (v && v.stall > 0);
     if (!held) MS.ct += dt;
@@ -155,7 +162,7 @@ SCRIPTS.airfield = {
     for (const c of WORLD.cams) if (c.spot && time - (MS.camT || -9) > 4) { MS.camT = time; for (const q of people) if (!q.dead && q.fac === 'corp' && q.kind === 'corp' && Math.hypot(q.x - c.x, q.z - c.z) < 45) alertNpc(q, ...squadCenter(), 'seen'); }
     const alerted = people.some((q) => !q.dead && q.fac === 'corp' && q.alerted);
     if (alerted && !MS.resp) MS.resp = time + 6;
-    if (MS.resp && time > MS.resp && !MS.resp1) { MS.resp1 = true; spawnCorp(4); MS.resp2 = time + 40; MS.resps = 0; }
+    if (MS.resp && time > MS.resp && !MS.resp1) { MS.resp1 = true; spawnCorp(MS.cutOff ? 2 : 4); MS.resp2 = MS.cutOff ? 0 : time + 40; MS.resps = 0; }
     // Meridian keeps sending while the squad is on the field, a bigger team each time.
     if (MS.resp2 && time > MS.resp2) { MS.resp2 = ++MS.resps < 4 ? time + 32 : 0; spawnCorp(2 + MS.resps); }
     if (MS.inside) {

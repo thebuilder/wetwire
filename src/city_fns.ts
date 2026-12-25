@@ -114,7 +114,7 @@ const sidePt = (sd, a, o, y) => sd.ax === 'x' ? [sd.c + sd.s * o, y, a] : [a, y,
 export function genBuilding(x0, z0, x1, z1, bx0, bz0, bx1, bz1, outer, hOver) {
   let h = hOver || (outer ? rr(12, 34) : (rng() < 0.45 ? rr(5, 9) : rng() < 0.85 ? rr(10, 16) : rr(18, 28)));
   h = Math.round(h);
-  const br = rr(0.8, 1.2), base = pick(DISTRICT === 'campus' ? CAMPUS_COLS : BCOLS).map((v) => v * br);
+  const br = rr(0.8, 1.2), base = pick(DISTRICT === 'campus' ? campusCols((x0 + x1) / 2, (z0 + z1) / 2) : BCOLS).map((v) => v * br);
   const style = ri(0, 3), sd = rng();
   let h1 = (h > 16 && rng() < 0.6) ? Math.max(8, Math.round(h * rr(0.5, 0.72))) : h;
   solid(x0, 0, z0, x1, h1, z1, base, [K.BLDG, 0, sd, style]);
@@ -125,6 +125,7 @@ export function genBuilding(x0, z0, x1, z1, bx0, bz0, bx1, bz1, outer, hOver) {
     if (ux1 - ux0 > 3 && uz1 - uz0 > 3) { solid(ux0, h1, uz0, ux1, h, uz1, base.map((v) => v * 0.92), [K.BLDG, 0, (sd + 0.37) % 1, style]); roofs.push([ux0, uz0, ux1, uz1, h]); }
   }
   for (const [rx0, rz0, rx1, rz1, ry] of roofs) {
+    if (DISTRICT === 'campus' || DISTRICT === 'airfield') roofDeck(rx0, rz0, rx1, rz1, ry, base);
     const n = ri(1, 3);
     for (let i = 0; i < n; i++) {
       const w = rr(0.8, 1.8), d = rr(0.8, 1.8), hh = rr(0.5, 1.3);
@@ -243,7 +244,38 @@ export function genMarket(x0, z0) {
   WORLD.boards.push({ x: cx, y: 4.2, z: cz, light: WORLD.lights[WORLD.lights.length - 1], seed: 0.71 });
   blockCells(cx - 1.5, cz - 1.5, cx + 1.5, cz + 1.5);
 }
-const CAMPUS_COLS = [[0.3, 0.31, 0.33], [0.26, 0.28, 0.3], [0.33, 0.32, 0.3], [0.22, 0.25, 0.27]];
+// Brick dorms in the west, white and teal labs in the middle, sandstone in the east, blue offices along the north.
+const CAMPUS = {
+  dorms: [[0.44, 0.2, 0.14], [0.38, 0.19, 0.15], [0.48, 0.27, 0.18], [0.34, 0.22, 0.2]],
+  offices: [[0.2, 0.28, 0.4], [0.24, 0.32, 0.42], [0.3, 0.35, 0.42], [0.17, 0.25, 0.36]],
+  labs: [[0.46, 0.5, 0.5], [0.34, 0.46, 0.45], [0.5, 0.5, 0.47], [0.22, 0.4, 0.4]],
+  stone: [[0.48, 0.4, 0.27], [0.42, 0.34, 0.24], [0.5, 0.43, 0.32], [0.38, 0.33, 0.27]],
+};
+const campusCols = (x: number, z: number) => z < 88 ? CAMPUS.offices : x < 70 ? CAMPUS.dorms : x > 156 ? CAMPUS.stone : CAMPUS.labs;
+/** What a flat roof is used for: a garden, solar panels, skylights or gravel. Picked by position, so it costs the level's stream nothing. */
+export function roofDeck(x0: number, z0: number, x1: number, z1: number, y: number, base: number[]) {
+  const w = x1 - x0, d = z1 - z0; if (w < 4 || d < 4) return;
+  const trim = base.map((v) => v * 1.25), use = Math.abs(Math.round(x0 * 7 + z0 * 13 + y * 5)) % 4;
+  for (const [a, b, c, e] of [[x0, z0, x1, z0 + 0.3], [x0, z1 - 0.3, x1, z1], [x0, z0, x0 + 0.3, z1], [x1 - 0.3, z0, x1, z1]]) G.box(a, y, b, c, y + 0.35, e, trim, AB);
+  const ix0 = x0 + 1, iz0 = z0 + 1, ix1 = x1 - 1, iz1 = z1 - 1;
+  if (use === 0) {
+    G.box(ix0, y, iz0, ix1, y + 0.14, iz1, [0.1, 0.23, 0.09], AB);
+    const along = w > d; G.box(along ? ix0 : (x0 + x1) / 2 - 0.5, y + 0.14, along ? (z0 + z1) / 2 - 0.5 : iz0, along ? ix1 : (x0 + x1) / 2 + 0.5, y + 0.17, along ? (z0 + z1) / 2 + 0.5 : iz1, [0.42, 0.37, 0.29], AB);
+  } else if (use === 1) {
+    for (let z = iz0 + 0.3; z + 1.3 < iz1; z += 2.1) for (let x = ix0 + 0.3; x + 2 < ix1; x += 2.3) { G.box(x, y + 0.12, z, x + 2, y + 0.3, z + 1.3, [0.07, 0.14, 0.34], AB); G.box(x + 0.95, y + 0.3, z, x + 1.05, y + 0.32, z + 1.3, [0.4, 0.46, 0.55], AB); }
+  } else if (use === 2) {
+    const along = w > d, a0 = along ? ix0 : iz0, a1 = along ? ix1 : iz1, m = along ? (z0 + z1) / 2 : (x0 + x1) / 2;
+    for (let a = a0 + 0.4; a + 1.6 < a1; a += 3) G.box(along ? a : m - 1, y, along ? m - 1 : a, along ? a + 1.6 : m + 1, y + 0.4, along ? m + 1 : a + 1.6, [0.62, 0.85, 0.95], [K.LAMP, 0.55, 0, 0]);
+  } else G.box(ix0, y, iz0, ix1, y + 0.05, iz1, base.map((v) => v * 0.55 + 0.1), AB);
+}
+const GLYPHS: Record<string, string> = {
+  M: '1000111011101011000110001', E: '1111110000111101000011111', R: '1111010001111101001010001', I: '1111100100001000010011111', D: '1111010001100011000111110',
+  A: '0111010001111111000110001', N: '1000111001101011001110001',
+};
+/** Letters five cells square, painted flat and read along x. Seen from the air. */
+export function paint(text: string, x: number, z: number, y: number, s: number, col: number[]) {
+  [...text].forEach((ch, k) => { for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) if (GLYPHS[ch][r * 5 + c] === '1') G.box(x + (k * 6 + c) * s, y, z + r * s, x + (k * 6 + c + 1) * s, y + 0.03, z + (r + 1) * s, col, AB); });
+}
 export const CONT_COLS = [[0.32, 0.12, 0.08], [0.12, 0.22, 0.24], [0.26, 0.26, 0.24], [0.3, 0.24, 0.1], [0.1, 0.16, 0.1], [0.08, 0.14, 0.28], [0.3, 0.16, 0.05]];
 export function cbox(x, z, w, d, col, y0?) {
   const h = 2.6; y0 = y0 || 0.15;
@@ -275,8 +307,8 @@ export function pole(x, z, dx, dz) {
 }
 
 /* ---------------------------------------------------------------- research campus (hand-planned block layout) */
-export function lawn(x0, z0, x1, z1) { G.box(x0, 0.15, z0, x1, 0.17, z1, [1, 1, 1], [K.DIRT, 0, 0, 0]); setGround(x0, z0, x1, z1, 0.18); }
-export function path(x0, z0, x1, z1) { G.box(x0, 0.15, z0, x1, 0.19, z1, [0.15, 0.15, 0.16], [K.WALK, 0, 0, 0]); setGround(x0, z0, x1, z1, 0.195); }
+export function lawn(x0, z0, x1, z1) { G.box(x0, 0.15, z0, x1, 0.17, z1, [1, 1, 1], [K.DIRT, 0, 0, DISTRICT === 'campus' ? 1 : DISTRICT === 'airfield' ? 2 : 0]); setGround(x0, z0, x1, z1, 0.18); }
+export function path(x0, z0, x1, z1) { G.box(x0, 0.15, z0, x1, 0.19, z1, DISTRICT === 'campus' ? [0.42, 0.39, 0.33] : [0.15, 0.15, 0.16], [K.WALK, 0, 0, 0]); setGround(x0, z0, x1, z1, 0.195); }
 export function lampPost(x, z, col?) { G.box(x - 0.08, 0.15, z - 0.08, x + 0.08, 3.4, z + 0.08, DARK, AB); const bulb=G.bulb(x - 0.22, 3.4, z - 0.22, x + 0.22, 3.6, z + 0.22, col || [0.85, 0.95, 1], [K.LAMP, 2.4, 0, 0]); addLight(x, 3.1, z, 8, (col || [0.85, 0.95, 1]).map((v) => v * 1.1), 'street',bulb); blockCells(x - 0.15, z - 0.15, x + 0.15, z + 0.15, true); }
 export function bench(x, z, ax) { if (ax) G.box(x - 0.9, 0.15, z - 0.25, x + 0.9, 0.6, z + 0.25, [0.22, 0.16, 0.1], AB); else G.box(x - 0.25, 0.15, z - 0.9, x + 0.25, 0.6, z + 0.9, [0.22, 0.16, 0.1], AB); }
 export function genPark(x0, z0, x1, z1, bi, bj) {
@@ -301,11 +333,11 @@ export function genGreen(x0, z0, x1, z1) {
   lampPost((x0 + x1) / 2, (z0 + z1) / 2);
 }
 export function genCampusLab(x0, z0, x1, z1) {
-  const ix0 = x0 + 3, iz0 = z0 + 3, ix1 = x1 - 3, iz1 = z1 - 3, h = Math.round(rr(8, 13)), w = 6.5, col = pick(CAMPUS_COLS), sd = rng();
+  const ix0 = x0 + 3, iz0 = z0 + 3, ix1 = x1 - 3, iz1 = z1 - 3, h = Math.round(rr(8, 13)), w = 6.5, col = pick(campusCols((x0 + x1) / 2, (z0 + z1) / 2)), sd = rng();
   const open = Math.floor(rng() * 4);
   lawn(ix0 + w, iz0 + w, ix1 - w, iz1 - w); tree((ix0 + ix1) / 2, (iz0 + iz1) / 2, 0.9);
   const wings = [[ix0, iz0, ix1, iz0 + w], [ix0, iz1 - w, ix1, iz1], [ix0, iz0 + w, ix0 + w, iz1 - w], [ix1 - w, iz0 + w, ix1, iz1 - w]];
-  wings.forEach((b, i) => { if (i === open) return; const hh = i < 2 ? h : h - 2; solid(b[0], 0, b[1], b[2], hh, b[3], col, [K.BLDG, 0, (sd + i * 0.13) % 1, 1]); blockCells(b[0], b[1], b[2], b[3]); G.box(b[0], hh, b[1], b[2], hh + 0.35, b[3], col.map((v) => v * 0.7), AB); });
+  wings.forEach((b, i) => { if (i === open) return; const hh = i < 2 ? h : h - 2; solid(b[0], 0, b[1], b[2], hh, b[3], col, [K.BLDG, 0, (sd + i * 0.13) % 1, 1]); blockCells(b[0], b[1], b[2], b[3]); G.box(b[0], hh, b[1], b[2], hh + 0.35, b[3], col.map((v) => v * 0.7), AB); roofDeck(b[0], b[1], b[2], b[3], hh + 0.35, col); });
   const sx = open === 2 ? ix0 - 0.05 : open === 3 ? ix1 + 0.05 : (ix0 + ix1) / 2, sz = open === 0 ? iz0 - 0.05 : open === 1 ? iz1 + 0.05 : (iz0 + iz1) / 2;
   if (open < 2) G.box(ix0 + 1, 2.4, sz - 0.08, ix1 - 1, 2.8, sz + 0.08, [0.85, 0.95, 1], [K.NEON, 1.4, sd, 0]); else G.box(sx - 0.08, 2.4, iz0 + 1, sx + 0.08, 2.8, iz1 - 1, [0.85, 0.95, 1], [K.NEON, 1.4, sd, 0]);
   addLight((ix0 + ix1) / 2, 3, (iz0 + iz1) / 2, 12, [0.8, 0.95, 1.1], 'neon');

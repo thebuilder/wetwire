@@ -83,6 +83,7 @@ export function leafTree(x, z, s) {
   s *= rr(0.85, 1.15);
   G.box(x - 0.13 * s, 0.15, z - 0.13 * s, x + 0.13 * s, 1.9 * s, z + 0.13 * s, [0.1, 0.07, 0.05], AB);
   const r = rng(), c = r < 0.12 ? [0.16, 0.07, 0.1] : r < 0.22 ? [0.14, 0.12, 0.05] : [0.06 + rng() * 0.03, 0.11 + rng() * 0.04, 0.06];
+  if (DISTRICT === 'campus') c.forEach((v, i) => { c[i] = v * 1.9; });
   const ox = rr(-0.3, 0.3) * s, oz = rr(-0.3, 0.3) * s, w = rr(2.6, 3.4) * s;
   G.prism(x, z, 1.5 * s, 2.7 * s, w * 0.55, w * 0.55, w, w, 7, c, AB);
   G.prism(x, z, 2.7 * s, 4.0 * s, w, w, w * 0.45, w * 0.45, 7, c.map((v) => v * 1.12), AB);
@@ -91,13 +92,13 @@ export function leafTree(x, z, s) {
   blockCells(x - 0.3, z - 0.3, x + 0.3, z + 0.3, true);
 }
 function cypress(x, z, s) {
-  const c = [0.03, 0.06, 0.04];
+  const c = DISTRICT === 'campus' ? [0.05, 0.13, 0.09] : [0.03, 0.06, 0.04];
   G.box(x - 0.1 * s, 0.15, z - 0.1 * s, x + 0.1 * s, 0.8 * s, z + 0.1 * s, [0.09, 0.06, 0.04], AB);
   G.prism(x, z, 0.6 * s, 3.2 * s, 1.1 * s, 1.1 * s, 1.3 * s, 1.3 * s, 6, c, AB);
   G.prism(x, z, 3.2 * s, 5.4 * s, 1.3 * s, 1.3 * s, 0.1, 0.1, 6, c.map((v) => v * 1.2), AB);
   blockCells(x - 0.3, z - 0.3, x + 0.3, z + 0.3, true);
 }
-export function hedge(x0, z0, x1, z1) { WORLD.cover.push({x0,z0,x1,z1,top:1.12}); G.box(x0, 0.15, z0, x1, 1.0, z1, [0.035, 0.07, 0.04], AB); G.box(x0 + 0.05, 1.0, z0 + 0.05, x1 - 0.05, 1.12, z1 - 0.05, [0.045, 0.085, 0.05], AB); blockCells(x0, z0, x1, z1, true); }
+export function hedge(x0, z0, x1, z1) { const c = DISTRICT === 'campus' ? [0.07, 0.17, 0.08] : [0.035, 0.07, 0.04]; WORLD.cover.push({x0,z0,x1,z1,top:1.12}); G.box(x0, 0.15, z0, x1, 1.0, z1, c, AB); G.box(x0 + 0.05, 1.0, z0 + 0.05, x1 - 0.05, 1.12, z1 - 0.05, c.map((v) => v * 1.25), AB); blockCells(x0, z0, x1, z1, true); }
 export function flowerBed(x0, z0, x1, z1) {
   G.box(x0, 0.15, z0, x1, 0.35, z1, [0.2, 0.2, 0.21], AB); G.box(x0 + 0.15, 0.35, z0 + 0.15, x1 - 0.15, 0.4, z1 - 0.15, [0.06, 0.05, 0.04], AB);
   const cols = [[0.55, 0.12, 0.3], [0.6, 0.45, 0.1], [0.3, 0.12, 0.5]];

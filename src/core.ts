@@ -529,6 +529,13 @@ void main(){
     if (sp > 0.82) alb = vec3(0.085,0.14,0.05);
     else if (sp < 0.22) alb *= 0.45;
     wet = 0.85 * smoothstep(0.72, 0.78, n);
+    if (vA.z < .5 && vA.w > .5) {
+      // Mown in stripes: 1 is a watered lawn, 2 the dry grass beside a runway.
+      float cut = step(.5, fract((vA.w > 1.5 ? vW.z : vW.x + vW.z)/(vA.w > 1.5 ? 9. : 5.)));
+      alb = vA.w > 1.5 ? mix(vec3(.125,.12,.05), vec3(.095,.11,.045), cut) : mix(vec3(.05,.15,.06), vec3(.07,.19,.07), cut);
+      alb *= sp > .82 ? 1.35 : sp < .22 ? .72 : 1.;
+      alb = mix(alb, mud*1.3, .5*smoothstep(.62,.8,n)); wet = 0.;
+    }
     if (vA.z > .5) {
       // Worn earth and small pockets of rain in the low spots.
       float pits = vn2(vW.xz*1.35);

@@ -1,6 +1,6 @@
 import { K, TAU, lerp, pick, rng, rr } from './core';
 import { AB, DARK, G, NEONS, WORLD, addBarrel, blockCells } from './world_head';
-import { addLight, floodTall, lawn, solid } from './city_fns';
+import { addLight, floodTall, lawn, paint, solid } from './city_fns';
 import { fenceRun, floodPole, sandbags } from './world_build';
 import { AIR, FEATURES, FILLERS, RN, ZONES, defineLevel, rquad } from './layout';
 import { crate, drumCluster, genWarehouse, obox, opt, ridgeRoof } from './levels';
@@ -60,7 +60,16 @@ function shack(x0, z0, x1, z1, o) {
 FILLERS.warrens = (x0, z0, x1, z1, o) => {
   const w = x1 - x0, d = z1 - z0;
   if (w < 2.6 || d < 2.6) { if (o.inside && w * d > 3 && rng() < 0.35) { if (rng() < 0.4) drumCluster((x0 + x1) / 2, (z0 + z1) / 2, 2, [x0, z0, x1, z1]); else crate((x0 + x1) / 2, (z0 + z1) / 2); } return; }
-  if (!o.inside) { shack(x0, z0, x1, z1, o); return; }
+  if (!o.inside) {
+    // out of reach but not out of sight: the same small shacks, packed tight
+    const nx = Math.max(1, Math.round(w / 5.5)), nz = Math.max(1, Math.round(d / 5.5));
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      const r = x0 + (i + 1) * w / nx - 0.35, b = z0 + (j + 1) * d / nz - 0.35;
+      shack(x0 + i * w / nx, z0 + j * d / nz, r, b, o);
+      if (rng() < 0.4) G.box(r - 2, 1.1, b, r - 1.2, 1.7, b + 0.04, [1, 0.72, 0.38], [K.LAMP, 0.9 + rng(), 0, 0]);
+    }
+    blockCells(x0, z0, x1, z1); return;
+  }
   // break long lots into a row of shacks with slivers between them
   const along = w >= d, len = along ? w : d; let a = along ? x0 : z0; const end = a + len;
   while (a < end - 0.5) {
@@ -179,7 +188,7 @@ defineLevel('warrens', {
 });
 
 /* ---------------------------------------------------------------- Meridian airfield */
-function plane(x, z, along, s, col) {
+function plane(x, z, along, s, col, trim) {
   // a parked jet: fuselage, wings, tail, engines. along: 'x' or 'z' nose direction axis
   const c = col || [0.72, 0.73, 0.76], L = 18 * s, Wg = 16 * s, f = 1.3 * s;
   const B = (u0, y0, v0, u1, y1, v1, cc, aux?) => along === 'x' ? G.box(x + u0, y0, z + v0, x + u1, y1, z + v1, cc, aux || AB) : G.box(x + v0, y0, z + u0, x + v1, y1, z + u1, cc, aux || AB);
@@ -187,8 +196,9 @@ function plane(x, z, along, s, col) {
   B(L / 2, 1.5, -f * 0.7, L / 2 + 1.2 * s, 1.2 + 1.6 * f, f * 0.7, c);
   B(L / 2 - 0.2, 2.2 * s + 0.6, -f * 0.75, L / 2 + 0.6, 2.5 * s + 0.8, f * 0.75, [0.05, 0.08, 0.12]);
   B(-2 * s, 1.6, -Wg / 2, 2 * s, 1.85, Wg / 2, c.map((v) => v * 0.9));
-  B(-L / 2 + 0.3, 2.4 * s, -0.12, -L / 2 + 3 * s, 2.4 * s + 3.4 * s, 0.12, c.map((v) => v * 0.85));
+  B(-L / 2 + 0.3, 2.4 * s, -0.12, -L / 2 + 3 * s, 2.4 * s + 3.4 * s, 0.12, trim);
   B(-L / 2 + 0.3, 2.6 * s, -3 * s, -L / 2 + 2 * s, 2.75 * s, 3 * s, c.map((v) => v * 0.9));
+  B(-L / 2, 1.2 + 2 * f, -f * 0.5, L / 2, 1.24 + 2 * f, f * 0.5, trim); for (const v of [-1, 1]) B(-1.6 * s, 1.85, v * Wg * 0.42 - 1.1 * s, 1.6 * s, 1.88, v * Wg * 0.42 + 1.1 * s, trim);
   for (const v of [-Wg * 0.28, Wg * 0.28]) B(-0.8 * s, 0.7, v - 0.6 * s, 2.2 * s, 1.6, v + 0.6 * s, [0.3, 0.31, 0.33]);
   B(-L / 2 + 1, 1.4, -f - 0.02, L / 2 - 1, 1.55, -f, [1, 0.3, 0.55], [K.NEON, 1.2, 0.4, 0]);
   B(-0.1, 1.85, Wg / 2 - 0.2, 0.3, 2, Wg / 2, [0.2, 1, 0.3], [K.LAMP, 3, 0, 0]); B(-0.1, 1.85, -Wg / 2, 0.3, 2, -Wg / 2 + 0.2, [1, 0.15, 0.1], [K.LAMP, 3, 0, 0]);
@@ -198,30 +208,41 @@ function plane(x, z, along, s, col) {
 }
 function genApron(x0, z0, x1, z1, zn) {
   G.quad([x0, 0.152, z1], [x1, 0.152, z1], [x1, 0.152, z0], [x0, 0.152, z0], [0, 1, 0], [1, 1, 1], [K.RROAD, 0, 0, -1]);
-  const Y = [0.75, 0.6, 0.12];
+  const Y = [0.75, 0.6, 0.12], W = [0.72, 0.73, 0.74];
+  // poured slabs, patched over the years, then the stands painted on them
+  for (let x = x0; x < x1; x += 8) for (let z = z0; z < z1; z += 6.5) { const k = 0.2 + ((x * 5 + z * 11) % 7) * 0.009; G.box(x + 0.07, 0.15, z + 0.07, x + 7.93, 0.154, z + 6.43, [k, k * 1.01, k * 1.03], AB); }
+  for (const [cx, trim] of [[x0 + 26, [0.62, 0.1, 0.12]], [x1 - 24, [0.1, 0.42, 0.55]]] as [number, number[]][]) {
+    for (const s of [-1, 1]) { G.box(cx + s * 13 - 0.25, 0.154, z0 + 4.5, cx + s * 13 + 0.25, 0.165, z0 + 26, trim, AB); G.box(cx - 13, 0.154, z0 + 15 + s * 10.75 - 0.25, cx + 13, 0.165, z0 + 15 + s * 10.75 + 0.25, trim, AB); }
+    G.box(cx - 0.15, 0.154, z0 + 26, cx + 0.15, 0.165, z1 - 10, Y, AB);
+  }
+  for (let x = x0 + 14; x < x1 - 14; x += 2.4) G.box(x, 0.154, z1 - 4.6, x + 1.2, 0.165, z1 - 2.2, W, AB);
   for (let x = x0 + 4; x < x1 - 4; x += 3) G.box(x, 0.152, z0 + 3, x + 1.8, 0.16, z0 + 3.2, Y, AB);
   for (let z = z0 + 4; z < z1 - 4; z += 3) { G.box(x0 + 12, 0.152, z, x0 + 12.2, 0.16, z + 1.8, Y, AB); G.box(x1 - 12.2, 0.152, z, x1 - 12, 0.16, z + 1.8, Y, AB); }
   // VTOL pad: ring, H, edge lights
   const [px, pz] = zn.pad; WORLD.pad = [px, pz];
-  G.prism(px, pz, 0.152, 0.17, 19, 19, 19, 19, 20, [0.14, 0.15, 0.16], AB);
-  G.prism(px, pz, 0.17, 0.175, 15, 15, 15, 15, 20, [0.08, 0.09, 0.1], AB);
+  G.prism(px, pz, 0.152, 0.17, 19, 19, 19, 19, 20, [0.62, 0.42, 0.06], AB);
+  G.prism(px, pz, 0.17, 0.175, 17.4, 17.4, 17.4, 17.4, 20, [0.09, 0.14, 0.17], AB);
   G.box(px - 3, 0.175, pz - 0.4, px + 3, 0.18, pz + 0.4, [0.85, 0.85, 0.88], AB); G.box(px - 3, 0.175, pz - 3, px - 2.2, 0.18, pz + 3, [0.85, 0.85, 0.88], AB); G.box(px + 2.2, 0.175, pz - 3, px + 3, 0.18, pz + 3, [0.85, 0.85, 0.88], AB);
   for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, lx = px + Math.cos(a) * 9.2, lz = pz + Math.sin(a) * 9.2; G.box(lx - 0.15, 0.17, lz - 0.15, lx + 0.15, 0.32, lz + 0.15, [0.3, 1, 0.85], [K.LAMP, 2.4, 0, 0]); }
   addLight(px, 2, pz, 14, [0.4, 1.2, 1.1], 'pad');
   for (const [dx, dz] of [[-12, -10], [12, -10], [-12, 10], [12, 10]]) WORLD.turretSpots.push([px + dx, pz + dz]);
   // parked aircraft and ground clutter
-  G.tag = 'plane'; plane(x0 + 26, z0 + 15, 'x', 1, [0.75, 0.76, 0.8]); plane(x1 - 24, z0 + 15, 'x', 0.9, [0.3, 0.32, 0.36]); G.tag = 'apron';
+  G.tag = 'plane'; plane(x0 + 26, z0 + 15, 'x', 1, [0.75, 0.76, 0.8], [0.7, 0.1, 0.3]); plane(x1 - 24, z0 + 15, 'x', 0.9, [0.34, 0.38, 0.45], [0.1, 0.55, 0.55]); G.tag = 'apron';
   for (let i = 0; i < 5; i++) { const bx = x0 + 18 + i * 3.2, bz = z1 - 8; G.box(bx, 0.15, bz, bx + 2.4, 1.1, bz + 1.4, [0.5, 0.42, 0.12], AB); blockCells(bx, bz, bx + 2.4, bz + 1.4, true); }
   drumCluster(px + 18, pz + 6, 4); drumCluster(px - 18, pz - 4, 3);
   for (let x = x0 + 1.5; x <= x1 - 1; x += (x1 - x0 - 3) / 4) for (const lz of [z0 + 1.5, z1 - 1.5]) floodTall(x, lz, 14, [0.95, 0.9, 0.8]);
 }
 function genAirTerminal(x0, z0, x1, z1) {
-  const h = 9, cx = (x0 + x1) / 2, col = [0.2, 0.22, 0.26];
+  const h = 9, cx = (x0 + x1) / 2, col = [0.42, 0.42, 0.42];
   solid(x0, 0, z0 + 2, x1, h, z1, col, [K.BLDG, 0, 0.27, 1]); blockCells(x0, z0 + 2, x1, z1);
   G.box(x0, 0.15, z0 + 1.9, x1, h - 1, z0 + 2.02, [0.05, 0.07, 0.1], [K.GLASS, 0, 0, 0]);
   for (let x = x0 + 4; x < x1; x += 4) G.box(x - 0.1, 0.15, z0 + 1.85, x + 0.1, h, z0 + 2.05, col.map((v) => v * 0.8), AB);
   // the roof cuts away with the walls, or it hides the fight at the door
   G.box(x0 - 0.5, h, z0 + 0.5, x1 + 0.5, h + 0.6, z1 + 0.5, col.map((v) => v * 0.7), [K.BLDG, 0, 0, 0]);
+  G.box(x0 + 1, h + 0.6, z0 + 2, x1 - 1, h + 0.64, z1 - 1, [0.13, 0.2, 0.26], AB);
+  paint('MERIDIAN', x0 + 5, z0 + 7, h + 0.64, 1.6, [0.7, 0.72, 0.74]);
+  for (let x = x0 + 5; x + 6 < x1 - 3; x += 9.6) for (const z of [z0 + 3.4, z1 - 5]) G.box(x, h + 0.64, z, x + 6, h + 1.05, z + 1.8, [0.62, 0.85, 0.95], [K.LAMP, 0.55, 0, 0]);
+  G.box(x0 - 0.5, h + 0.6, z1 + 0.1, x1 + 0.5, h + 1.1, z1 + 0.5, [0.62, 0.1, 0.25], AB); G.box(x1 + 0.1, h + 0.6, z0 + 0.5, x1 + 0.5, h + 1.1, z1 + 0.5, [0.62, 0.1, 0.25], AB);
   G.box(x0 - 1, h - 0.6, z0, x1 + 1, h - 0.3, z0 + 2, [0.16, 0.17, 0.19], [K.BLDG, 0, 0, 0]);
   G.box(cx - 8, h + 0.6, z0 + 1, cx + 8, h + 2.4, z0 + 1.3, [1, 0.3, 0.55], [K.NEON, 2.6, 0.18, 1]); addLight(cx, h + 1.5, z0 - 1, 16, [1.6, 0.5, 0.85], 'neon');
   G.box(cx - 2.5, 0.15, z0 + 1.8, cx + 2.5, 3.2, z0 + 2.1, [0.6, 0.9, 1], [K.LAMP, 1.6, 0, 0]); addLight(cx, 2.5, z0, 10, [0.6, 0.9, 1.1], 'neon');
@@ -231,7 +252,8 @@ function genAirTerminal(x0, z0, x1, z1) {
 function genCtower(x0, z0, x1, z1) {
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, H = 26;
   G.box(x0 + 1, 0, z0 + 1, x1 - 1, 4, z1 - 1, [0.2, 0.21, 0.23], [K.BLDG, 0, 0, 0]); blockCells(x0 + 1, z0 + 1, x1 - 1, z1 - 1);
-  G.prism(cx, cz, 4, H, 5, 5, 3.6, 3.6, 8, [0.26, 0.27, 0.3], [K.BLDG, 0, 0, 0]);
+  G.prism(cx, cz, 4, H, 5, 5, 3.6, 3.6, 8, [0.55, 0.56, 0.57], [K.BLDG, 0, 0, 0]);
+  for (let y = 7; y < H - 2; y += 6) { const r = 5.15 - (y - 4) / (H - 4) * 1.4; G.prism(cx, cz, y, y + 3, r, r, r - 0.19, r - 0.19, 8, [0.6, 0.12, 0.09], AB); }
   G.prism(cx, cz, H, H + 3, 7.5, 7.5, 9, 9, 8, [0.06, 0.1, 0.14], [K.GLASS, 0, 0, 0]);
   G.prism(cx, cz, H + 3, H + 3.6, 9.4, 9.4, 7, 7, 8, [0.2, 0.21, 0.23], AB);
   G.box(cx - 0.1, H + 3.6, cz - 0.1, cx + 0.1, H + 7, cz + 0.1, DARK, AB); G.box(cx - 0.25, H + 7, cz - 0.25, cx + 0.25, H + 7.4, cz + 0.25, [1, 0.1, 0.08], [K.NEON, 3, 0.7, 0]);
@@ -239,15 +261,22 @@ function genCtower(x0, z0, x1, z1) {
   WORLD.nodes.push({ type: 'ctower', level: 'sec', x: cx, y: H + 1.5, z: cz, label: 'CONTROL TOWER', fx: 'GROUND STOP, DELAYS THE VTOL 60S' });
 }
 function genHangar(x0, z0, x1, z1, zn) {
-  const col = [0.24, 0.25, 0.27], h = 9, open = zn.door || 'e';
+  const h = 9, open = zn.door || 'e', col = [0.4, 0.42, 0.44], roof = open === 'e' ? [0.5, 0.17, 0.1] : [0.12, 0.27, 0.46], xm = (x0 + x1) / 2;
   solid(x0 + 1, 0, z0 + 1, x1 - 1, h, z1 - 1, col, AB); blockCells(x0 + 1, z0 + 1, x1 - 1, z1 - 1);
-  ridgeRoof(x0 + 1, z0 + 1, x1 - 1, z1 - 1, h, 4, col.map((v) => v * 0.8));
+  ridgeRoof(x0 + 1, z0 + 1, x1 - 1, z1 - 1, h, 4, roof);
+  // sheet seams, and a pale band at either end
+  for (let z = z0 + 3; z < z1 - 2; z += 3) for (const s of [-1, 1]) {
+    const wide = z < z0 + 7 || z > z1 - 8 ? 2.2 : 0.18, e = xm + s * ((x1 - x0) / 2 - 1);
+    G.poly([[e, h + 0.05, z], [e, h + 0.05, z + wide], [xm, h + 4.05, z + wide], [xm, h + 4.05, z]], wide > 1 ? [0.6, 0.6, 0.58] : roof.map((v) => v * 0.6), AB, [xm, h - 1, z + wide / 2]);
+  }
   const dx = open === 'e' ? x1 - 1 : x0 + 1, s = open === 'e' ? 1 : -1;
-  G.box(dx - 0.05 * s, 0.15, z0 + 4, dx + 0.1 * s, h - 1.5, z1 - 4, [0.05, 0.05, 0.06], AB);
+  G.box(dx - 0.05 * s, 0.15, z0 + 4, dx + 0.1 * s, h - 1.5, z1 - 4, [0.1, 0.09, 0.08], AB); for (let z = z0 + 4; z < z1 - 4; z += 4) G.box(dx, 0.15, z, dx + 0.2 * s, h - 1.5, z + 0.35, [0.62, 0.42, 0.06], AB);
   G.box(dx, h - 1.3, z0 + 4, dx + 0.2 * s, h - 1, z1 - 4, [1, 0.62, 0.18], [K.NEON, 1.6, 0.4, 0]); addLight(dx + 3 * s, h - 2, (z0 + z1) / 2, 14, [1.4, 0.9, 0.4], 'flood');
 }
 function genFuelFarm(x0, z0, x1, z1) {
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  G.box(x0 + 0.8, 0.15, z0 + 0.8, x1 - 0.8, 0.16, z1 - 0.8, [0.26, 0.25, 0.23], AB);
+  for (const [dx, dz] of [[-9.5, -7.5], [9.5, -7.5], [-9.5, 7.5], [9.5, 7.5]]) { G.prism(cx + dx, cz + dz, 0.16, 0.165, 9.4, 9.4, 9.4, 9.4, 16, [0.6, 0.12, 0.08], AB); G.prism(cx + dx, cz + dz, 0.165, 0.17, 8.4, 8.4, 8.4, 8.4, 16, [0.3, 0.29, 0.27], AB); }
   for (const [dx, dz] of [[-9.5, -7.5], [9.5, -7.5], [-9.5, 7.5], [9.5, 7.5]]) addBarrel(cx + dx, cz + dz, true);
   G.box(cx - 9, 0.8, cz - 0.25, cx + 9, 1.2, cz + 0.25, [0.42, 0.3, 0.16], AB); G.box(cx - 0.25, 0.8, cz - 8, cx + 0.25, 1.2, cz + 8, [0.42, 0.3, 0.16], AB);
   drumCluster(x0 + 3, z1 - 3, 4); drumCluster(x1 - 3, z0 + 3, 3);
@@ -272,6 +301,10 @@ FEATURES.runwayLights = () => {
       const x = A.x + d[0] * t + n[0] * (e.w / 2 + 0.4) * s, z = A.z + d[1] * t + n[1] * (e.w / 2 + 0.4) * s;
       G.box(x - 0.15, 0, z - 0.15, x + 0.15, 0.4, z + 0.15, col, [K.LAMP, 2.6, 0, 0]);
     }
+    if (e.kind === 'runway') {
+      for (let t = 30; t < e.len - 30; t += 14) rquad(A.x + d[0] * t, A.z + d[1] * t, 8, 0.8, e.th, 0.03, [0.7, 0.71, 0.72], AB);
+      for (const s of [-1, 1]) for (let t = 5; t < e.len; t += 10) rquad(A.x + d[0] * t + n[0] * s * (e.w / 2 - 1.4), A.z + d[1] * t + n[1] * s * (e.w / 2 - 1.4), 10, 0.45, e.th, 0.03, [0.7, 0.71, 0.72], AB);
+    }
     if (e.kind === 'runway') for (const t of [8, e.len - 8]) for (let k = -e.w / 2 + 2; k < e.w / 2 - 1; k += 2.2) rquad(A.x + d[0] * t + n[0] * k, A.z + d[1] * t + n[1] * k, 7, 1, e.th, 0.03, [0.85, 0.86, 0.88], AB);
   }
 };
@@ -279,6 +312,7 @@ FEATURES.runwayLights = () => {
 defineLevel('airfield', {
   uplinks: [{ x: 136, z: 195, label: 'SERVICE BOX', r: 42 }, { x: 146, z: 147, label: 'APRON BOX', r: 42 }],
   kind: 'city', name: 'Meridian airfield', style: 'airfield', fill: 'airfield', seed: 80021, bounds: [0, 0, 226, 226], lotMax: 24, core: [120, 120], lampGap: 24, police: false,
+  pave: [0.2, 0.2, 0.21], air: { fog: [0.014, 0.018, 0.036], fogDen: 0.007, sky: [0.11, 0.12, 0.155], key: [0.2, 0.19, 0.2] },
   roads: [
     { name: 'Runway 09', pts: [[-90, 40], [316, 40]], w: 28, kind: 'runway' },
     { pts: [[80, 40], [80, 92]], w: 12, kind: 'taxi' }, { pts: [[170, 40], [170, 92]], w: 12, kind: 'taxi' },

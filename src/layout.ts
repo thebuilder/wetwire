@@ -195,8 +195,8 @@ export function randomPed() { const ins = PEDS.map((g, i) => i).filter((i) => PE
 /* ---------------------------------------------------------------- geometry for roads */
 // Both sides of a bend share the same diagonal cut. Extend the outside
 // curb and shorten the inside one by the same amount along the street.
-export function roadCorners(e, y: number) {
-  const dx = Math.cos(e.th), dz = Math.sin(e.th), half = e.w / 2;
+export function roadCorners(e, y: number, half = e.w / 2) {
+  const dx = Math.cos(e.th), dz = Math.sin(e.th);
   const end = (i: number) => {
     const id = i ? e.b : e.a, node = RN.nodes[id], inward = i ? -1 : 1;
     const x = node.x + inward * dx * e.trim[i], z = node.z + inward * dz * e.trim[i];
@@ -220,6 +220,30 @@ export function roadCorners(e, y: number) {
   const [a,d] = end(0), [b,c] = end(1);
   return [a,b,c,d];
 }
+// Pavement laid by the cell has teeth along a curved street. Here the curve gets one smooth strip each side, over grass.
+// Returns the cells that turn to grass; the walk grid never hears of it.
+function verges(L) {
+  const grass = new Uint8Array(RW * RH), bent = (e) => e.kind === 'street' && Math.abs(Math.sin(e.th * 2)) > 0.02;
+  for (let i = 0; i < grass.length; i++) {
+    if (CTX[i] === C_LOT || CTX[i] === C_ZONE) grass[i] = 1; if (CTX[i] !== C_WALK) continue;
+    const x = i % RW - LE + 0.5, z = Math.floor(i / RW) - LE + 0.5; let best = 1e9, near = null, at = 0;
+    for (const e of RN.edges) {
+      const A = RN.nodes[e.a], c = Math.cos(e.th), s = Math.sin(e.th), t = (x - A.x) * c + (z - A.z) * s, q = Math.max(0, Math.min(e.len, t));
+      const d = Math.hypot(x - A.x - c * q, z - A.z - s * q) - e.w / 2;
+      if (d < best) { best = d; near = e; at = t; }
+    }
+    if (near && bent(near) && (at > near.trim[0] || RN.nodes[near.a].deg === 2) && (at < near.len - near.trim[1] || RN.nodes[near.b].deg === 2)) grass[i] = 1;
+  }
+  const pave = L.pave || [0.12, 0.12, 0.14], aux = [K.WALK, 0, 0, 0], up = [0, 1, 0];
+  for (const e of RN.edges) {
+    if (!bent(e) || e.len - e.trim[1] <= e.trim[0]) continue;
+    const [a, b, c, d] = roadCorners(e, 0.18, e.w / 2 - 0.5), [A, B, C, D] = roadCorners(e, 0.18, e.w / 2 + 3.3), low = (p: number[]) => [p[0], 0, p[2]], mid = [(a[0] + c[0]) / 2, 0.1, (a[2] + c[2]) / 2];
+    G.quad(A, B, b, a, up, pave, aux); G.quad(d, c, C, D, up, pave, aux);
+    // the kerb faces the street, so its hidden side is under the pavement
+    for (const [p, q] of [[a, b], [d, c]]) G.poly([p, q, low(q), low(p)], pave.map((v) => v * 1.3), AB, [p[0] + q[0] - mid[0], 0.1, p[2] + q[2] - mid[2]]);
+  }
+  return grass;
+}
 function drawRoads(L) {
   const PA = [K.RROAD, 0, 0, -1], a0 = -LE, ax = RW - LE, az = RH - LE, F = 500;
   coverRects((i) => CTX[i] === C_ROAD, 60, 60, (x0, z0, x1, z1) => G.quad([x0, 0, z1], [x1, 0, z1], [x1, 0, z0], [x0, 0, z0], [0, 1, 0], [1, 1, 1], PA));
@@ -240,7 +264,9 @@ function drawRoads(L) {
   }
   // walkable ground: sidewalks, lots and zones as merged boxes
   // A site lays its own floor, and pavement on top of it would hide it.
-  coverRects((i) => CTX[i] === C_WALK || CTX[i] === C_LOT || CTX[i] === C_ZONE && !L.ownFloor, 40, 40, (x0, z0, x1, z1) => G.box(x0, 0, z0, x1, 0.15, z1, [0.12, 0.12, 0.14], [K.WALK, 0, 0, 0]));
+  const grass = L.verge ? verges(L) : null;
+  if (grass) coverRects((i) => grass[i] === 1, 40, 40, (x0, z0, x1, z1) => G.box(x0, 0, z0, x1, 0.15, z1, [1, 1, 1], [K.DIRT, 0, 0, 1]));
+  coverRects((i) => !grass?.[i] && (CTX[i] === C_WALK || CTX[i] === C_LOT || CTX[i] === C_ZONE && !L.ownFloor), 40, 40, (x0, z0, x1, z1) => G.box(x0, 0, z0, x1, 0.15, z1, L.pave || [0.12, 0.12, 0.14], [K.WALK, 0, 0, 0]));
   // street lamps along roads, alternating sides
   for (const e of RN.edges) {
     if (e.kind === 'alley' || e.kind === 'path' || AIR[e.kind] || e.len < 14) continue;
@@ -292,7 +318,7 @@ export function buildLevel(L) {
     const any = (f, n) => { for (let k = 0; k < n; k++) if (f(k + 0.5)) return true; return false; };
     return { w: any((k) => hit(x0 - 0.5, z0 + k), z1 - z0), e: any((k) => hit(x1 + 0.5, z0 + k), z1 - z0), n: any((k) => hit(x0 + k, z0 - 0.5), x1 - x0), s: any((k) => hit(x0 + k, z1 + 0.5), x1 - x0) };
   };
-  for (const zn of L.zones || []) { const r = zn.rect, f = ZONES[zn.type]; zn.open = Object.assign(openOf(r[0], r[1], r[2], r[3]), zn.open || {}); if (f) gen('zone', zn.type + ' ' + r, r, () => f(r[0], r[1], r[2], r[3], zn), undefined, zn.type); }
+  for (const zn of L.zones || []) { const r = zn.rect, f = ZONES[zn.type]; zn.open = Object.assign(openOf(r[0], r[1], r[2], r[3]), zn.open || {}); if (f) gen('zone', zn.type + ' ' + r, r, () => { if (L.verge) G.box(r[0], 0.1, r[1], r[2], 0.156, r[3], L.pave, [K.WALK, 0, 0, 0]); f(r[0], r[1], r[2], r[3], zn); }, undefined, zn.type); }
   const fill = FILLERS[L.fill] || FILLERS.downtown, b = L.bounds;
   const core = L.core || [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
   let chunk: number[];

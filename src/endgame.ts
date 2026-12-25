@@ -55,7 +55,7 @@ const RESPONSE: Wave[] = [
   { at: 48, name: 'WARDEN AT THE DOCK', teams: [['C', 'warden 1, trooper 8']] },
 ];
 const DOCK = { W: [12, 126], C: [80, 118], E: [103, 126] }, SIDE = [[7, 92], [105, 92], [7, 48], [105, 48]];
-const VAULT_DELAY = 28, OVERRIDE = 10;
+const VAULT_DELAY = 16, OVERRIDE = 10;
 const inAisle = (p, bay) => !p.dead && Math.abs(p.x - bay.x) < 3.4 && p.z > AISLE[0] - .4 && p.z < AISLE[1] + .4;
 function repath() {
   for (const p of people) if (p.path?.length && !p.dead) { const end = p.path.at(-1); p.path = findPath(p.x, p.z, end.x, end.z); p.repath = 0; }
@@ -130,7 +130,7 @@ SCRIPTS.archive = {
         a.cargo = item; item.carrier = a;
         if (i === 0) {
           finish();
-          if (MS.pulled == null) { MS.pulled = time + (MS.lockdown ? 4 : VAULT_DELAY); say('VAULT TAMPERED', 'bad'); sfx('alarm', 56, 18, .7); }
+          if (MS.pulled == null) { MS.pulled = time + (MS.lockdown ? 4 : VAULT_DELAY); for (const bay of MS.bays) if (bay.want) shift(bay); say('VAULT TAMPERED // STACKS CLOSED', 'bad'); sfx('alarm', 56, 18, .7); }
         } else say(i === 2 ? 'POD CODES // +2,000 CR' : 'EXTRA CASE // +2,000 CR', '');
       }
       const a = item.carrier;

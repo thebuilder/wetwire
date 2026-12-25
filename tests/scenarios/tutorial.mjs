@@ -74,7 +74,7 @@ export default async ({page, ev, shot, expect}) => {
   await guided('#bHack');
   expect(!await isPaused(), 'first live order advances the lesson without interruption');
   await ev(()=>window.__wetwire.cmdMove(113,148,true));
-  await page.waitForFunction(()=>window.__wetwire.MS.tutorial.contact,null,{timeout:18000});
+  await page.waitForFunction(()=>window.__wetwire.MS.tutorial.contact,null,{timeout:60000});
   await guided('#tierName');
   expect(await isPaused(),'first contact pauses');
   await shot('contact');

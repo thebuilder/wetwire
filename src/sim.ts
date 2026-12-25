@@ -502,7 +502,7 @@ function detourAround(p, c) {
 }
 function pushOutOfCars(p) {
   for (const c of cars) {
-    if (c.gone) continue;
+    if (c.gone || c.wreck && p.climbOver > time) continue;
     const dx = p.x - c.x, dz = p.z - c.z; if (dx * dx + dz * dz > 16) continue;
     const h = CAR_HALF[c.model] || CAR_HALF.sedan, sn = Math.sin(c.yaw), cs = Math.cos(c.yaw);
     let s = dx * cs - dz * sn, f = dx * sn + dz * cs;
@@ -536,7 +536,9 @@ function watchProgress(a, spd, dt) {
   if (left < g.best - want) { g.best = left; g.n = 0; if (!boxed) return; }
   else if (++g.n > 3) { a.orders = []; a.path = null; a.go = null; a.ftarget = null; a.jackTo = null; a.climbTo = null; a.pickTarget = null; return; }
   if (g.n < 2 && !boxed) { if (pinned) a.path = findPath(a.x, a.z, end.x, end.z) || a.path; return; }   // a detour round a car costs a moment, and a shove off the line needs only a new line
-  const route = pathRoundCars(a, end.x, end.z); if (!route) return;
+  // Fenced in by a pile-up with no gap to leave through: over the wrecks, then.
+  let route = withCarsBlocked(a, () => findPath(a.x, a.z, end.x, end.z));
+  if (!route) { route = findPath(a.x, a.z, end.x, end.z); if (!route) return; a.climbOver = time + 3; }
   a.path = route; const e = route[route.length - 1]; g.x = e.x; g.z = e.z;
   // a truly longer way round is a new route to measure, but only a couple of times, or walking back along each one would count as progress
   if (g.longer < 2 && wayLeft(a) > g.best + 1) { g.longer++; g.best = wayLeft(a); }

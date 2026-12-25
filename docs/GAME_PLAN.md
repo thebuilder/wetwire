@@ -287,12 +287,12 @@ cover, lit, with all enemies alerted at 30 m:
 
 | Squad | Value | Militia | Police | Gang | Security | Turrets |
 | --- | --- | --- | --- | --- | --- | --- |
-| Starter: pistols | 0 | 9 | 9 | 15 | 4 | 7 |
-| Act 1: uzis and a rifle | 4,250 | 13 | 10 | 16 | 4 | 9 |
-| Act 1 end: first mods | 25,750 | 18 | 17 | 20 | 6 | 12 |
-| Act 2: launcher, V1 mods | 49,550 | 29 | 31 | 40 | 15 | 15 |
-| Act 3: lasers, V2 mods | 180,800 | 48+ | 48+ | 48+ | 32 | 28 |
-| Late: V3 specialists | 342,100 | 48+ | 48+ | 48+ | 30 | 43 |
+| Starter: pistols | 0 | 10 | 9 | 15 | 4 | 7 |
+| Act 1: uzis and a rifle | 4,250 | 13 | 11 | 16 | 4 | 12 |
+| Act 1 end: first mods | 25,750 | 18 | 18 | 20 | 5 | 13 |
+| Act 2: launcher, V1 mods | 49,550 | 29 | 40 | 40 | 16 | 24 |
+| Act 3: lasers, V2 mods | 180,800 | 48+ | 48+ | 48+ | 31 | 40 |
+| Late: V3 specialists | 342,100 | 48+ | 48+ | 48+ | 26 | 48+ |
 
 A bot plays the squad, with no stealth, hacks or use of cover, and enemies charge in a clump, which flatters splash
 weapons. Treat these as relative, not absolute. What stands out:
@@ -300,7 +300,7 @@ weapons. Treat these as relative, not absolute. What stands out:
 - **Fights are very short and have a cliff.** Four pistols beat 6 militia every time with 83% health left, in 6 seconds,
   but win only 17% against 12. Tension may need longer fights, not just bigger ones.
 - **Weapons outpace mods.** The first 21,500 CR of mods gains less than the launcher and flamer tier does. Late-game mods
-  barely help: doubling the spend from Act 3 to Late gains 15 turrets and nothing against security.
+  barely help: doubling the spend from Act 3 to Late gains 8 or more turrets and nothing against security.
 - **People keeping their distance shifted the numbers.** Late squads went from 20 to 36 turrets once agents stopped
   stacking on one spot, and Act 1 end squads dropped from 21 to 18 militia and police.
 - **Security is the only real test.** Militia, police and gangs stop mattering from about act 2. Act 3's new enemies are

@@ -138,7 +138,7 @@ export default async ({ ev, page, shot, expect, log }) => {
     w.seed(1); w.startMission(w.MISSIONS.find((m) => m.id === 'compound')); w.agents[0].charges = 1; w.endMission('abort');
     out.broke = { uzi: rec.ammo.uzi, charges: rec.charges, cash: w.SAVE.cash, rows: w.MS.end.rows };
     // the real debrief, with enough for the gun and not for the deck
-    rec.ammo.uzi = { mag: 7, res: 20 }; w.SAVE.cash = 200; w.setFastEnd(false);
+    rec.ammo.uzi = { mag: 7, res: 20 }; w.SAVE.cash = 320; w.setFastEnd(false);
     w.seed(1); w.startMission(w.MISSIONS.find((m) => m.id === 'compound')); w.endMission('abort');
     return out;
   });
@@ -149,11 +149,11 @@ export default async ({ ev, page, shot, expect, log }) => {
   const { next, nextUzi, broke, ...ends } = r;
   log('next contract deploys with ' + next.map((a) => a.mag + '/' + a.res).join(' ') + ', uzi ' + nextUzi.mag + '/' + nextUzi.res);
   expect(next.length === 4 && next.every((a) => a.mag === 13 && a.res === 52), 'all four deploy with full pistols, got ' + JSON.stringify(next));
-  expect(nextUzi.mag === 50 && nextUzi.res === 100, 'the uzi deploys full, got ' + JSON.stringify(nextUzi));
+  expect(nextUzi.mag === 50 && nextUzi.res === 200, 'the uzi deploys full, got ' + JSON.stringify(nextUzi));
   for (const [end, x] of Object.entries(ends)) {
     expect(x.pistol.mag === 13 && x.pistol.res === 52 && x.other.mag === 13 && x.other.res === 52, end + ': pistols are full, got ' + JSON.stringify(x));
-    expect(x.uzi.mag === 50 && x.uzi.res === 100, end + ': a paid gun is full, got ' + JSON.stringify(x));
-    expect(x.bill && x.bill[1] === -148, end + ': 123 uzi rounds on the bill, got ' + JSON.stringify(x.bill));
+    expect(x.uzi.mag === 50 && x.uzi.res === 200, end + ': a paid gun is full, got ' + JSON.stringify(x));
+    expect(x.bill && x.bill[1] === -268, end + ': 223 uzi rounds on the bill, got ' + JSON.stringify(x.bill));
   }
   log('broke: ' + JSON.stringify(broke));
   expect(broke.uzi.mag === 7 && broke.uzi.res === 20 && broke.charges === 1 && broke.cash === 0, 'no money buys nothing, got ' + JSON.stringify(broke));

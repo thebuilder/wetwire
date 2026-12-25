@@ -74,9 +74,16 @@ export default async ({ ev, page, shot, expect, log }) => {
     for (let k = 0; k < 15; k++) w.step(1 / 30);
     const wall = { t: +(j / 30).toFixed(1), walk: +a.walk.toFixed(2), path: !!(a.path && a.path.length) };
     for (const c of cells) w.walk[c] = 1;
+    // Fenced in by wrecks nose to tail, an ordered agent climbs out
+    const ox = a.x, oz = a.z, ring = [];
+    for (let k = 0; k < 10; k++) { const t = k / 10 * Math.PI * 2, c = w.mkCarAt('sedan', ox + Math.sin(t) * 5.5, oz + Math.cos(t) * 5.5, t + Math.PI / 2, {}); c.wreck = 1; ring.push(c); }
+    A.forEach((q) => { if (q !== a) q.dead = true; }); w.cmdMove(ox, oz + 16, true);
+    let m = 0; for (; m < 600 && a.path && a.path.length; m++) w.step(1 / 30);
+    const fence = { t: +(m / 30).toFixed(1), out: +Math.hypot(a.x - ox, a.z - oz).toFixed(1), left: +Math.hypot(a.x - ox, a.z - oz - 16).toFixed(1) };
     w.endMission('abort'); w.setFastEnd(false);
-    return { pile, wall };
+    return { pile, wall, fence };
   });
+  expect(stuck.fence.out > 8 && stuck.fence.left < 4, 'an agent fenced in by wrecks climbs out: ' + JSON.stringify(stuck.fence));
   log('wreck pile ' + JSON.stringify(stuck.pile) + ', walled in ' + JSON.stringify(stuck.wall));
   expect(stuck.pile.t < 14 && stuck.pile.near.every((d) => d < 9), 'the squad ends beside the pile: ' + JSON.stringify(stuck.pile));
   expect(!stuck.wall.path && stuck.wall.t < 5 && stuck.wall.walk < 0.3, 'a walled in agent stops and stands: ' + JSON.stringify(stuck.wall));

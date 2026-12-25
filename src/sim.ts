@@ -1610,6 +1610,15 @@ function parkedObstacle(c, x, z, yaw) {
   return null;
 }
 
+// How far a car is to the side of the lane it's driving in. A pass adds its shift to this.
+const offLane = (c) => (c.x-c.tx)*c.lane.z - (c.z-c.tz)*c.lane.x;
+const LANE_REACH = 8;
+// Where two roads run into one, both front cars see the other ahead. The one nearer its corner goes first.
+function goesFirst(c, o) {
+  const a = Math.hypot(c.tx-c.x,c.tz-c.z), b = Math.hypot(o.tx-o.x,o.tz-o.z);
+  return !o.parked && !o.idle && (a < b || a === b && c.id < o.id);
+}
+
 // A hovercraft can slide out of a queue without turning its nose. Use
 // the lane axis throughout the pass, even if the last order was a turn.
 function passStoppedCar(c, o) {
@@ -1624,6 +1633,8 @@ function passStoppedCar(c, o) {
   for (const dir of [side,-side]) {
     const shift = offset + dir*clearance;
     const edge = shift + dir*w;
+    // One pass after another must not carry it off onto the next street.
+    if (Math.abs(offLane(c)+shift) > Math.max(LANE_REACH,Math.abs(offLane(c)))) continue;
     if (!cellOk(c.x+edge*z,c.z-edge*x) || !cellOk(o.x+dir*(clearance+w)*z,o.z-dir*(clearance+w)*x)) continue;
     // Leave room to slide out, particularly when there's oncoming traffic.
     const occupied = cars.some(other => {
@@ -1670,7 +1681,7 @@ export function updateCar(c, dt) {
   const piloted = c.driver === 'player' && c.model !== 'vtol';
   let dx = c.tx - c.x, dz = c.tz - c.z, d = Math.hypot(dx, dz);
   const carefulDrive = piloted && WORLD.kind === 'city' && c.cruise < 15;
-  if (d < (piloted && !c.route?.length ? .35 : .8) || (c.pass && dx*c.lane.x + dz*c.lane.z < .8)) {
+  if (d < (piloted && !c.route?.length ? .35 : .8) || (c.pass && dx*c.lane.x + dz*c.lane.z < .8 && Math.abs(offLane(c)) < LANE_REACH)) {
     c.prev = c.node; c.node = c.next; pickNext(c);
     if (c.idle) { if (c.driver === 'police') policeArrive(c); return; }
     dx = c.tx - c.x; dz = c.tz - c.z; d = Math.hypot(dx, dz) || 1;
@@ -1728,7 +1739,8 @@ export function updateCar(c, dt) {
         }
         // Two turning drivers may both be waiting for the other to go.
         // Allow a crossing to clear, but never override a queue in our lane.
-        if (fixed || carefulDrive || direction >= .7 || c.ignoreT <= 0) {
+        const waits = carefulDrive || direction >= .7 ? direction >= .95 || !goesFirst(c,o) : false;
+        if (fixed || waits || c.ignoreT <= 0) {
           want = Math.min(want, Math.sqrt(24*Math.max(0, gap-1)));
         }
       }
@@ -1768,7 +1780,9 @@ export function updateCar(c, dt) {
   const x = c.x + hx * c.speed * dt, z = c.z + hz * c.speed * dt;
   const yaw = c.yaw + angDiff(c.yaw, heading) * Math.min(1, dt * (piloted ? 11 : 7));
   if (parkedObstacle(c,x,z,yaw)) {
-    c.speed = want = 0;
+    // No room to turn beside a parked car. Slide clear first, nose where it is.
+    if (parkedObstacle(c,x,z,c.yaw)) c.speed = want = 0;
+    else { c.x = x; c.z = z; }
   } else {
     c.x = x; c.z = z; c.yaw = yaw;
   }

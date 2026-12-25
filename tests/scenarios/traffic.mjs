@@ -9,8 +9,8 @@ export default async ({ ev, log, expect }) => {
     const civStuck = civ.filter((p, i) => !p.dead && Math.hypot(p.x - c0[i][0], p.z - c0[i][1]) < 1).length / civ.length;
     const carStuck = cars.filter((c, i) => Math.hypot(c.x - k0[i][0], c.z - k0[i][1]) < 2).length / cars.length;
     w.dispatchPolice([100, 100]); const pc = w.cars[w.cars.length - 1]; st(40);
-    const car = w.cars.find((c) => c.model === 'sedan' && !c.wreck); car.driver = 'player'; car.roam = false;
-    const pt = w.driveTo(car, 180, 180); st(60);   // a click-speed car brakes for people, the slowest of 150 seeds took 54 s
+    const car = w.cars.find((c) => c.model === 'sedan' && !c.wreck); car.driver = 'player'; car.roam = false; car.hp = car.maxHp = 1e5;   // the road can lead through a firefight
+    const pt = w.driveTo(car, 180, 180); st(80);   // a click-speed car brakes for people, the slowest of 325 seeds took 64 s
     return { civStuck, carStuck, civ: civ.length, cars: cars.length, policeParked: pc.parked, drove: Math.hypot(car.x - pt[0], car.z - pt[1]) };
   });
   log(JSON.stringify(r));
@@ -19,6 +19,18 @@ export default async ({ ev, log, expect }) => {
   expect(r.carStuck < 0.5, 'traffic keeps moving');
   expect(r.policeParked, 'police car arrives and parks');
   expect(r.drove < 6, 'player car reaches its destination');
+
+  // Three drives that never ended: boxed in by a parked police car, a merge where both sides waited, a pass that slid onto the next street.
+  const freed = await ev(() => [31, 107, 269].map((seed) => {
+    const w = window.__wetwire, st = (s) => { for (let i = 0; i < s * 30; i++) w.step(1 / 30); };
+    w.seed(seed); w.fullSquad = structuredClone(w.SAVE.agents); w.startMission(w.MISSIONS.find((m) => m.id === 'varga')); w.agents.forEach((a) => { a.hp = a.maxHp = 1e5; });
+    st(15); w.dispatchPolice([100, 100]); st(40);
+    const car = w.cars.find((c) => c.model === 'sedan' && !c.wreck); car.driver = 'player'; car.roam = false;
+    const pt = w.driveTo(car, 180, 180); st(80);
+    return Math.hypot(car.x - pt[0], car.z - pt[1]);
+  }));
+  log('freed ' + freed.map((d) => d.toFixed(1)).join(' '));
+  expect(freed.every((d) => d < 6), 'a car works its way out of a jam');
 
   const dock = await ev(() => {
     const w=window.__wetwire, mission=w.MISSIONS.find(m=>m.id==='courier');

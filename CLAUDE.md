@@ -75,6 +75,12 @@ or the guard is a cop or corp. After losing contact the guard searches (amber co
 post and stays `wary`, spotting faster. Colonel, raiders, bosses and named targets never stand down. All of it is in `sim.ts`:
 `alertNpc`, `startSearch`, `standDown`. Script code that needs a guard to hold ground sets `holdPost`.
 
+## Sites
+
+The Meridian levels extend `site` (`sites.ts`), which sets `ownFloor`: the zone lays the floor, and no street pavement goes over it. Give each
+room its own floor (`slabs`), light and kind of cover, so a screenshot without the HUD says which room it is. `air` on a level sets its fog
+and sky, and draws it in fine colour steps instead of the street palette, which turns dark colours into the same slate.
+
 ## Waves and money
 
 Late contracts are tuned by weapon: pistols lose, plain uzis mostly lose, one heavy weapon (minigun, laser, launcher) turns the fight, and a

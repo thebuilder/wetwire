@@ -7,7 +7,7 @@ import { LEVEL, PEDS, RN, groundY, nearestPed, pedPos } from './layout';
 import { parts, spawnP, tracer, tracers } from './models';
 import { setGateCells } from './world_load';
 import { SFX_SET, camT, findPath, losWalk, nearestNode, nearestOpen, roadRoute, setShake, sfx, shake } from './engine';
-import { fullAmmo, GEAR, SAVE, WEAPONS, resDone } from './campaign';
+import { fullAmmo, GEAR, SAVE, WEAPONS, resDone, heatTier } from './campaign';
 import { CAR_HALF, MS, SKINS, agents, beams, blackouts, cars, corpWaves, decals, dispatchT, driveTo, dyn, flyers, hackJob, heat, heatPeak, lastCombat, lastLoud, militia, missionT, mkCar, mkCarAt, mkPerson, people, pickNext, pickups, rockets, selected, setBlackouts, setCorpWaves, setDispatchT, setHackJob, setHeat, setHeatPeak, setLastCombat, setLastLoud, setObj, setSpotLogT, spotLogT, state, stats, target, time, train, turrets } from './setup';
 import { addFire, burnTick, fires, flameShot, hurtBarrel, ignite, panic } from './chaos';
 import { SCRIPTS, updateChairman } from './missions';
@@ -976,7 +976,8 @@ function updateFollower(p, dt) {
   }
   if (p.weapon && p.armed) {
     p.cd = Math.max(-dt, p.cd - dt); p.react -= dt; if (p.reloadT > 0) p.reloadT -= dt;
-    if (p.react <= 0) { p.auto = findHostile(p, WEAPONS[p.weapon].range); p.react = 0.6; }
+    // They hold fire with the squad, until the shooting starts.
+    if (p.react <= 0) { p.auto = L.hold && time - lastCombat > 4 ? null : findHostile(p, WEAPONS[p.weapon].range); p.react = 0.6; }
     if (p.auto && !p.auto.dead && !p.auto.wreck) {
       p.yaw = Math.atan2(p.auto.x - p.x, p.auto.z - p.z); p.aim = 1;
       if (p.cd <= 0 && hasLOS(p, p.auto)) { npcFire(p, p.auto.x, p.auto.z); p.cd += 1 / WEAPONS[p.weapon].rof; }
@@ -1936,7 +1937,7 @@ export function updateDirector(dt) {
       if (dispatchT <= 0) {
         const inbound=cars.filter(c=>c.driver==='police' && !c.gone && !c.wreck && !c.parked).length;
         const cops=people.filter(p=>!p.dead && p.kind==='cop' && p.fac==='law').length + 2*inbound;
-        if (cops < 3 + tier * 2) dispatchPolice();
+        if (cops < 3 + tier * 2 + heatTier()) dispatchPolice();
         setDispatchT(tier===1 ? 24 : tier===2 ? 17 : 12);
       }
     }

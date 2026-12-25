@@ -150,6 +150,22 @@ export function store(company = SAVE) {
 }
 export let SAVE: any = practice ? freshSave() : readFile(saveFile) || freshSave();
 export function setSAVE(v: typeof SAVE) { return SAVE = v; }
+/* The company's name in the bay. It cools between contracts, and money makes it cool faster. */
+export const HEAT_AT = [0, 20, 50, 85], HEAT_NAMES = ['CALM', 'POLICE ALERT', 'LOCKDOWN', 'PURGE'];
+export const tierOf = (v: number) => HEAT_AT.filter((at) => v >= at).length - 1;
+export const heatTier = () => tierOf(SAVE.heat || 0);
+/** Down to the top of the tier below. */
+export const coolTo = () => HEAT_AT[heatTier()] - 1;
+export const coolCost = () => (SAVE.heat - coolTo()) * 150;
+/* Help for one contract. It's spent when the squad deploys, and a restart brings it back. */
+export const SUPPORT = {
+  team: { name: 'FIRE TEAM', cost: 6000, fx: '2 riflemen' },
+  mortar: { name: 'MORTAR', cost: 9000, fx: '2 strikes' },
+  insider: { name: 'INSIDER', cost: 5000, fx: 'cameras and sentries off' },
+};
+export type Support = keyof typeof SUPPORT;
+export const supportOpen = () => !!SAVE.done.varga;
+export const supportFor = (def: any) => (Object.keys(SUPPORT) as Support[]).filter((id) => id !== 'insider' || !['warrens', 'bridge'].includes(def.level));
 export function recWeight(r) { let w = 0; for (const s of r.slots) if (s) w += WEAPONS[s].w; if (r.gear) w += GEAR[r.gear].w; return w; }
 export function ammoCost(r, id) { const w = WEAPONS[id]; if (!w || w.energy != null || !w.ammo) return 0; const a = r.ammo[id] || { mag: 0, res: 0 }; const miss = w.mag * w.mags - (a.mag + a.res); return Math.max(0, Math.ceil(miss / w.mag * w.ammo)); }
 export function chargeCost(r) { if (!r.gear || !GEAR[r.gear].charges) return 0; return (GEAR[r.gear].charges - r.charges) * CHARGE_COST; }

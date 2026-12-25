@@ -1,3 +1,4 @@
+import { callStrike, setStrikeAim, strikeAim } from './support';
 import { $, CFG, clamp, glCanvas, portraitPhone } from './core';
 import { AU, DPR, PITCH, PPU, S, SH, SW, camT, camYaw, camYawTo, groundAt, manualView, pinchView, setCamYawTo, setSound, setZoomStop, sfx, toScreen } from './engine';
 import { endArrival } from './arrival';
@@ -69,7 +70,7 @@ function pointerDown(e: PointerEvent) {
   const vehicle = (e.target as Element).closest('#bCar') ? vehicleAction()?.car : null;
   ptr = { id: e.pointerId, b: e.button, x0: x, y0: y, x, y, drag: false, touch: isTouch(e), cam0: camT.clone(), pin, vehicle };
   mouse = [x, y];
-  if (e.button === 2 && state === 'play' && !hackOn) {
+  if (e.button === 2 && state === 'play' && !hackOn && !strikeAim) {
     const ent = pickEntity(x, y, 14);
     if (paused || e.shiftKey || ent && ent.kind !== 'agent') { cmdAttack(x, y, e.shiftKey); ptr.done = true; }
     else { holdFire = true; ptr.done = true; }
@@ -134,6 +135,7 @@ function pointerUp(e: PointerEvent) {
     selectWire(pickWire(p.x,p.y,hackables(),p.touch));
     return;
   }
+  if (strikeAim) { if (p.b === 0) { if (!callStrike(...groundAt(p.x, p.y) as [number, number])) sfx('ui', null, null, .4, .6); } else setStrikeAim(false); return; }
   if (p.b === 2 || (p.b === 0 && fireMode)) {
     if (fireMode) setFireMode(false);
     cmdAttack(p.x, p.y);
@@ -231,6 +233,7 @@ window.addEventListener('keydown', (e) => {
   if (k === 'enter' && hackOn && !(e.target instanceof HTMLButtonElement)) { if (!e.repeat) executeWire(); return; }
   if (k === 'escape') {
     e.preventDefault();
+    if (strikeAim) { setStrikeAim(false); return; }
     if (!e.repeat) showOptions();
     return;
   }
@@ -243,6 +246,7 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'r') cmdReload(); else if (k === 'g') cmdMedikit();
   else if (k === 'v' && !hackOn && !e.repeat) toggleDiscipline();
   else if (k === 'h' && !e.repeat) setHack(!hackOn);
+  else if (k === 't' && !hackOn && !e.repeat) setStrikeAim(!strikeAim);
   else if (k === 'f' && !hackOn && !e.repeat) toggleCar();
   else if (k === 'q') { setCamYawTo(camYawTo + (Math.PI / 2)); } else if (k === 'e') { setCamYawTo(camYawTo - (Math.PI / 2)); }
   else if (k === '+' || k === '=' || k === '-') {

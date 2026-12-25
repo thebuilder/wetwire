@@ -1,4 +1,5 @@
-import { agentStats } from './campaign';
+import { fieldCompany } from './support';
+import { agentStats, heatTier } from './campaign';
 import { $, R, REDUCED, Rpick, Rr, SEED, clamp, lerp, portraitPhone, setSEED } from './core';
 import { GW, NEONS, WORLD, openCells, setBarrels, walk } from './world_head';
 import { CONT_COLS } from './city_fns';
@@ -281,7 +282,7 @@ function setupCity(def) {
     const c = seg != null ? spawnCiv(seg, R() * PEDS[seg].len) : spawnCiv();
     if (L.style === 'docks') { c.color = Rpick(HIVIS); c.umb = 0; c.rim = [0, 0, 0]; } else if (L.style === 'campus') { c.color = Rpick(LAB); c.umb = 0; c.rim = [0, 0, 0]; }
   }
-  for (let i = 0; i < (L.police === false ? 0 : 4); i++) {
+  for (let i = 0; i < (L.police === false ? 0 : 4 + heatTier()); i++) {
     const c = spawnCiv(); Object.assign(c, { kind: 'cop', fac: 'law', state: 'patrol', speed: 1.3, hp: 70, maxHp: 70, color: [0.06, 0.09, 0.22], rim: [0.2, 0.45, 1], umb: 0, coat: 1, armed: 0, weapon: 'pistol', mag: 13, scale: 1 });
   }
   const carNodes = RN.nodes.map((n, i) => i).filter((i) => RN.through[i].length && inPlay(RN.nodes[i].x, RN.nodes[i].z, -20));
@@ -358,6 +359,7 @@ export function startMission(def, guided = false) {
   loadWorld(def.level, def.weather);
   for (const n of WORLD.nodes) { n.cd = 0; n.patched = 0; }
   if (def.world === 'compound') setupCompound(); else setupCity(def);
+  fieldCompany();
   $('#hud').classList.remove('wired');
   $('#bHack').classList.remove('on');
   $('#wirePanel').hidden = true;

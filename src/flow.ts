@@ -3,7 +3,7 @@ import { WORLD } from './world_head';
 import { LEVEL, RN, inPlay } from './layout';
 import { loadWorld } from './world_load';
 import { camT, playMusic, playSet } from './engine';
-import { GEAR, RESEARCH, SAVE, WEAPONS, ammoCost, chargeCost, fullAmmo, mkRec, refill, researchUnlocked, store, unlocksOf } from './campaign';
+import { GEAR, RESEARCH, SAVE, WEAPONS, ammoCost, chargeCost, fullAmmo, mkRec, refill, researchUnlocked, store, unlocksOf, HEAT_NAMES, tierOf } from './campaign';
 import { MS, agents, clearMission, heat, heatPeak, lastCombat, missionT, mkCar, people, setAgents, setMS, setMissionT, setObj, setState, setTarget, spawnCiv, spawnFlyers, state, stats, target, time } from './setup';
 import { squadCenter } from './sim';
 import { setHack } from './commands';
@@ -115,6 +115,8 @@ function settle(res) {
     if (['archive', 'cryo'].includes(def.id)) bonus('Silent bonus // no lockdown', 4000, !MS.lockdown);
   }
   if (stats.civ > 0) add('Civilian casualties x' + stats.civ + ' // cleanup', -150 * stats.civ);
+  const was = SAVE.heat || 0, loud = Math.max(heatPeak, MS.alarm >= 2 ? 50 : 0);
+  SAVE.heat = Math.round(clamp(was - (res === 'abort' ? 0 : 10) + stats.civ * 3 + stats.cops * 5 + [0, 10, 20, 30][tierOf(loud)], 0, 100));
   if (stats.cops > 0) add('Officers down x' + stats.cops + ' // settlements', -400 * stats.cops);
   const lost = [];
   const labs: string[] = [];
@@ -179,7 +181,7 @@ function settle(res) {
     if (R0.left <= 0) { const x = RESEARCH.find((y) => y.id === R0.active); R0.done[x.id] = true; R0.active = null; if (x.unlock && !SAVE.avail.includes(x.unlock)) SAVE.avail.push(x.unlock); rows.push(['Research complete // ' + x.name, 0]); MS.researched = x.name; }
   }
   SAVE.cash = Math.max(0, SAVE.cash + total);
-  return { rows, total, lost, captured: MS.captured.slice(), unlockedResearch: !hadResearch && researchUnlocked() };
+  return { rows, total, lost, heat: [was, SAVE.heat], captured: MS.captured.slice(), unlockedResearch: !hadResearch && researchUnlocked() };
 }
 function showEnd(res, L, retry) {
   $('#hud').hidden = true;
@@ -187,6 +189,7 @@ function showEnd(res, L, retry) {
   const rows = [['Time', Math.floor(t / 60) + 'm ' + (t % 60) + 's'], ['Agents lost', agents.filter(a=>a.dead).length + ' / ' + agents.length], ['Hostiles down', stats.hostiles], ['Civilian casualties', stats.civ]];
   if (WORLD.kind === 'city') rows.push(['Officers down', stats.cops], ['Peak heat', Math.round(heatPeak)]);
   else rows.push(['Alarm raised', MS.alarm >= 2 ? 'YES' : 'NO'], ['Reinforcements', MS.reinfSent ? 'YES' : 'NO']);
+  if (L.heat[0] || L.heat[1]) rows.push(['Company heat', L.heat[0] + ' > ' + L.heat[1] + ' ' + HEAT_NAMES[tierOf(L.heat[1])]]);
   rows.push(['Minds jacked', stats.jacked], ['Network hacks', stats.hacks], ['Shots fired', stats.shots]);
   const bits = [];
   if (L.unlockedResearch) bits.push('*Research unlocked.* Projects take one mission.');

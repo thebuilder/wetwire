@@ -1,3 +1,4 @@
+import { setStrikeAim, strikeAim } from './support';
 import { wireTick } from './wirepanel';
 import { deckAgent } from './wetwire';
 import { $, CFG, clamp, portraitPhone } from './core';
@@ -209,12 +210,16 @@ export function hudTick() {
   wireTick();
   if (hackOn) {
     if (hover?.uplink) hint = hover.uplink.label + ' / ' + hover.uplink.r + 'M';
-  } else if (fireMode) hint = 'FIRE MODE // TAP A TARGET';
+  } else if (strikeAim) hint = 'MORTAR // PICK A SPOT';
+  else if (fireMode) hint = 'FIRE MODE // TAP A TARGET';
   else if (WORLD.towers.length && state === 'play') {
     const t = towerUnder(mouse[0], mouse[1]);
     if (t) hint = agents.some((a) => a.onTower === t) ? 'WATCHTOWER // CLICK ELSEWHERE TO CLIMB DOWN' : people.some((p) => p.tower === t && !p.dead) ? 'WATCHTOWER // STILL MANNED' : 'WATCHTOWER // CLICK TO CLIMB, ROOM FOR TWO // RANGE UP';
   }
   $('#hint').textContent = hint; $('#hint').hidden = !hint;
+  $('#bStrike').hidden = hackOn || !MS.hired?.mortar;
+  $('#bStrike b').textContent = String(MS.hired?.mortar || '');
+  $('#bStrike').classList.toggle('on', strikeAim);
   $('#bFire').classList.toggle('on', fireMode);
   $('#bFire').setAttribute('aria-pressed',String(fireMode));
 }
@@ -251,6 +256,7 @@ document.querySelectorAll<HTMLElement>('.dose').forEach((el) => {
   el.addEventListener('keydown', (e) => { if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return; e.preventDefault(); e.stopPropagation(); for (const a of selAlive()) { if (a.crash > 0) continue; a.dose[el.dataset.d] = clamp(a.dose[el.dataset.d] + (e.key === 'ArrowUp' ? 0.1 : -0.1), 0, 1); } hudSquad(); });
 });
 $('#bHack').addEventListener('click', () => setHack(!hackOn));
+$('#bStrike').addEventListener('click', () => setStrikeAim(!strikeAim));
 $('#bCar').addEventListener('click', toggleCar);
 $('#bAll').addEventListener('click', selectAll);
 $('#bPause').addEventListener('click', () => setPause(!paused));

@@ -3,7 +3,7 @@
 import { $, REDUCED, clamp, glCanvas } from './core';
 import { WEATHER } from './world_load';
 import { AU, audioInit, playMusic, setSound, sfx } from './engine';
-import { agentStats, practice, CAP, GEAR, MISSIONS, MOD_COST, MOD_NEED, MOD_ORDER, MOD_TXT, RESEARCH, SAVE, SAVE_FILES, WEAPONS, ammoCost, chargeCost, derive, fileInfo, freshSave, fullAmmo, lookOf, openFile, rebuild, rebuildCost, recWeight, refill, resDone, researchUnlocked, saveFile, setSAVE, store } from './campaign';
+import { agentStats, practice, CAP, GEAR, MISSIONS, MOD_COST, MOD_NEED, MOD_ORDER, MOD_TXT, RESEARCH, SAVE, SAVE_FILES, WEAPONS, ammoCost, chargeCost, derive, fileInfo, freshSave, fullAmmo, lookOf, openFile, rebuild, rebuildCost, recWeight, refill, resDone, researchUnlocked, saveFile, setSAVE, store, HEAT_NAMES, SUPPORT, coolCost, coolTo, heatTier, supportFor, supportOpen } from './campaign';
 import { beginArrival } from './arrival';
 import { startMission, restartMission } from './setup';
 import { openCombatSim } from './combatsim';
@@ -346,6 +346,21 @@ function drawContracts(t: Term, c: Rect, now: number) {
   meta('THREAT', m.threat);
   const support = { bridge: SAVE.ops?.dock && '2 allied dock riflemen', archive: SAVE.ops?.pass && 'Halden’s staff pass', airfield: SAVE.ops?.tap && 'TAP 7 online', cryo: SAVE.ops?.manifest && 'Pod codes recovered' }[m.id];
   if (support) meta('ASSET', '*' + support + '*');
+  if (SAVE.heat) {
+    const tier = heatTier(), more = ['docks', 'campus', 'downtown'].includes(m.level) ? tier + ' more police' : tier * 2 + ' more guards';
+    meta('HEAT', SAVE.heat + ' ' + HEAT_NAMES[tier] + (tier ? ', *' + more + '*' : ''));
+    if (tier) lines.push([{ ...btn('LIE LOW ' + fmt(coolCost()) + ' CR', 'cool', SAVE.cash >= coolCost() ? () => { SAVE.cash -= coolCost(); SAVE.heat = coolTo(); store(); ui(0.6, 1.3); } : null), x: lab - 1 }]);
+  }
+  if (supportOpen()) {
+    lines.push([], [seg('HIRE', 0.6)]);
+    for (const id of supportFor(m)) {
+      const { name, cost, fx } = SUPPORT[id], hired = SAVE.hired?.[id];
+      const flip = () => { SAVE.hired ??= {}; if (hired) delete SAVE.hired[id]; else SAVE.hired[id] = 1; SAVE.cash += hired ? cost : -cost; store(); ui(0.6, hired ? 0.8 : 1.3); };
+      const b = btn((name + ' ' + (hired ? 'HIRED' : fmt(cost))).padEnd(17), 'hire-' + id, hired || SAVE.cash >= cost ? flip : null);
+      if (hired) b.s = { b: 1, hue: 2, inv: true };
+      lines.push([b, seg(' ' + fx, 0.6)]);
+    }
+  }
   lines.push([], [seg('INTEL', 0.6)]);
   for (const note of hasIntel(m) ? m.intel : m.intel.slice(0, 2)) lines.push(...wrapMark('- ' + note, tw, 0.8, '  '));
   if (!hasIntel(m)) lines.push([], [btn('BUY INTEL + TARGET LOCATION  ' + fmt(intelCost(m)) + ' CR', 'intel', SAVE.cash >= intelCost(m) ? () => { SAVE.cash -= intelCost(m); SAVE.intel = SAVE.intel || {}; SAVE.intel[m.id] = true; store(); tStatus('INTEL PURCHASED // ' + m.code); ui(0.6, 1.3); } : null)]);

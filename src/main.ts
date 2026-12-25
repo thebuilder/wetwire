@@ -1,3 +1,4 @@
+import { updateStrikes, callStrike, strikeAim } from './support';
 import '@fontsource/vt323/latin-400.css';
 // Load order matters: levels and mission scripts register themselves as they evaluate.
 import './core';
@@ -29,7 +30,7 @@ import { PMAX, weatherScene, scene } from './models';
 import { HK, SCAN, WX, loadWorld, vecScene } from './world_load';
 import { AU, SFX_SET, SONGS, VIEW, DPR, MG, M_BLUR, M_BR, M_COMP, M_COPY, M_FIN, OFF, PPU, S, SH, SW, advanceZoom, audioInit, camT, findPath, camYaw, camYawTo, computeCams, drawGrids, type PixelGrid, pass, playMusic, playSet, resize, setCamYaw, setCamYawTo, setShake, setSound, sfx, shake, snapCam, toScreen, vecCam } from './engine';
 import { MISSIONS, practice, SAVE, WEAPONS, fileInfo, openFile, setSAVE } from './campaign';
-import { MS, rockets, advanceWireView, agents, beams, cars, driveTo, flyers, hackJob, hackOn, hackT, heat, missionT, mkCarAt, people, pickups, selected, setBeams, setObj, setTime, setTimeScale, startMission, state, stats, target, time, timeScale, turrets, train } from './setup';
+import { MS, rockets, advanceWireView, agents, beams, cars, driveTo, flyers, hackJob, hackOn, hackT, heat, missionT, mkCarAt, people, pickups, selected, setBeams, setObj, setTime, setTimeScale, startMission, state, stats, target, time, timeScale, turrets, train, militia, restartMission, setHeatPeak } from './setup';
 import { alertNpc, resupplyTick, jackBlocked, sayLog, separatePeople, damageCar, dispatchPolice, explode, hackables, orderJack, spookVarga, startHack, updateAmbient, updateCar, updateDirector, updateParticles, updatePerson, updateRockets, updateTurret } from './sim';
 import { drawScanner, fires, scanClick, updateBarrels, updateFires } from './chaos';
 import { endMission, fmt, setFastEnd, setupAttract, updateMission } from './flow';
@@ -53,7 +54,7 @@ function step(dt) {
   separatePeople(dt);
   for (const c of cars) updateCar(c, dt);
   for (const t of turrets) updateTurret(t, dt);
-  updateRockets(dt); updateParticles(dt); updateAmbient(dt); updateDirector(dt); updateFires(dt); updateBarrels(dt);
+  updateRockets(dt); updateParticles(dt); updateAmbient(dt); updateDirector(dt); updateFires(dt); updateBarrels(dt); updateStrikes(dt);
   resupplyTick();
   if (state === 'play') updateMission(dt);
   if (people.length > PMAX - 20) { const i = people.findIndex((p) => p.dead && p.kind !== 'agent' && p !== target); if (i >= 0) people.splice(i, 1); }
@@ -176,7 +177,7 @@ window.__wetwire = { pixelScale: () => S, pixelsPerMetre: () => PPU, combat: com
   get SAVE() { return SAVE; }, set SAVE(v) { setSAVE(v); }, get MS() { return MS; }, get WORLD() { return WORLD; }, get time() { return time; }, get missionT() { return missionT; }, get state() { return state; },
   get agents() { return agents; }, get people() { return people; }, get cars() { return cars; }, get pickups() { return pickups; }, get target() { return target; }, get heat() { return heat; }, get hackJob() { return hackJob; },
   WATER_Y, anchor, cable, heightAt, pipeRun, powerLine, setKitStrict, solid, solidAt,
-  get RN() { return RN; }, get PEDS() { return PEDS; }, get LEVEL() { return LEVEL; }, LEVELS, groundY, aimAt, towerUnder, get fires() { return fires; }, get barrels() { return barrels; }, loadWorld, dispatchPolice, spookVarga, driveTo, damageCar, get flyers() { return flyers; }, get train() { return train; }, get camYawV() { return camYaw; }, get selected() { return selected; }, set camYaw(v) { setCamYaw(setCamYawTo(v)); }, selectAll, get planDef() { return planDef; },
+  get RN() { return RN; }, callStrike, setHeatPeak, militia, restartMission, get strikeAim() { return strikeAim; }, get PEDS() { return PEDS; }, get LEVEL() { return LEVEL; }, LEVELS, groundY, aimAt, towerUnder, get fires() { return fires; }, get barrels() { return barrels; }, loadWorld, dispatchPolice, spookVarga, driveTo, damageCar, get flyers() { return flyers; }, get train() { return train; }, get camYawV() { return camYaw; }, get selected() { return selected; }, set camYaw(v) { setCamYaw(setCamYawTo(v)); }, selectAll, get planDef() { return planDef; },
 };
 
 if (practice) {

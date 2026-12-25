@@ -155,7 +155,10 @@
   #hud #weps:has(#ws2:enabled) #wRel:has(+ #wMed:disabled),
   #hud #weps:has(#ws2:disabled) #wMed:enabled { grid-column:1/-1 }
 }
-#commandBar #recall { position:absolute; bottom:calc(100% + var(--gap)); right:0; min-height:40px }
+#commandBar #recall,#commandBar #bStrike { position:absolute; bottom:calc(100% + var(--gap)); right:0; min-height:40px }
+#commandBar #bStrike { color:var(--amber); border-color:#aa814a }
+#commandBar #recall:has(+ #bStrike:not([hidden])) { right:112px }
+#commandBar #bStrike.on { background:var(--amber); color:var(--ink) }
 #wirePanel { position:relative; max-width:100%; pointer-events:auto }
 #wirePanel #wireDrop.done { background:var(--teal); color:var(--ink) }
 #wireStatus { display:flex; align-items:center; background:var(--ink); border:1px solid var(--line); padding:4px 12px }
@@ -496,7 +499,7 @@
 }
 @media (max-width:450px) and (orientation:landscape) {
   #touchZoom { left:auto; right:calc(var(--r) - var(--inset)); bottom:calc(var(--bot) + 48px) }
-  #commandBar #recall { bottom:calc(100% + 52px) }
+  #commandBar #recall,#commandBar #bStrike { bottom:calc(100% + 52px) }
 }
 @media (max-width:640px) and (orientation:portrait) {
   #missionMenu[open] { display:block }
@@ -597,7 +600,10 @@
   #hud #bCar[data-side=left]::before { top:19px; left:auto; right:-9px; transform:rotate(90deg) }
   #hud #bCar.outside { visibility:hidden }
   #hud #bCar:active span { color:var(--ink); background:var(--amber) }
-  #commandBar #recall { bottom:calc(100% + var(--roster) + 44px + 3 * var(--gutter)); min-height:44px }
+  #commandBar #recall,#commandBar #bStrike { bottom:calc(100% + var(--roster) + 44px + 3 * var(--gutter)); min-height:44px }
+  #commandBar #bStrike { right:auto; left:0 }
+  #commandBar #recall:has(+ #bStrike) { right:0 }
+  #bStrike kbd { display:none }
 }
 @media (max-width:355px) {
   #actions #bHack.on { --eye:30px }

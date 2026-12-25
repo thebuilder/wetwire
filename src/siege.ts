@@ -1,4 +1,5 @@
 import { R, Rpick, Rr } from './core';
+import { heatTier } from './campaign';
 import { WORLD } from './world_head';
 import { nearestOpen } from './engine';
 import { alertNpc } from './sim';
@@ -33,7 +34,9 @@ export function deploy(x: number, z: number, to: number[], kind: Kind, opts: any
 export function column(x: number, z: number, to: number[], team: string, opts: any = {}) {
   const dx = to[0] - x, dz = to[1] - z, d = Math.hypot(dx, dz) || 1;
   let n = 0;
-  const total = team.split(', ').reduce((s, part) => s + +part.split(' ')[1], 0), rows = Math.floor((total - 1) / 3);
+  const size = () => team.split(', ').reduce((s, part) => s + +part.split(' ')[1], 0);
+  if (heatTier() && size() > 3) team += ', trooper ' + heatTier();
+  const total = size(), rows = Math.floor((total - 1) / 3);
   for (const part of team.split(', ')) {
     const [kind, count] = part.split(' ');
     for (let i = 0; i < +count; i++, n++) {

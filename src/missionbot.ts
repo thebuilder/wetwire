@@ -52,7 +52,7 @@ export interface BotPlan {
   worse?: Measure[]; // ignore: must score worse than the win plan on one of these. Without it, ignore must lose
 }
 export type Measure = 'wins' | 'lost' | 'followers' | 'time' | 'asset' | 'rescued';
-export interface RunOpts { seed?: number; film?: boolean; squad?: BotSquad; limit?: number }
+export interface RunOpts { heat?: number; hired?: Record<string, number>; seed?: number; film?: boolean; squad?: BotSquad; limit?: number }
 export interface Frame { t: number; label: string; url: string }
 export interface RunRecord {
   id: string; plan: string; seed: number; squad: string; result: string; pass: boolean; t: number;
@@ -752,6 +752,8 @@ function begin(id: string, planArg: string | BotPlan, opts: RunOpts, stopAt?: st
   let ledger: Ledger | null = null, short: any = null;
   if (spec === 'ledger') try { ledger = squadFor(id, plan); } catch (e) { short = e; }
   keepSave = SAVE; setSAVE(ledger ? ledger.save : freshSave()); applySquad(spec);
+  if (opts.heat) SAVE.heat = opts.heat;
+  if (opts.hired) SAVE.hired = { ...opts.hired };
   setFastEnd(true); setPause(false); frames = []; jacker = watcher = null;
   seed(sd);
   const name = plan.name || 'custom';

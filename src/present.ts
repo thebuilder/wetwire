@@ -1,3 +1,4 @@
+import { STRIKE_R, STRIKE_RANGE, strikeAim, strikeReach } from './support';
 import { drawWire } from './wireview';
 import * as THREE from 'three';
 import { CFG, Cr, LIGHT_TILE, REDUCED, TAU, U, angDiff, clamp, ctx, lerp } from './core';
@@ -6,7 +7,7 @@ import { WORLD, barrels } from './world_head';
 import { groundY, LEVEL } from './layout';
 import { builds, crowdCut } from './crowd';
 import { CARM, PART_MAX, TR_MAX, barrelMesh, decalMesh, itemMesh, partCol, partGeo, partPos, partSize, parts, crowdMesh, crowdMeshes, squadMesh, squadMeshes, shadowMesh, tankMesh, trCol, trGeo, trPos, tracers, trainCars, turretMesh } from './models';
-import { DPR, SH, SW, VN_MAX, _v, snapCam, toScreen, vnCol, vnGeo, vnPos, vnShape, vnSize } from './engine';
+import { DPR, SH, SW, VN_MAX, _v, snapCam, toScreen, vnCol, vnGeo, vnPos, vnShape, vnSize, groundAt } from './engine';
 import { SAVE, WEAPONS } from './campaign';
 import { CAR_HALF, MS, agents, beams, blackouts, cars, decals, dyn, flyers, hackJob, hackOn, hackT, people, pickups, selected, state, target, time, train, turrets } from './setup';
 import { connectedUplinkFor, group, squadCenter, wallDist } from './sim';
@@ -548,7 +549,11 @@ export function drawOverlay() {
       label(WORLD.kind === 'city' ? 'EXTRACT' : 'EXTRACT // VAN', s0[0], s0[1] - 30 * DPR, PH + '0.95)');
     }
   }
-  if (state === 'play' && !hackOn && !ptr && fieldPointer) drawIntel(mouse);
+  for (const s of MS.strikes || []) groundRing(s.x, s.z, STRIKE_R, SG + (.6 + .4 * Math.sin(time * 14)) + ')', [6 * DPR, 4 * DPR]);
+  if (strikeAim && !hackOn) {
+    for (const a of agents) if (!a.dead) groundRing(a.x, a.z, STRIKE_RANGE, PH + '.22)', [3 * DPR, 6 * DPR]);
+    if (fieldPointer) { const [x, z] = groundAt(mouse[0], mouse[1]), ok = strikeReach(x, z); groundRing(x, z, STRIKE_R, ok ? AM + '.95)' : SG + '.4)', null); if (ok) groundRing(x, z, .6, AM + '.95)', null); }
+  } else if (state === 'play' && !hackOn && !ptr && fieldPointer) drawIntel(mouse);
   if (holdFire) {
     const mx = Math.round(mouse[0]) + 0.5, my = Math.round(mouse[1]) + 0.5, r = 9 * DPR;
     ctx.strokeStyle = SG + '0.95)'; ctx.beginPath();

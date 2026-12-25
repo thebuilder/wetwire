@@ -8,8 +8,15 @@ import { crate, drumCluster, genWarehouse, obox, opt, ridgeRoof } from './levels
 /* ================================================================ more levels: the Warrens (shanty slum) and the Meridian airfield */
 
 /* ---------------------------------------------------------------- the Warrens: shacks, wires, a gang den */
-const SHACK_COLS = [[0.42, 0.2, 0.1], [0.18, 0.32, 0.3], [0.4, 0.34, 0.2], [0.2, 0.26, 0.36], [0.45, 0.14, 0.1], [0.3, 0.22, 0.34], [0.36, 0.34, 0.18], [0.16, 0.34, 0.26], [0.3, 0.3, 0.32]];
-const ROOF_COLS = [[0.45, 0.22, 0.1], [0.2, 0.36, 0.34], [0.5, 0.3, 0.12], [0.3, 0.3, 0.32], [0.55, 0.15, 0.12], [0.36, 0.34, 0.3]];
+/* Each quarter has colours of its own, so a street says which stash is near: blue tarps in the west, gold round the market, rust round the den, jade in the east. */
+interface Quarter { walls: number[][]; roofs: number[][]; lamp: number[] }
+const QUARTERS: Record<'west' | 'market' | 'den' | 'east', Quarter> = {
+  west: { walls: [[0.16, 0.27, 0.38], [0.2, 0.33, 0.36], [0.3, 0.3, 0.32], [0.36, 0.26, 0.18]], roofs: [[0.1, 0.3, 0.52], [0.13, 0.38, 0.5], [0.09, 0.24, 0.44], [0.26, 0.31, 0.36], [0.42, 0.26, 0.15]], lamp: [0.3, 0.8, 1.1] },
+  market: { walls: [[0.42, 0.3, 0.14], [0.45, 0.24, 0.12], [0.34, 0.3, 0.24], [0.2, 0.3, 0.28]], roofs: [[0.6, 0.38, 0.1], [0.52, 0.3, 0.12], [0.62, 0.46, 0.18], [0.36, 0.3, 0.24], [0.14, 0.38, 0.36]], lamp: [1.15, 0.72, 0.26] },
+  den: { walls: [[0.42, 0.16, 0.12], [0.34, 0.2, 0.16], [0.28, 0.26, 0.27], [0.4, 0.28, 0.16]], roofs: [[0.5, 0.14, 0.11], [0.42, 0.18, 0.12], [0.56, 0.24, 0.12], [0.27, 0.25, 0.28], [0.36, 0.13, 0.22]], lamp: [1.2, 0.34, 0.2] },
+  east: { walls: [[0.16, 0.34, 0.25], [0.24, 0.32, 0.18], [0.29, 0.3, 0.29], [0.38, 0.24, 0.28]], roofs: [[0.11, 0.42, 0.29], [0.2, 0.44, 0.2], [0.1, 0.34, 0.31], [0.28, 0.32, 0.29], [0.46, 0.2, 0.36]], lamp: [0.32, 1.05, 0.52] },
+};
+const quarterAt = (x: number, z: number): Quarter => QUARTERS[x < 60 ? 'west' : x > 148 ? 'east' : z < 90 ? 'market' : 'den'];
 const TARPS = [[0.55, 0.12, 0.1], [0.1, 0.3, 0.45], [0.5, 0.42, 0.1], [0.15, 0.4, 0.25], [0.45, 0.2, 0.4]];
 function leanRoof(x0, z0, x1, z1, y, rise, col) {
   const o = 0.3, IN = [(x0 + x1) / 2, y - 1, (z0 + z1) / 2];
@@ -19,9 +26,10 @@ function leanRoof(x0, z0, x1, z1, y, rise, col) {
 }
 function shack(x0, z0, x1, z1, o) {
   let y = 0, bx0 = x0, bz0 = z0, bx1 = x1, bz1 = z1;
+  const Q = quarterAt((x0 + x1) / 2, (z0 + z1) / 2);
   const stories = 1 + (rng() < 0.55 ? 1 : 0) + (rng() < 0.22 ? 1 : 0);
   for (let s = 0; s < stories; s++) {
-    const h = rr(2.5, 3.1), col = pick(SHACK_COLS).map((v) => v * rr(0.8, 1.15));
+    const h = rr(2.5, 3.1), col = pick(Q.walls).map((v) => v * rr(0.8, 1.15));
     solid(bx0, y, bz0, bx1, y + h, bz1, col, AB);
     for (let x = bx0 + 0.5; x < bx1; x += 0.9) G.box(x, y + 0.2, bz1, x + 0.08, y + h - 0.2, bz1 + 0.03, col.map((v) => v * 0.7), AB);
     y += h;
@@ -32,7 +40,7 @@ function shack(x0, z0, x1, z1, o) {
       bx0 = nx; bz0 = nz; bx1 = nx + nw; bz1 = nz + nd;
     }
   }
-  leanRoof(bx0, bz0, bx1, bz1, y, rr(0.3, 0.7), pick(ROOF_COLS));
+  leanRoof(bx0, bz0, bx1, bz1, y, rr(0.3, 0.7), pick(Q.roofs));
   if (rng() < 0.3) { const tx = rr(bx0 + 0.8, bx1 - 0.8), tz = rr(bz0 + 0.8, bz1 - 0.8); G.prism(tx, tz, y, y + 1.4, 1.2, 1.2, 1.2, 1.2, 8, [0.2, 0.25, 0.3], AB); }
   if (rng() < 0.25) { const ax = rr(bx0 + 0.4, bx1 - 0.4), az = rr(bz0 + 0.4, bz1 - 0.4); G.box(ax - 0.04, y, az - 0.04, ax + 0.04, y + rr(2, 4), az + 0.04, DARK, AB); }
   blockCells(x0, z0, x1, z1);
@@ -73,12 +81,23 @@ FEATURES.wires = (f) => {
       const px = A.x + d[0] * t, pz = A.z + d[1] * t, y = rr(4, 5.6), sag = rr(0.3, 0.8);
       const a = [px + n[0] * h, y, pz + n[1] * h], b = [px - n[0] * h + d[0] * rr(-2, 2), y + rr(-0.6, 0.6), pz - n[1] * h + d[1] * rr(-2, 2)], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - sag, (a[2] + b[2]) / 2];
       ribbon(a[0], a[1], a[2], m[0], m[1], m[2], [0.11, 0.11, 0.13]); ribbon(m[0], m[1], m[2], b[0], b[1], b[2], [0.11, 0.11, 0.13]);
-      if (rng() < 0.32 && lit < (f.max || 70)) {
-        lit++; const nc = rng() < 0.6 ? [1, 0.62, 0.25] : pick(NEONS);
+      if (rng() < 0.5 && lit < (f.max || 150)) {
+        lit++; const nc = rng() < 0.8 ? quarterAt(px, pz).lamp : pick(NEONS);
         G.tag = 'lantern';
         for (const k of [0.3, 0.5, 0.7]) { const q = [lerp(a[0], b[0], k), lerp(a[1], b[1], k) - sag * (1 - Math.abs(k - 0.5) * 2) - 0.25, lerp(a[2], b[2], k)]; G.box(q[0] - 0.12, q[1] - 0.18, q[2] - 0.12, q[0] + 0.12, q[1], q[2] + 0.12, nc, [K.LAMP, 2, 0, 0]); }
         addLight(m[0], m[1] - 0.3, m[2], 7, nc.map((v) => v * 1.2), 'neon');
       }
+    }
+  }
+};
+/* duckboards down the middle of every lane, wet enough to carry the lanterns */
+FEATURES.duckboards = () => {
+  for (const e of RN.edges) {
+    if (e.kind !== 'alley') continue;
+    const A = RN.nodes[e.a], d = [Math.cos(e.th), Math.sin(e.th)], n = [-d[1], d[0]];
+    for (let t = 0.4; t < e.len; t += 0.8) {
+      const off = rr(-0.12, 0.12), k = rr(0.75, 1.2);
+      rquad(A.x + d[0] * t + n[0] * off, A.z + d[1] * t + n[1] * off, 0.66, e.w * 0.62, e.th, 0.03, [0.3 * k, 0.23 * k, 0.16 * k], [K.WALK, 0, 0, 0]);
     }
   }
 };
@@ -125,6 +144,7 @@ ZONES.stash = (x0, z0, x1, z1) => {
 
 defineLevel('warrens', {
   kind: 'city', name: 'The Warrens', style: 'warrens', fill: 'warrens', seed: 73117, bounds: [0, 0, 226, 226], lotMax: 14, core: [112, 110], lampGap: 26, police: false,
+  air: { fog: [0.014, 0.018, 0.036], fogDen: 0.011, sky: [0.085, 0.1, 0.15], key: [0.13, 0.15, 0.22] },
   voids: [[-200, 174, 430, 190]],
   roads: [
     { name: 'Overpass Rd', pts: [[-60, 20], [286, 20]], w: 14 },
@@ -152,7 +172,7 @@ defineLevel('warrens', {
     { type: 'den', rect: [96, 100, 128, 126] },
     { type: 'stash', rect: [31, 100, 47, 116] }, { type: 'stash', rect: [174, 112, 190, 128] },
   ],
-  features: [{ type: 'water' }, { type: 'wires' }, { type: 'bridges', at: [[40, 172, 192], [120, 172, 192], [190, 172, 192]] }, { type: 'supplies', at: [[44, 113.5], [177.5, 125.5]] }],
+  features: [{ type: 'water' }, { type: 'wires' }, { type: 'duckboards' }, { type: 'bridges', at: [[40, 172, 192], [120, 172, 192], [190, 172, 192]] }, { type: 'supplies', at: [[44, 113.5], [177.5, 125.5]] }],
   uplinks:[{x:85,z:133,r:32,label:'PIRATE TAP'}],
   spots: { start: [30, 200.5], boss: [112, 115] },
   traffic: 8, civs: 130,

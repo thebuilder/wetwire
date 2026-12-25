@@ -401,7 +401,7 @@ layout(location = 0) out vec4 oColor;
 layout(location = 1) out vec4 oNormal;
 uniform highp sampler2D uLights;
 uniform vec2 uSnap; uniform float uTime; uniform vec3 uViewDir; uniform vec3 uFog; uniform float uFogDen;
-uniform float uCompound; uniform float uDock; uniform vec3 uSky; uniform vec3 uKey; uniform vec4 uCut[5]; uniform float uP; uniform float uRW; uniform float uPad; uniform vec2 uPadC; uniform vec4 uBlack[4]; uniform vec4 uBounds;
+uniform float uCompound; uniform float uDock; uniform float uFine; uniform vec3 uSky; uniform vec3 uKey; uniform vec4 uCut[5]; uniform float uP; uniform float uRW; uniform float uPad; uniform vec2 uPadC; uniform vec4 uBlack[4]; uniform vec4 uBounds;
 varying vec3 vW; varying vec3 vN; varying vec3 vC; varying vec4 vA; varying vec3 vE; varying vec3 vR; varying float vVZ;
 float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
 float bayer4(vec2 p){ int x = int(mod(p.x,4.)), y = int(mod(p.y,4.)); int i = x + y*4;
@@ -413,7 +413,7 @@ void main(){
   for (int i = 0; i < 5; i++) {
     vec4 cu = uCut[i]; if (cu.w < 0.5) continue;
     float d = length(gl_FragCoord.xy - cu.xy);
-    bool cuttable = uDock>.5 || (vA.x > 0.5 && vA.x < 1.5) || (vA.x > 3.5 && vA.x < 6.5);
+    bool cuttable = uDock>.5 || (uFine>.5 && vW.y>1.3) || (vA.x > 0.5 && vA.x < 1.5) || (vA.x > 3.5 && vA.x < 6.5);
     if (cuttable && d < cu.w && vVZ < cu.z - 1.2 && vW.y > 0.45) {
       float f = smoothstep(cu.w, cu.w*0.55, d);
       if (bayer4(gl_FragCoord.xy + uSnap) < f*0.92) discard;

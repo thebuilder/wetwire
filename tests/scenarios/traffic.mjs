@@ -2,7 +2,7 @@
 export default async ({ ev, log, expect }) => {
   const r = await ev(() => {
     const w = window.__wetwire, st = (s) => { for (let i = 0; i < s * 30; i++) w.step(1 / 30); };
-    w.SAVE.agents.forEach((a) => a.deploy = a.alive); w.startMission(w.MISSIONS.find((m) => m.id === 'varga')); st(5);
+    w.SAVE.agents.forEach((a) => a.deploy = a.alive); w.fullSquad = structuredClone(w.SAVE.agents); w.startMission(w.MISSIONS.find((m) => m.id === 'varga')); w.agents.forEach((a) => { a.hp = a.maxHp = 1e5; }); st(5);
     const civ = w.people.filter((p) => p.kind === 'civ' && !p.dead), c0 = civ.map((p) => [p.x, p.z]);
     const cars = w.cars.filter((c) => c.driver === 'civ' && !c.wreck), k0 = cars.map((c) => [c.x, c.z]);
     st(10);
@@ -24,6 +24,7 @@ export default async ({ ev, log, expect }) => {
     const w=window.__wetwire, mission=w.MISSIONS.find(m=>m.id==='courier');
     let pierTrips=0, spawnClips=0;
     for (const seed of [1,2,3,4]) {
+      w.SAVE.agents=structuredClone(w.fullSquad); // a squad left standing about can get killed
       w.seed(seed); w.startMission(mission);
       const civ=w.cars.filter(c=>c.driver==='civ');
       const half=c=>c.model==='truck'?3.45:c.model==='van'?2.4:2.2;
@@ -77,6 +78,7 @@ export default async ({ ev, log, expect }) => {
 
   const parked = await ev(() => {
     const w=window.__wetwire;
+    w.SAVE.agents=structuredClone(w.fullSquad); w.seed(1);
     w.startMission(w.MISSIONS.find(m=>m.id==='courier'));
     for (const c of w.cars) if (c!==w.target) c.gone=true;
     const van=w.mkCarAt('van',147.5,204,Math.PI,{});

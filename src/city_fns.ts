@@ -313,6 +313,8 @@ const GLYPHS: Record<string, string> = {
   M: '1000111011101011000110001', E: '1111110000111101000011111', R: '1111010001111101001010001', I: '1111100100001000010011111', D: '1111010001100011000111110',
   A: '0111010001111111000110001', N: '1000111001101011001110001',
 };
+// Three by five, for shed numbers.
+export const DIGITS = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001', '111100111001111', '111100111101111', '111001001001001', '111101111101111', '111101111001111'];
 /** Letters five cells square, painted flat and read along x. Seen from the air. */
 export function paint(text: string, x: number, z: number, y: number, s: number, col: number[]) {
   [...text].forEach((ch, k) => { for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) if (GLYPHS[ch][r * 5 + c] === '1') G.box(x + (k * 6 + c) * s, y, z + r * s, x + (k * 6 + c + 1) * s, y + 0.03, z + (r + 1) * s, col, AB); });

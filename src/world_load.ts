@@ -110,7 +110,7 @@ export function loadWorld(id, wx) {
   const L = LEVELS[id] || LEVELS.downtown;
   WX = WEATHER[wx] || WEATHER.smog;
   if (L.kind==='compound' && wx==='rain') {
-    WX = { ...WX, rain:.4, fog:[.008,.032,.075], fogDen:.022, sky:[.058,.113,.195], key:[.09,.16,.245] };
+    WX = { ...WX, rain:.4, fog:[.008,.036,.055], fogDen:.016, sky:[.075,.115,.165], key:[.12,.17,.22] };
   }
   // Some sites have air of their own, and colours finer than the street palette.
   if (L.air) WX = { ...WX, ...L.air };

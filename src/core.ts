@@ -524,6 +524,7 @@ void main(){
   } else if (k > 9.5 && k < 10.5) {
     float n = vn2(vW.xz*0.12)*0.6 + vn2(vW.xz*0.55)*0.4;
     vec3 grass = vec3(0.05,0.085,0.035), mud = vec3(0.07,0.055,0.04);
+    if (uCompound>.5) { grass = vec3(.06,.16,.055); mud = vec3(.15,.115,.06); }
     alb = mix(grass, mud, smoothstep(0.45, 0.68, n));
     float sp = h21(floor(vW.xz*4.) + 1.7);
     if (sp > 0.82) alb = vec3(0.085,0.14,0.05);
@@ -658,7 +659,7 @@ void main(){
   if (uCompound>.5) {
     vec2 drift = vW.xz*vec2(.078,.158) + vec2(-.105,.036)*${REDUCED ? '0.' : 'uTime'};
     float wisp = smoothstep(.47,.89,vn2(drift)+.12*vn2(drift*2.7));
-    col=mix(col,vec3(.095,.147,.175),wisp*mist*.53);
+    col=mix(col,vec3(.075,.14,.145),wisp*mist*.4);
   }
   if (uDock>.5) {
     vec3 haze = mix(uFog,vec3(.078,.008,.148),.5+.5*sin(vW.x*.18+vW.z*.04));

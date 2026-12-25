@@ -1,7 +1,7 @@
 import { pierBlock, quayCrane, quayLights } from './harbour';
 import { K, TAU, clamp, lerp, pick, rng, rr } from './core';
 import { AB, DARK, G, NEONS, WORLD, addBarrel, blockCells, cellOk } from './world_head';
-import { CONT_COLS, WATER_Y, addLight, bench, cbox, floodTall, DISTRICT, genBuilding, genCampusLab, genCorp, genDorm, genField, genGreen, genMarket, genPark, genParking, genPlaza, genYard, lampPost, lawn, path, shipping, solid } from './city_fns';
+import { CONT_COLS, WATER_Y, addLight, bench, cbox, floodTall, DIGITS, DISTRICT, genBuilding, genCampusLab, genCorp, genDorm, genField, genGreen, genMarket, genPark, genParking, genPlaza, genYard, lampPost, lawn, path, shipping, solid } from './city_fns';
 import { fenceRun, flowerBed, genCompound, hedge, leafTree, tree } from './world_build';
 import { CTX, C_ROAD, C_VOID, FEATURES, FILLERS, LE, LEVEL, RN, ZONES, coverRects, defineLevel, lci } from './layout';
 
@@ -45,7 +45,6 @@ const YARDS = {
   west: { walls: [[0.2, 0.38, 0.34], [0.36, 0.38, 0.34], [0.24, 0.32, 0.4]], roofs: [[0.08, 0.36, 0.32], [0.18, 0.34, 0.14], [0.3, 0.34, 0.36], [0.46, 0.24, 0.1]] },
   terminal: { walls: [[0.42, 0.4, 0.4], [0.26, 0.3, 0.46], [0.44, 0.24, 0.24]], roofs: [[0.52, 0.09, 0.1], [0.1, 0.22, 0.5], [0.38, 0.38, 0.42]] },
 };
-const DIGITS = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001', '111100111001111', '111100111101111', '111001001001001', '111101111101111', '111101111001111'];
 /** Sheet seams, skylights, vents and a painted shed number, laid on the two slopes of a ridge roof. */
 function roofSheets(x0: number, z0: number, x1: number, z1: number, h: number, rh: number, col: number[], n: number) {
   const along = x1 - x0 >= z1 - z0, u0 = along ? x0 : z0, u1 = along ? x1 : z1, m = along ? (z0 + z1) / 2 : (x0 + x1) / 2, half = (along ? z1 - z0 : x1 - x0) / 2;

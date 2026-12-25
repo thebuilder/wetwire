@@ -1,5 +1,5 @@
 import { K, SEED, hashSeed, pick, rng, rr, setSEED } from './core';
-import { checkpointDetails, onForestTrack } from './kessel';
+import { campGround, checkpointDetails, onForestTrack } from './kessel';
 import { AB, DARK, G, WORLD, blockCells } from './world_head';
 import { DISTRICT, addLight, solid } from './city_fns';
 
@@ -109,7 +109,8 @@ function pine(x, z, s) {
   G.box(x - 0.15 * s, 0, z - 0.15 * s, x + 0.15 * s, 1.4 * s, z + 0.15 * s, [0.09, 0.06, 0.04], AB);
   // Stagger the whorls. Shared inner corners keep the crown solid between boughs.
   const hue = rng(), width = .86 + .26*rng();
-  const needles = [.045+.025*hue, .13+.045*hue, .135+.018*hue];
+  // around the compound a few larches have turned
+  const needles = DISTRICT === 'compound' && Math.abs(Math.round(x*7+z*13)) % 6 === 0 ? [.42+.1*hue, .25+.06*hue, .05] : [.045+.025*hue, .13+.045*hue, .135+.018*hue];
   const phase = x*.18 + z*.12;
   const foliage = [K.BASIC, 0, phase, -1];
   for (let i=0; i<6; i++) {
@@ -140,7 +141,7 @@ function watchtower(x, z, manned, base) {
     G.box(Math.min(xa, xb) - 0.05, H + 0.3, Math.min(za, zb) - 0.05, Math.max(xa, xb) + 0.05, H + 1.2, Math.max(za, zb) + 0.05, [0.2, 0.17, 0.13], AB);
   }
   for (const [dx, dz] of [[-L, -L], [L, -L], [-L, L], [L, L]]) G.box(x + dx - 0.08, H + 0.3, z + dz - 0.08, x + dx + 0.08, H + 2.3, z + dz + 0.08, [0.2, 0.17, 0.13], AB);
-  G.box(x - L - 0.5, H + 2.3, z - L - 0.5, x + L + 0.5, H + 2.5, z + L + 0.5, [0.16, 0.14, 0.12], AB);
+  G.box(x - L - 0.5, H + 2.3, z - L - 0.5, x + L + 0.5, H + 2.5, z + L + 0.5, [0.46, 0.1, 0.06], AB);
   const bulb=G.bulb(x - 0.3, H + 1.2, z - 0.3, x + 0.3, H + 1.6, z + 0.3, [0.85, 0.9, 1], [K.LAMP, 2.5, 0, 0]);
   blockCells(x - L - 0.3, z - L - 0.3, x + L + 0.3, z + L + 0.3, true);
   WORLD.edges.push([x - L - 0.3, 0, z - L - 0.3, x + L + 0.3, H + 2.5, z + L + 0.3]);
@@ -168,8 +169,8 @@ export function compoundTrees(b: number[], place: (x: number, z: number, size: n
 export function genCompound(b: number[]) {
   setSEED(7123);
   const ext = 400;
+  campGround(CX0, CZ0, CX1, CZ1);
   G.quad([-ext, 0, b[3] + ext], [b[2] + ext, 0, b[3] + ext], [b[2] + ext, 0, -ext], [-ext, 0, -ext], [0, 1, 0], [1, 1, 1], [K.DIRT, 0, 0, 0]);
-  G.box(CX0, 0, CZ0, CX1, 0.03, CZ1, [0.11, 0.11, 0.12], [K.WALK, 0, 0, 0]);
   rroad(ROADX - 4, -ext, ROADX + 4, CZ0, ROADX, 0);
   rroad(ROADX - 4, CZ1, ROADX + 4, b[3] + ext, ROADX, 0);
   // fences: north and south with gate gaps, west with a breach
@@ -197,27 +198,27 @@ export function genCompound(b: number[]) {
   G.tag = 'watchtower'; watchtower(66, 56, false, Math.PI * 0.75); watchtower(160, 56, false, -Math.PI * 0.75);
   watchtower(66, 144, true, Math.PI * 0.25); watchtower(160, 144, true, -Math.PI * 0.25); G.tag = 'compound';
   // HQ with veranda (target)
-  solid(98, 0, 58, 128, 7, 70, [0.16, 0.15, 0.14], [K.BLDG, 0, 0.31, 3]); blockCells(98, 58, 128, 70);
-  solid(104, 7, 60, 122, 9.5, 68, [0.15, 0.14, 0.13], [K.BLDG, 0, 0.62, 3]);
+  solid(98, 0, 58, 128, 7, 70, [0.4, 0.31, 0.2], [K.BLDG, 0, 0.31, 3]); blockCells(98, 58, 128, 70);
+  solid(104, 7, 60, 122, 9.5, 68, [0.4, 0.31, 0.2], [K.BLDG, 0, 0.62, 3]);
   G.box(100, 4.4, 70, 126, 4.65, 76, [0.18, 0.17, 0.16], AB);
   for (const px of [100.3, 106, 113, 120, 125.7]) { G.box(px - 0.12, 0, 75.6, px + 0.12, 4.4, 75.9, DARK, AB); blockCells(px - 0.2, 75.5, px + 0.2, 76); }
   for (const px of [104, 113, 122]) { const bulb=G.bulb(px - 0.3, 4.25, 72.6, px + 0.3, 4.4, 73.4, [1, 0.8, 0.5], [K.LAMP, 2.4, 0, 0]); addLight(px, 2.8, 73, 7.5, [1.3, 0.95, 0.55], 'flood',bulb); }
   G.box(108, 0.6, 69.9, 118, 2.6, 70.05, [0.3, 1, 0.85], [K.NEON, 0.7, 0.8, 1]);
   // barracks
-  solid(70, 0, 80, 92, 4.5, 90, [0.17, 0.16, 0.13], [K.BLDG, 0, 0.13, 0]); blockCells(70, 80, 92, 90);
-  solid(134, 0, 80, 156, 4.5, 90, [0.17, 0.16, 0.13], [K.BLDG, 0, 0.47, 0]); blockCells(134, 80, 156, 90);
-  solid(76, 0, 108, 96, 4, 118, [0.15, 0.15, 0.14], [K.BLDG, 0, 0.71, 0]); blockCells(76, 108, 96, 118);
+  solid(70, 0, 80, 92, 4.5, 90, [0.34, 0.35, 0.2], [K.BLDG, 0, 0.13, 0]); blockCells(70, 80, 92, 90);
+  solid(134, 0, 80, 156, 4.5, 90, [0.27, 0.32, 0.38], [K.BLDG, 0, 0.47, 0]); blockCells(134, 80, 156, 90);
+  solid(76, 0, 108, 96, 4, 118, [0.36, 0.36, 0.3], [K.BLDG, 0, 0.71, 0]); blockCells(76, 108, 96, 118);
   // motor pool shed
   // Skylight over the vehicle bay keeps the jeep visible from above.
   for (const [x0,z0,x1,z1] of [[136,56,141,72],[153,56,158,72],[141,56,153,58],[141,71,153,72]])
-    G.box(x0,4,z0,x1,4.3,z1,[.105,.15,.19],AB);
+    G.box(x0,4,z0,x1,4.3,z1,[.58,.36,.08],AB);
   for (const [px, pz] of [[136.3, 56.3], [157.7, 56.3], [136.3, 71.7], [157.7, 71.7], [147, 56.3], [147, 71.7]]) { G.box(px - 0.15, 0, pz - 0.15, px + 0.15, 4.0, pz + 0.15, DARK, AB); blockCells(px - 0.2, pz - 0.2, px + 0.2, pz + 0.2); }
   const garageLamp=G.bulb(146, 3.7, 71, 148, 3.95, 71.8, [1, 0.8, 0.5], [K.LAMP, 2.2, 0, 0]); addLight(147, 3.4, 64, 10, [1.2, 0.9, 0.55], 'flood',garageLamp);
   // Supply crate outside the shed
   WORLD.cover.push({x0:155,z0:73.6,x1:157.4,z1:75.4,top:1.15});
   G.box(155, 0, 73.6, 157.4, 1.1, 75.4, [0.22, 0.25, 0.14], AB); G.box(155.2, 1.1, 73.8, 157.2, 1.15, 75.2, [1, 0.62, 0.18], [K.NEON, 0.6, 0.2, 0]); blockCells(155, 73.6, 157.4, 75.4, true);
   // generator and radio mast
-  solid(70, 0, 58, 77, 3, 64, [0.18, 0.18, 0.17], [K.BLDG, 0, 0.9, 3]); blockCells(70, 58, 77, 64);
+  solid(70, 0, 58, 77, 3, 64, [0.36, 0.34, 0.2], [K.BLDG, 0, 0.9, 3]); G.box(69.8, 3, 57.8, 77.2, 3.16, 64.2, [0.62, 0.4, 0.07], AB); blockCells(70, 58, 77, 64);
   G.box(72, 3, 60, 73, 4.6, 61, DARK, AB); WORLD.vents.push([72.5, 60.5]);
   const generatorLamp = G.bulb(77, 1.6, 60.2, 77.05, 2.2, 61.4, [1, 0.62, 0.18], [K.NEON, 1.6, 0.21, 0]);
   G.box(87.6, 0, 63.6, 88.4, 20, 64.4, [0.25, 0.24, 0.24], AB); blockCells(87.6, 63.6, 88.4, 64.4);
@@ -225,7 +226,7 @@ export function genCompound(b: number[]) {
   G.box(87.7, 20, 63.7, 88.3, 20.4, 64.3, [1, 0.1, 0.08], [K.NEON, 3, 0.6, 0]);
   WORLD.edges.push([87.6, 0, 63.6, 88.4, 20, 64.4]);
   // containers and cover
-  const CC = [[0.32, 0.12, 0.08], [0.12, 0.22, 0.24], [0.26, 0.26, 0.24], [0.3, 0.24, 0.1], [0.1, 0.16, 0.1]];
+  const CC = [[0.6, 0.13, 0.06], [0.07, 0.4, 0.42], [0.46, 0.43, 0.34], [0.66, 0.4, 0.06], [0.16, 0.36, 0.12]];
   for (const [x, z, w, d] of [[124, 100, 6, 2.4], [124, 103, 6, 2.4], [100, 128, 2.4, 6], [134, 124, 6, 2.4], [140, 124, 6, 2.4], [84, 136, 6, 2.4], [150, 108, 2.4, 6], [104, 98, 2.4, 6]]) container(x, z, w, d, pick(CC));
   // floodlights
   for (const [x, z] of [[100, 140], [126, 140], [113, 94], [82, 100], [146, 100], [100, 52.5], [126, 52.5]]) floodPole(x, z, 7, [1, 0.72, 0.38]);

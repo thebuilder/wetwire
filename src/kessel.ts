@@ -1,6 +1,6 @@
 import { K } from './core';
 import { G, AB, WORLD, blockCells } from './world_head';
-import { addLight, solid } from './city_fns';
+import { addLight, DIGITS, solid } from './city_fns';
 
 const iron = [.055,.08,.115], zinc = [.24,.32,.38], rust = [.53,.205,.048];
 const sodium = [1,.315,.044], blue = [.048,.55,.88], red = [1,.022,.036];
@@ -143,19 +143,20 @@ export function onForestTrack(x:number,z:number) {
   });
 }
 
-function footpath() {
+/** Trodden earth along a line of points, fading into the grass on both sides. */
+function wornPath(points:number[][],y:number) {
   // Share each pair of verge vertices across the bend. The dirt shader
   // interpolates their signed distances to fade the mud back into the grass.
   let previous:number[][];
-  for (let i=0;i<trail.length-1;i++) {
-    const [x,z]=trail[i], [u,v]=trail[i+1];
+  for (let i=0;i<points.length-1;i++) {
+    const [x,z]=points[i], [u,v]=points[i+1];
     const d=Math.hypot(u-x,v-z), steps=Math.ceil(d);
     for (let j=i ? 1 : 0;j<=steps;j++) {
       const t=j/steps, phase=i*7+t*d;
       const bend=.42*Math.sin(Math.PI*t)*Math.sin(phase*.53);
       const verge=[-1,1].map(side=>{
         const offset=bend+side*(1.32+.21*Math.cos(phase*.82+side));
-        return [x+t*(u-x)+offset*(v-z)/d,.012,z+t*(v-z)-offset*(u-x)/d];
+        return [x+t*(u-x)+offset*(v-z)/d,y,z+t*(v-z)-offset*(u-x)/d];
       });
       if (previous) {
         for (const [pair,k] of [[previous,1],[previous,0],[verge,0],[previous,1],[verge,0],[verge,1]] as const) {
@@ -171,7 +172,7 @@ function footpath() {
 }
 
 function woodland() {
-  footpath();
+  wornPath(trail,.012);
   const turf=[.062,.119,.078];
   // Patchy rather than a uniform scatter. No draws from the simulation RNG.
   for (let i=0;i<185;i++) {
@@ -188,6 +189,54 @@ function woodland() {
   }
 }
 
+// Olive for the west barracks, steel blue for the east, teal for the mess. A number on each, read from the south.
+const HUTS=[[70,90,22,4.5,[.27,.36,.1],1],[134,90,22,4.5,[.15,.27,.46],2],[76,118,20,4,[.07,.38,.33],3]] as [number,number,number,number,number[],number][];
+const HARD:[number,number,number,number,number[]][]=[
+  [107,92.5,119.2,150,[.1,.11,.13]], [107,50,131,58,[.1,.11,.13]],      // the road through, and the lane to the vehicle bay
+  [95,58,131,77,[.33,.17,.11]], [95,77,131,92.5,[.34,.33,.28]],         // brick round HQ, and the parade square
+  [131,50.4,162,78,[.17,.13,.11]],                                      // oil under the vehicles
+  [131,78,159,93,[.31,.24,.15]], [119.2,93,159,131,[.25,.16,.11]],      // sand by the east barracks, rust in the supply yard
+  [66,54,95,78,[.2,.26,.27]], [68,78,95,92.5,[.31,.24,.15]],            // the generator yard and the west barracks
+  [74,106.5,98,120,[.31,.24,.15]], [98,92.5,107,149.6,[.22,.2,.17]]];   // the mess, and the hard shoulder
+
+// A flat rectangle of ground, seen only from above.
+const flat=(x0:number,z0:number,x1:number,z1:number,y:number,col:number[],aux:number[])=>
+  G.quad([x0,y,z1],[x1,y,z1],[x1,y,z0],[x0,y,z0],[0,1,0],col,aux);
+
+/** The ground inside the fence: a lawn, the paved yards on it, and the ways the guards have worn between them.
+    Top layers come first and nothing lies under the paving but the lawn, so hidden ground isn't lit for nothing. */
+export function campGround(x0:number,z0:number,x1:number,z1:number) {
+  wornPath([[60,97.5],[66,97],[72,96],[86,95.4],[98,96]],.022);
+  wornPath([[72,96],[71.4,101],[72,105],[74.5,107]],.022);
+  wornPath([[72,105],[86,105.4],[98,105]],.024);
+  wornPath([[84,120],[82,128],[78,134],[68,142]],.022);
+  wornPath([[140,131],[146,137],[158,142]],.022);
+  for (const [a,b,c,d,col] of HARD) {
+    flat(a+.35,b+.35,c-.35,d-.35,.03,col,[K.WALK,0,0,0]);
+    const kerb=col.map(v=>v*1.45);
+    for (const [e,f,g,h] of [[a,b,c,b+.35],[a,d-.35,c,d],[a,b+.35,a+.35,d-.35],[c-.35,b+.35,c,d-.35]]) flat(e,f,g,h,.03,kerb,[K.WALK,0,0,0]);
+  }
+  // The parade square is marked out in ochre, with the unit's slashes in the middle.
+  const ochre=[.72,.42,.08];
+  for (const [a,b,c,d] of [[97,79,129,79.3],[97,90.6,129,90.9],[97,79,97.3,90.9],[128.7,79,129,90.9]]) G.box(a,.031,b,c,.034,d,ochre,AB);
+  for (const i of [-1,0,1]) { const l=112+i*3; G.quad([l-1.6,.035,87.6],[l+.2,.035,87.6],[l+2.6,.035,82.2],[l+.8,.035,82.2],[0,1,0],ochre,AB); }
+  flat(x0,z0,x1,z1,.012,[1,1,1],[K.DIRT,0,0,1]);
+}
+
+/** A flat sheet roof with seams, lit panels and its number. */
+function hutRoof(x0:number,z0:number,x1:number,z1:number,h:number,col:number[],n:number) {
+  const pale=col.map(v=>v*.6+.26);
+  G.box(x0-.18,h,z0-.14,x1+.18,h+.25,z1+.15,col,AB);
+  for (let u=x0+1;u<x1;u+=2) G.box(u,h+.25,z0,u+.08,h+.33,z1,col.map(v=>v*.45),AB);
+  for (const u of [x0-.18,x1-.6]) G.box(u,h+.25,z0-.14,u+.78,h+.34,z1+.15,pale,AB);
+  for (let i=0;i<15;i++) if (DIGITS[n][i]==='1') {
+    const x=x0+2.2+i%3*1.15, z=z0+2+Math.floor(i/3)*1.15;
+    G.box(x,h+.25,z,x+1.15,h+.35,z+1.15,[.78,.75,.64],AB);
+  }
+  for (let u=x0+9.2,i=0;u+1.6<x1-1;u+=4,i++) G.box(u,h+.25,z0+2,u+1.6,h+.42,z0+4.4,[1,.6,.26],lit(i%2 ? .5 : .16));
+  for (let u=x0+9.2;u+1.4<x1-1;u+=6) G.box(u,h+.25,z1-3,u+1.4,h+.95,z1-1.7,[.34,.36,.38],AB);
+}
+
 export function checkpointDetails() {
   woodland();
   gantry(50); gantry(150); approach(); guardhouse(); radioApproach();
@@ -202,9 +251,8 @@ export function checkpointDetails() {
   G.box(120.4,.9,152.3,121.6,2,153,iron,AB);
   G.box(120.55,1.27,153,121.45,1.85,153.06,blue,lit(1.05));
   G.box(120.3,2,152.23,121.7,2.12,153.2,zinc,AB);
-  for (const [x,z,width,h] of [[70,90,22,4.5],[134,90,22,4.5],[76,118,20,4]]) {
-    G.box(x-.18,h,z-10.14,x+width+.18,h+.25,z+.15,zinc,AB);
-    for(let u=x+1;u<x+width;u+=2) G.box(u,h+.25,z-10,u+.08,h+.33,z,iron,AB);
+  for (const [x,z,width,h,col,n] of HUTS) {
+    hutRoof(x,z-10,x+width,z,h,col,n);
     G.box(x+1.5,0,z,x+4.4,3.15,z+.1,iron,AB);
     G.box(x+1.4,3.2,z,x+4.5,3.33,z+.3,blue,lit(1.14));
     addLight(x+3,2.9,z+.85,12,[.035,.85,1.8],'flood');
@@ -214,7 +262,14 @@ export function checkpointDetails() {
   unitMark(120,4.97,70.16,1.56);
   G.box(99.9,4.42,76,126.1,4.95,76.1,iron,AB);
   G.box(100,4.65,76.1,126,4.75,76.2,sodium,lit(.72));
-  for (let x=100;x<128;x+=4) G.box(x,7,59,x+.14,7.17,69,zinc,AB);
+  // The colonel's roof is red, with the slashes big enough to read from the air.
+  for (const [a,b,c,d,y] of [[98,58,128,70,7],[104,60,122,68,9.5]]) {
+    G.box(a+.3,y,b+.3,c-.3,y+.06,d-.3,[.42,.1,.055],AB);
+    for (const [e,f,g,k] of [[a,b,c,b+.3],[a,d-.3,c,d],[a,b,a+.3,d],[c-.3,b,c,d]]) G.box(e,y,f,g,y+.45,k,[.4,.33,.24],AB);
+  }
+  for (const i of [-1,0,1]) { const l=112+i*3.2; G.quad([l-1.6,9.58,66.8],[l+.3,9.58,66.8],[l+2.7,9.58,61.2],[l+.8,9.58,61.2],[0,1,0],[.89,.5,.12],AB); }
+  G.box(100,4.65,70.2,126,4.72,75.9,[.4,.12,.06],AB);
+  for (let x=101;x<126;x+=2) G.box(x,4.72,70.2,x+.1,4.77,75.9,[.2,.05,.03],AB);
   for (const x of [136.3,141,153,157.7]) G.box(x-.11,4.3,56,x+.11,4.52,72,zinc,AB);
   for (const x of [136.3,147,157.7]) {
     G.box(x-.16,.9,71.5,x+.16,2.1,71.9,rust,AB);

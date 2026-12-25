@@ -83,7 +83,8 @@ and sky, draws it in fine colour steps instead of the street palette, which turn
 waist height in front of an agent. Downtown, the Warrens, the campus and the airfield use it too, with a set
 of colours per area (`QUARTERS` in `levels2.ts`, `CAMPUS` and `SECTOR` in `city_fns.ts`). `pave` is a level's pavement colour, and `verge` lays
 smooth pavement along slanted streets, over grass or plain kerb. `roofDeck` and `roofTop` dress flat roofs by position, so they leave the level's random stream alone. The docks keep their own storm light and grading (`uDock`)
-instead of `air`; it is so blue that paint there needs strong colours (`SHIPPING` for containers, `YARDS` and `roofSheets` for the sheds).
+instead of `air`; it is so blue that paint there needs strong colours (`SHIPPING` for containers, `YARDS` and `roofSheets` for the sheds). The compound has its own rain light too (`world_load.ts`): `campGround` in
+`kessel.ts` lays its lawn, paved yards (`HARD`) and worn guard paths, and `HUTS` its numbered roofs.
 
 ## Waves and money
 

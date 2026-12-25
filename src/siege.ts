@@ -1,8 +1,8 @@
-import { R } from './core';
+import { R, Rpick, Rr } from './core';
 import { WORLD } from './world_head';
 import { nearestOpen } from './engine';
 import { alertNpc } from './sim';
-import { militia, pickups } from './setup';
+import { militia, mkPerson, pickups } from './setup';
 
 /* Late contracts are fought against numbers. Each kind asks for something different: a crowd for the minigun, a file of riflemen
    for the laser, and a Warden for anything but bullets. */
@@ -42,6 +42,13 @@ export function column(x: number, z: number, to: number[], team: string, opts: a
       // Each file keeps its own lane, so one rocket can't take a whole team.
       deploy(at[0], at[1], nearestOpen(to[0] + dz / d * side * 1.4, to[1] - dx / d * side * 1.4, 3) || to, kind as Kind, opts);
     }
+  }
+}
+/** The people who work here: they run from gunfire, and a mind-jack can use every one of them. */
+export function staff(count: number, stations: number[][], coats: number[][]) {
+  for (let i = 0; i < count; i++) {
+    const [sx, sz] = stations[i % stations.length], [x, z] = nearestOpen(sx + Rr(-2, 2), sz + Rr(-2, 2), 4) || [sx, sz];
+    mkPerson({ x, z, stations, state: 'work', t: Rr(0, 12), speed: Rr(1.1, 1.5), color: Rpick(coats), hp: 40, maxHp: 40, scale: Rr(.93, 1.05), yaw: R() * 6 });
   }
 }
 /** The level's crates refill guns, cells, deck and medikit for whoever walks up to one, a few times over. */

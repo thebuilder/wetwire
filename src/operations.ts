@@ -7,7 +7,7 @@ import { spans } from './sites';
 import { SCRIPTS } from './missions';
 import { MS, agents, blackouts, people, militia, mkCarAt, renderObjs, setObj, setTarget, time, stats } from './setup';
 import { alertNpc, explode, hurt, lure, say } from './sim';
-import { column, deploy, guard, stock } from './siege';
+import { column, deploy, guard, staff, stock } from './siege';
 
 const city={world:'city',spot:'target',max:4};
 MISSIONS.splice(MISSIONS.findIndex(m=>m.id==='warrens'),0,
@@ -130,6 +130,7 @@ SCRIPTS.bridge={
       return lane;
     });
     stock();
+    staff(10,[[30,54],[70,54],[90,62],[16,66],[38,72],[70,72],[98,54]],[[.6,.3,.04],[.5,.45,.04],[.2,.2,.22],[.12,.2,.3]]);
     if(SAVE.ops?.dock) for(const x of [36,72]) militia(x,56,'rifle',{fac:'follower',state:'post',holdPost:true,yaw:Math.PI,postYaw:Math.PI,rim:[.2,1,.74]});
   },
   update(dt){

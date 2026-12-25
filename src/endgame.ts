@@ -9,9 +9,10 @@ import { AISLE, BAYS, FEEDS, GATES, PODS, SHELF } from './meridian';
 import { SCRIPTS } from './missions';
 import { MS, agents, blackouts, makeAgent, militia, mkCarAt, people, renderObjs, setObj, setTarget, time } from './setup';
 import { alertNpc, hurt, kill, lure, say } from './sim';
-import { column, guard, stock } from './siege';
+import { column, guard, staff, stock } from './siege';
 import { begin, control, finish, near, objective, operator, spotted } from './operations';
 
+const CLERKS = [[.34, .3, .25], [.2, .22, .3], [.42, .4, .38], [.16, .17, .2]], COATS = [[.76, .78, .82], [.62, .72, .76], [.3, .34, .4]], LINESMEN = [[.55, .3, .05], [.5, .45, .05], [.2, .22, .26]];
 const live = () => agents.filter((a) => !a.dead);
 const middle = () => { const L = live(); return L.length ? [L.reduce((n, a) => n + a.x, 0) / L.length, L.reduce((n, a) => n + a.z, 0) / L.length] : [0, 0]; };
 /* Once security knows, small teams keep arriving through the side doors furthest from the squad, so clearing the place room by room
@@ -83,6 +84,7 @@ SCRIPTS.archive = {
     guard(53, 28.5, 'heavy', { holdPost: true }); guard(59, 28.5, 'rifle', { holdPost: true }); guard(50, 36, 'medic');
     guard(20, 27, 'trooper'); guard(92, 27, 'breacher');
     stock();
+    staff(12, [[30, 92], [56, 94], [84, 92], [38, 50], [74, 50], [92, 106], [48, 112]], CLERKS);
     MS.delivery = mkCarAt('van', 20, 120, Math.PI, { hp: 270, maxHp: 270, color: [.52, .46, .39] });
     MS.cases = [0, 1, 2].map((i) => ({ prop: WORLD.props['case' + i], carrier: null }));
   },
@@ -163,6 +165,7 @@ SCRIPTS.cryo = {
     guard(84, 16, 'breacher', { thermal: true }); guard(92, 62, 'rifle', { thermal: true }); guard(106, 64, 'trooper', { thermal: true }); guard(98, 38, 'heavy', { thermal: true });
     guard(110, 24, 'trooper', { state: 'patrol', wp: [[110, 24], [86, 28], [112, 38]], wi: 1 });
     MS.operator = guard(130, 40, 'operator', { thermal: true });
+    staff(12, [[30, 34], [52, 60], [66, 62], [70, 14], [90, 34], [108, 56], [104, 28], [126, 34]], COATS);
     guard(125, 52, 'rifle', { thermal: true }); guard(136, 30, 'trooper', { thermal: true }); guard(152, 58, 'heavy', { thermal: true }); guard(136, 60, 'medic', { thermal: true });
     stock();
   },
@@ -246,6 +249,7 @@ SCRIPTS.severance = {
     guard(68, 34, 'trooper'); guard(84, 34, 'breacher'); guard(90, 40, 'hunter'); guard(60, 40, 'trooper', { state: 'patrol', wp: [[60, 40], [94, 40]], wi: 1 });
     guard(68, 84, 'heavy', { holdPost: true }); guard(83, 84, 'rifle', { holdPost: true }); guard(75, 92, 'trooper'); guard(80, 60, 'medic');
     MS.operator = guard(68, 62, 'operator');
+    staff(12, [[17, 79], [31, 79], [62, 112], [88, 112], [68, 29], [82, 29], [119, 79], [133, 79], [56, 72]], LINESMEN);
     stock();
     if (SAVE.ops?.ECHO) for (const c of WORLD.cams) c.off = 999;
     const support = [SAVE.ops?.ECHO && 'Cameras off', SAVE.ops?.KITE && '+30s', SAVE.ops?.MOTH && 'Fast shutdown'].filter(Boolean);
@@ -285,7 +289,11 @@ SCRIPTS.severance = {
     blackouts.push({ x: 75, z: 75, r: 160, t: 999 });
     for (const l of WORLD.lights) if (l.kind !== 'pad') l.off = 999;
     addDyn(75, 4, 75, 90, [3, 4, 6], .9); setShake(1); sfx('explosion', null, null, .7, .4);
-    for (const p of people) if (p.fac === 'corp' && !p.dead) kill(p, null);
+    for (const p of people) {
+      if (p.dead) continue;
+      if (p.fac === 'corp') kill(p, null);
+      else if (p.fac === 'follower' && p.kind === 'civ') Object.assign(p, { fac: 'civ', weapon: null, armed: 0, rim: [0, 0, 0], state: 'flee', fx: 75, fz: 74, t: 6 });
+    }
     objective('Meridian offline');
     finish();
   },

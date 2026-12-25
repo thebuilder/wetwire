@@ -24,6 +24,7 @@ export function jackNeed(p) {
   // A contract to kill can't be walked home. Halden and the courier are worth more alive.
   if (p.kind === 'colonel' || p.kind === 'exec' || p.kind === 'chairman' || (p === target && MS.def?.id !== 'halden')) return Infinity;
   if (p.kind === 'cop') return 2;
+  if (p.warden) return 10;
   if (p.kind === 'corp' || p.kind === 'militia') return 6;
   return 0;
 }
@@ -763,7 +764,8 @@ function updateAgent(a, dt) {
 }
 function persuade(p) {
   if (p.dead) return;
-  p.fac = 'follower'; p.state = 'follow'; p.umb = 0; p.coat = Math.max(p.coat, 1); p.rim = [0.3, 1, 0.85]; p.stun = 0; p.path = null; p.alerted = false;
+  p.fac = 'follower'; p.state = 'follow'; p.crouch = 0; p.umb = 0; p.coat = Math.max(p.coat, 1); p.rim = [0.3, 1, 0.85]; p.stun = 0; p.path = null; p.alerted = false;
+  if (p.kind === 'civ' && !p.sci) p.hp = p.maxHp = 90;   // they no longer feel much
   p.leader = agents.filter((a) => !a.dead)[0] || null; p.slot = Math.floor(R() * 12);
   stats.jacked++; addHeat(1);
   if (p.kind === 'courier') { dropCase(p.x, p.z); say('THE COURIER DROPPED THE CASE', ''); }
@@ -808,8 +810,17 @@ function updateCivLike(p, dt) {
     if (d < 0.25) { p.state = p.cstate || 'walk'; p.seg = p.nseg; p.s = p.ns; p.dir = p.ndir; }
     else { p.x += dx / d * p.speed * dt; p.z += dz / d * p.speed * dt; p.yaw += angDiff(p.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 8); }
     p.walk = 0.8; p.phase += dt * p.speed * 4.0;
-  } else if (p.state === 'flee') {
+  } else if (p.state === 'work') {
+    // Staff walk between stations. After a scare they stay down until it has been quiet for a while.
     p.t -= dt;
+    p.crouch = lerp(p.crouch || 0, p.scared && p.t > 0 ? 1 : 0, Math.min(1, dt * 6));
+    if (p.path?.length) { followPath(p, p.speed, dt); p.walk = .8; p.phase += dt * p.speed * 4; }
+    else {
+      p.walk = 0;
+      if (p.t <= 0) { const [x, z] = Rpick(p.stations); p.scared = false; p.path = findPath(p.x, p.z, x + Rr(-1.5, 1.5), z + Rr(-1.5, 1.5)); p.t = Rr(6, 16); }
+    }
+  } else if (p.state === 'flee') {
+    p.t -= dt; p.crouch = 0;
     let dx = p.x - p.fx, dz = p.z - p.fz; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
     const a = Math.atan2(dx, dz) + Math.sin(time * 2 + p.id) * 0.5;
     moveToward(p, p.x + Math.sin(a) * 3, p.z + Math.cos(a) * 3, 4.3, dt);
@@ -821,6 +832,7 @@ function updateCivLike(p, dt) {
   }
 }
 function startReturn(p) {
+  if (p.stations) { p.state = 'work'; p.path = null; p.scared = true; p.t = Rr(8, 16); return; }
   if (WORLD.kind !== 'city' || !PEDS) { p.state = 'walk'; return; }
   const [seg, s0] = nearestPed(p.x, p.z, true), lp = pedPos(seg, s0);
   p.path = findPath(p.x, p.z, lp[0], lp[1]) || [{ x: lp[0], z: lp[1] }];

@@ -7,7 +7,7 @@ import { WORLD } from './world_head';
 import { camT, findPath, setShake, shake } from './engine';
 import { CAP, GEAR, MISSIONS, MOD_COST, MOD_NEED, MOD_ORDER, SAVE, WEAPONS, freshSave, fullAmmo, recWeight, resDone, setSAVE, store, unlocksOf } from './campaign';
 import { MS, agents, beams, cars, hackJob, heat, heatPeak, missionT, people, pickups, setBeams, setSelected, startMission, state, stats, target, time, turrets } from './setup';
-import { connectedUplinkFor, explode, hackables, orderJack, sayLog, squadCenter, startHack } from './sim';
+import { connectedUplinkFor, explode, hackables, jackBlocked, orderJack, sayLog, squadCenter, startHack } from './sim';
 import { drawScanner, fires } from './chaos';
 import { endMission, fmt, setFastEnd } from './flow';
 import { cmdMove, freeAgent, setHoldFire, toggleCar } from './commands';
@@ -112,6 +112,10 @@ function engage(a: any, r: number) {
   const foes = liveFoes().filter((f) => (f.alerted || f.kind === 'turret') && dist(a, f.x, f.z) < r && hasLOS(a, f));
   if (!foes.length || a.inCar || a.link || a.jackTo) { a.ftarget = null; return false; }
   const ready = (id: string) => !!id && a.slots.includes(id) && (WEAPONS[id].energy != null ? a.cell >= WEAPONS[id].energy : a.ammo[id]?.mag + a.ammo[id]?.res > 0);
+  // With a crowd behind them, whoever has the mind-jack turns the nearest guard instead of shooting.
+  const mark = a.slots.includes('jack') && a.cell >= 30 && nearest(a, foes.filter((f) => f.kind !== 'turret' && !jackBlocked(f) && dist(a, f.x, f.z) < 11));
+  if (mark && (a.jackT > 0 || a.hp > a.maxHp * .35)) { a.cur = a.slots.indexOf('jack'); a.swapT = time + 1; a.ftarget = mark; jacker = a; return true; }
+  if (a === jacker) { a.cur = Math.max(0, a.slots.findIndex((id: string) => id && id !== 'jack')); jacker = null; }
   const boss = foes.find((f) => f.warden), pack = foes.find((f) => dist(a, f.x, f.z) > 7 && foes.filter((q) => dist(q, f.x, f.z) < 3.5).length > 2);
   const clear = (f: any) => agents.every((q) => q.dead || dist(q, f.x, f.z) > 6);
   let T = nearest(a, foes), use = '';
@@ -389,6 +393,8 @@ const getCase:Phase[]=[{do:'move',at:[56,19],within:3},{do:'wait',until:killed,t
 const hunted=(r:number)=>{ const [x,z]=squadCenter(); return people.some((p)=>!p.dead && p.fac==='corp' && p.alerted && !p.searchT && dist(p,x,z)<r); };
 const pod=(x:number,z:number,name:string):Phase[]=>[{do:'push',at:[x,z+6]},{do:'move',at:[x,z+3],within:3},{do:'wait',until:()=>MS.rescued.includes(name) || MS.pods.some((p)=>p.name===name && p.dark),timeout:12},
   {do:'hold',name:'cover '+name,spots:[[x-2,z+6],[x+2,z+6],[x-4,z+9],[x+4,z+9]],until:()=>!hunted(70),timeout:60}];
+// Staff first: seven followers, who arm themselves from whatever the guards drop.
+const crowd=(n=7):Phase[]=>Array.from({length:n},(_,i):Phase=>({do:'jack',name:'staff '+(i+1),target:labCoat,until:()=>missionT>70,timeout:80}));
 const thaw:Phase[]=[{do:'move',at:[59,21],within:3},{do:'wait',until:killed,timeout:10}];
 const vandalRun=(steps:Phase[]):BotPlan=>({immortal:true,phases:[{do:'vandal'},...steps,{do:'extract'}]});
 
@@ -503,6 +509,7 @@ export const BOTPLANS: Record<string, Record<string, BotPlan>> = {
   },
   bridge:{
     win:{phases:[winch,{do:'link',uplink:'QUAY CONTROL'},...dropLoads,{do:'hold',spots:[[50,62],[58,62],[46,62],[62,62]],until:killed},{do:'unlink'},{do:'extract'}],limit:500},
+    crowd:{need:['deck','jack','uzi','uzi','uzi'],expect:['win'],phases:[...crowd(),winch,{do:'hold',spots:[[50,62],[58,62],[46,62],[62,62]],until:killed},{do:'extract'}],limit:500},
     ignore:{phases:[winch,{do:'move',at:[8,76]},defend,{do:'extract'}],expect:['fail','dead']},
     lose:{immortal:true,phases:[{do:'holster'},winch,{do:'move',at:[8,76]},defend,{do:'extract'}]},
     vandal:vandalRun([winch,defend]),
@@ -516,6 +523,8 @@ export const BOTPLANS: Record<string, Record<string, BotPlan>> = {
         const bay=MS.bays.find((q)=>{ const n=people.filter((p)=>!p.dead && p.fac==='corp' && Math.abs(p.x-q.x)<3 && p.z>58 && p.z<84); return q.want && (n.length>=4 || n.some((p)=>p.warden)); });
         if (bay) startHack(bay.node); }; }},
       {do:'hold',name:'hold the vault side',spots:[[53,48],[59,48],[50,46],[62,46]],until:()=>MS.wave>3 && !hunted(40),timeout:170},{do:'unlink'},{do:'push',at:[56,92]},{do:'push',at:[56,119],within:6},{do:'extract'}]},
+    crowd:{need:['deck','jack','eyes1','heart1'],expect:['win'],phases:[...crowd(),{do:'push',at:[56,92]},{do:'push',at:[56,49]},{do:'push',at:[56,24]},...getCase,
+      {do:'hold',name:'hold the vault side',spots:[[53,48],[59,48],[50,46],[62,46]],until:()=>MS.wave>3 && !hunted(40),timeout:150},{do:'push',at:[56,92]},{do:'push',at:[56,119],within:6},{do:'extract'}]},
     ignore:{phases:[...getCase,{do:'extract'}],worse:['lost','wins','asset']},
     lose:{phases:[{do:'holster'},{do:'move',at:[56,57]},{do:'wait',t:120}]},
     vandal:vandalRun(getCase),
@@ -526,6 +535,8 @@ export const BOTPLANS: Record<string, Record<string, BotPlan>> = {
       {do:'hold',spots:[[74,84],[66,66],[84,66],[84,84]],until:killed,timeout:150},{do:'extract'}]},
     /* all three feeds shot, so every team comes at full strength: this one takes heavy weapons */
     loud:{phases:[...cutLoud(0,[28,82]),...cutLoud(1,[70,32]),...cutLoud(2,[122,82]),{do:'push',at:[84,84]},{do:'move',at:[75,82.5],within:1.4,who:[0]},{do:'wait',until:()=>MS.running,timeout:8},
+      {do:'hold',spots:[[74,84],[66,66],[84,66],[84,84]],until:killed,timeout:150},{do:'extract'}]},
+    crowd:{need:['deck','jack'],expect:['win'],phases:[...crowd(),...cutLoud(0,[28,82]),...cutLoud(1,[70,32]),...cutLoud(2,[122,82]),{do:'push',at:[84,84]},{do:'move',at:[75,82.5],within:1.4,who:[0]},{do:'wait',until:()=>MS.running,timeout:8},
       {do:'hold',spots:[[74,84],[66,66],[84,66],[84,84]],until:killed,timeout:150},{do:'extract'}]},
     ignore:{phases:[cutFeed(0),cutFeed(1),cutFeed(2),...shutDown,{do:'extract'}],worse:['lost','time','wins']},
     lose:{immortal:true,phases:[{do:'hack',node:'WEST FEED'},{do:'unlink'},{do:'wait',timeout:150},{do:'extract'}]},
@@ -538,7 +549,7 @@ export const BOTPLANS: Record<string, Record<string, BotPlan>> = {
       {do:'push',at:[122,46]},{do:'push',at:[84,72]},{do:'push',at:[44,46]},{do:'push',at:[24,46]},{do:'extract'}],limit:600},
     ignore:{phases:[...thaw,{do:'extract'}],worse:['lost','wins','rescued']},
     lose:{immortal:true,phases:[{do:'wait',timeout:220},{do:'extract'}]},
-    vandal:vandalRun(thaw),
+    vandal:vandalRun(pod(144,46,'ECHO')),
   },
   warrens: {
     win: { phases: [

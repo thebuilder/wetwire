@@ -427,7 +427,7 @@ void main(){
   if (k > 0.5 && k < 1.5) {
     if (abs(N.y) < 0.5) {
       vec2 f = abs(N.x) > 0.5 ? vec2(vW.z, vW.y) : vec2(vW.x, vW.y);
-      float st = vA.w, sd = vA.z;
+      float st = mod(vA.w, 4.), sd = vA.z;   // 4 and up: the same facades with more people home
       vec2 cs = st < 0.5 ? vec2(1.5,1.7) : st < 1.5 ? vec2(1.0,2.4) : st < 2.5 ? vec2(3.0,1.5) : vec2(2.2,3.2);
       vec2 g = f / cs; vec2 cell = floor(g); vec2 fr = fract(g);
       float faceId = N.x*13.1 + N.z*7.7;
@@ -442,7 +442,7 @@ void main(){
         if (st > 2.5) inW *= step(0.5, h21(cell*0.37 + sd));
         alb *= 1. - step(fr.y, 0.07)*0.35;
         alb = mix(alb, vec3(0.022,0.026,0.04), inW);
-        float lit = step(hh, 0.13 + 0.09*sin(sd*40.));
+        float lit = step(hh, (vA.w > 3.5 ? 0.27 : 0.13) + 0.09*sin(sd*40.));
         float tint = h21(cell + 7.7 + sd);
         vec3 wc = tint < 0.55 ? vec3(1.0,0.7,0.4) : tint < 0.8 ? vec3(0.45,0.8,1.0) : tint < 0.92 ? vec3(1.0,0.4,0.7) : vec3(0.55,1.0,0.5);
         float flick = h21(cell + floor(uTime*3.)) > 0.992 ? 0.25 : 1.0;

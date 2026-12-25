@@ -111,11 +111,48 @@ function sbox(sd, a0, a1, o0, o1, y0, y1, col, aux) {
 }
 const sidePt = (sd, a, o, y) => sd.ax === 'x' ? [sd.c + sd.s * o, y, a] : [a, y, sd.c + sd.s * o];
 
+// Four quarters of Sector 9, told apart by their walls, signs and street lamps: brick old town west of West St, the plum neon strip in the
+// middle, blue glass round the tower, and stained concrete down by Gutter Ln.
+type Quarter = { walls: number[][], signs: number[][], bulb: number[], lamp: number[] };
+const PINK = [1, 0.2, 0.55], CYAN = [0.25, 0.95, 1], AMBER = [1, 0.6, 0.15], RED = [1, 0.18, 0.12], VIOLET = [0.62, 0.3, 1], LIME = [0.5, 1, 0.3], ICE = [0.5, 0.75, 1];
+const SECTOR: Record<string, Quarter> = {
+  old: { walls: [[0.36, 0.16, 0.11], [0.3, 0.17, 0.13], [0.38, 0.23, 0.13], [0.26, 0.15, 0.16]], signs: [AMBER, RED, AMBER, LIME, RED], bulb: [1, 0.7, 0.32], lamp: [1.4, 0.68, 0.24] },
+  neon: { walls: [[0.28, 0.13, 0.3], [0.2, 0.13, 0.34], [0.33, 0.13, 0.24], [0.17, 0.15, 0.3]], signs: [PINK, CYAN, VIOLET, PINK, VIOLET], bulb: [1, 0.5, 0.8], lamp: [1.25, 0.42, 0.85] },
+  glass: { walls: [[0.11, 0.19, 0.34], [0.13, 0.24, 0.36], [0.15, 0.18, 0.31], [0.1, 0.22, 0.31]], signs: [CYAN, ICE, CYAN, PINK], bulb: [0.75, 0.88, 1], lamp: [0.62, 0.84, 1.2] },
+  gutter: { walls: [[0.19, 0.25, 0.22], [0.24, 0.25, 0.21], [0.15, 0.24, 0.24], [0.26, 0.21, 0.18]], signs: [LIME, AMBER, CYAN, RED, LIME], bulb: [0.8, 1, 0.55], lamp: [0.8, 1.05, 0.42] },
+};
+const quarterOf = (x: number, z: number): Quarter | null => DISTRICT !== 'downtown' ? null : x < 62 ? SECTOR.old : z > 150 ? SECTOR.gutter : x > 134 && z > 84 ? SECTOR.glass : SECTOR.neon;
+/** Roofs over Sector 9: plant, water tanks, landing pads on the tall ones, and a lit rim here and there. Picked by position, like roofDeck. */
+function roofTop(x0: number, z0: number, x1: number, z1: number, y: number, base: number[], q: Quarter) {
+  const w = x1 - x0, d = z1 - z0; if (w < 4 || d < 4) return;
+  const n = Math.abs(Math.round(x0 * 31 + z0 * 17 + x1 * 5 + y * 3)), lit = n % 7 < 2 && y > 9, sign = q.signs[n % q.signs.length], cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, metal = [0.34, 0.35, 0.4];
+  G.box(x0 + 0.3, y, z0 + 0.3, x1 - 0.3, y + 0.04, z1 - 0.3, base.map((v) => v * 0.45 + 0.07), AB);
+  for (const [a, b, c, e] of [[x0, z0, x1, z0 + 0.3], [x0, z1 - 0.3, x1, z1], [x0, z0, x0 + 0.3, z1], [x1 - 0.3, z0, x1, z1]]) {
+    G.box(a, y, b, c, y + 0.45, e, base.map((v) => v * 1.2), AB);
+    if (lit) G.box(a, y + 0.45, b, c, y + 0.6, e, sign, [K.NEON, 1.7, 0.3, 0]);
+  }
+  const use = n % 5;
+  if (use === 0 && w > 10 && d > 10) {
+    G.prism(cx, cz, y + 0.04, y + 0.4, 7.6, 7.6, 7.6, 7.6, 12, [0.24, 0.25, 0.3], AB); G.prism(cx, cz, y + 0.4, y + 0.43, 6.6, 6.6, 6.6, 6.6, 12, AMBER.map((v) => v * 0.6), AB); G.prism(cx, cz, y + 0.43, y + 0.46, 5.8, 5.8, 5.8, 5.8, 12, [0.17, 0.18, 0.23], AB);
+    for (const s of [-1, 1]) G.box(cx + s * 1.1 - 0.25, y + 0.46, cz - 1.5, cx + s * 1.1 + 0.25, y + 0.49, cz + 1.5, [0.75, 0.75, 0.8], AB); G.box(cx - 0.9, y + 0.46, cz - 0.25, cx + 0.9, y + 0.49, cz + 0.25, [0.75, 0.75, 0.8], AB);
+  } else if (use < 3) {
+    const along = w > d, a0 = (along ? x0 : z0) + 1.4, a1 = (along ? x1 : z1) - 1.4, m = (along ? z0 : x0) + 2;
+    for (let a = a0; a + 1.7 < a1; a += 2.3) { const X = along ? a : m - 0.8, Z = along ? m - 0.8 : a; G.box(X, y + 0.04, Z, X + 1.7, y + 1, Z + 1.7, metal, AB); G.prism(X + 0.85, Z + 0.85, y + 1, y + 1.06, 1.3, 1.3, 1.3, 1.3, 8, DARK, AB); }
+    G.box(along ? a0 : m + 1.4, y + 0.04, along ? m + 1.4 : a0, along ? a1 : m + 1.8, y + 0.4, along ? m + 1.8 : a1, metal.map((v) => v * 0.7), AB);
+  } else if (use === 3) {
+    const X = x0 + 2.6, Z = z1 - 2.6;
+    for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) G.box(X + i * 0.9 - 0.1, y + 0.04, Z + j * 0.9 - 0.1, X + i * 0.9 + 0.1, y + 1.3, Z + j * 0.9 + 0.1, DARK, AB);
+    G.prism(X, Z, y + 1.3, y + 3.5, 2.8, 2.8, 2.8, 2.8, 9, [0.38, 0.23, 0.14], AB); G.prism(X, Z, y + 3.5, y + 4.2, 3, 3, 0.2, 0.2, 9, [0.24, 0.16, 0.13], AB);
+  } else for (let a = x0 + 2; a + 1.4 < x1 - 1; a += 4) {
+    G.box(a - 0.15, y + 0.04, cz - 0.85, a + 1.55, y + 0.4, cz + 0.85, DARK, AB); G.box(a, y + 0.4, cz - 0.7, a + 1.4, y + 0.46, cz + 0.7, (n + Math.round(a)) % 3 ? [1, 0.72, 0.42] : [0.5, 0.75, 1], [K.LAMP, 0.45, 0, 0]);
+  }
+}
 export function genBuilding(x0, z0, x1, z1, bx0, bz0, bx1, bz1, outer, hOver) {
+  const q = quarterOf((x0 + x1) / 2, (z0 + z1) / 2), signs = q ? q.signs : NEONS;
   let h = hOver || (outer ? rr(12, 34) : (rng() < 0.45 ? rr(5, 9) : rng() < 0.85 ? rr(10, 16) : rr(18, 28)));
   h = Math.round(h);
-  const br = rr(0.8, 1.2), base = pick(DISTRICT === 'campus' ? campusCols((x0 + x1) / 2, (z0 + z1) / 2) : BCOLS).map((v) => v * br);
-  const style = ri(0, 3), sd = rng();
+  const br = rr(0.8, 1.2), base = pick(DISTRICT === 'campus' ? campusCols((x0 + x1) / 2, (z0 + z1) / 2) : q ? q.walls : BCOLS).map((v) => v * br);
+  const style = ri(0, 3) + (q ? 4 : 0), sd = rng();
   let h1 = (h > 16 && rng() < 0.6) ? Math.max(8, Math.round(h * rr(0.5, 0.72))) : h;
   solid(x0, 0, z0, x1, h1, z1, base, [K.BLDG, 0, sd, style]);
   if (!outer) blockCells(x0, z0, x1, z1);
@@ -125,7 +162,7 @@ export function genBuilding(x0, z0, x1, z1, bx0, bz0, bx1, bz1, outer, hOver) {
     if (ux1 - ux0 > 3 && uz1 - uz0 > 3) { solid(ux0, h1, uz0, ux1, h, uz1, base.map((v) => v * 0.92), [K.BLDG, 0, (sd + 0.37) % 1, style]); roofs.push([ux0, uz0, ux1, uz1, h]); }
   }
   for (const [rx0, rz0, rx1, rz1, ry] of roofs) {
-    if (DISTRICT === 'campus' || DISTRICT === 'airfield') roofDeck(rx0, rz0, rx1, rz1, ry, base);
+    if (DISTRICT === 'campus' || DISTRICT === 'airfield') roofDeck(rx0, rz0, rx1, rz1, ry, base); else if (q) roofTop(rx0, rz0, rx1, rz1, ry, base, q);
     const n = ri(1, 3);
     for (let i = 0; i < n; i++) {
       const w = rr(0.8, 1.8), d = rr(0.8, 1.8), hh = rr(0.5, 1.3);
@@ -149,13 +186,13 @@ export function genBuilding(x0, z0, x1, z1, bx0, bz0, bx1, bz1, outer, hOver) {
   for (const s of sides) {
     const len = s.a1 - s.a0;
     if (rng() < 0.45 && len > 5) {
-      const a = rr(s.a0 + 0.5, s.a1 - 4.5), l = Math.min(rr(3, 6), s.a1 - 0.5 - a), nc = pick(NEONS);
+      const a = rr(s.a0 + 0.5, s.a1 - 4.5), l = Math.min(rr(3, 6), s.a1 - 0.5 - a), nc = pick(signs);
       sbox(s, a, a + l, 0, 1.5, 2.7, 2.85, [0.07, 0.07, 0.09], AB);
       sbox(s, a, a + l, 1.42, 1.56, 2.55, 2.85, nc, [K.NEON, 1.8, rng(), 0]);
       const p = sidePt(s, a + l / 2, 1.9, 2.3); addLight(p[0], p[1], p[2], 6.5, nc.map((v) => v * 1.25), 'neon');
     }
     if (rng() < 0.62 && len > 3 && h1 > 6) {
-      const nc = pick(NEONS), seed = rng();
+      const nc = pick(signs), seed = rng();
       if (rng() < 0.55) {
         const a = rr(s.a0 + 0.8, s.a1 - 0.8), y0 = rr(3.2, 4.6), sl = Math.min(rr(3, 8), h1 - y0 - 0.5);
         if (sl > 1.5) {
@@ -203,7 +240,7 @@ export function genPlaza(x0, z0, x1, z1) {
 }
 export function genCorp(x0, z0, x1, z1) {
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2 - 2; WORLD.corpC = [cx, cz];
-  let y = 0; const col = DISTRICT === 'campus' ? [0.16, 0.2, 0.24] : [0.09, 0.1, 0.13];
+  let y = 0; const col = DISTRICT === 'campus' ? [0.16, 0.2, 0.24] : DISTRICT === 'docks' ? [0.09, 0.1, 0.13] : [0.1, 0.16, 0.3];
   const tiers = DISTRICT === 'docks' ? [[6.5, 11], [5.2, 19]] : DISTRICT === 'campus' ? [[6.5, 18], [5.2, 32], [4.2, 44]] : [[6.5, 30], [5.2, 52], [4.2, 72]];
   for (const [hw, top] of tiers) { solid(cx - hw, y, cz - hw, cx + hw, top, cz + hw, col, [K.BLDG, 0, 0.77, 2]); y = top; }
   blockCells(cx - 6.5, cz - 6.5, cx + 6.5, cz + 6.5);
@@ -229,7 +266,7 @@ export function genCorp(x0, z0, x1, z1) {
 export function genMarket(x0, z0) {
   for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
     if (i === 1 && j === 1) continue;
-    const sx = x0 + 4 + i * 7, sz = z0 + 4 + j * 7, nc = pick(NEONS);
+    const sx = x0 + 4 + i * 7, sz = z0 + 4 + j * 7, nc = pick(quarterOf(x0, z0)?.signs || NEONS);
     G.box(sx + 0.6, 0.15, sz + 0.6, sx + 3.4, 1.1, sz + 3.4, [0.2, 0.16, 0.12], AB);
     for (const [px, pz] of [[0, 0], [4, 0], [0, 4], [4, 4]]) G.box(sx + px - 0.06, 0.15, sz + pz - 0.06, sx + px + 0.06, 2.4, sz + pz + 0.06, DARK, AB);
     G.box(sx - 0.2, 2.4, sz - 0.2, sx + 4.2, 2.55, sz + 4.2, nc.map((v) => v * 0.3 + 0.04), [K.NEON, 0.3, rng(), 0]);
@@ -299,10 +336,10 @@ export function pole(x, z, dx, dz) {
   G.box(x - 0.09, 0.15, z - 0.09, x + 0.09, 5.6, z + 0.09, DARK, AB);
   const ax = x + dx * 1.3, az = z + dz * 1.3;
   G.box(Math.min(x, ax) - 0.06, 5.5, Math.min(z, az) - 0.06, Math.max(x, ax) + 0.06, 5.62, Math.max(z, az) + 0.06, DARK, AB);
-  const docks = DISTRICT === 'docks';
+  const docks = DISTRICT === 'docks', q = quarterOf(x, z);
   const neon = x>177 || z>180 ? [.012,.54,1] : x>90 ? [1,.025,.21] : [.42,.08,1];
-  const bulb=G.bulb(ax - 0.22, 5.3, az - 0.22, ax + 0.22, 5.5, az + 0.22, docks ? neon : [1, 0.72, 0.38], [K.LAMP, 3.2, 0, 0]);
-  addLight(ax, 5.0, az, docks ? 17 : 12.5, docks ? neon.map(v=>v*3.2) : [1.3, 0.64, 0.27], 'street',bulb);
+  const bulb=G.bulb(ax - 0.22, 5.3, az - 0.22, ax + 0.22, 5.5, az + 0.22, docks ? neon : q ? q.bulb : [1, 0.72, 0.38], [K.LAMP, 3.2, 0, 0]);
+  addLight(ax, 5.0, az, docks ? 17 : 12.5, docks ? neon.map(v=>v*3.2) : q ? q.lamp : [1.3, 0.64, 0.27], 'street',bulb);
   blockCells(x - 0.2, z - 0.2, x + 0.2, z + 0.2, true);
 }
 

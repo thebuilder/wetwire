@@ -220,10 +220,10 @@ export function roadCorners(e, y: number, half = e.w / 2) {
   const [a,d] = end(0), [b,c] = end(1);
   return [a,b,c,d];
 }
-// Pavement laid by the cell has teeth along a curved street. Here the curve gets one smooth strip each side, over grass.
-// Returns the cells that turn to grass; the walk grid never hears of it.
+const bent = (e) => e.kind === 'street' && Math.abs(Math.sin(e.th * 2)) > 0.02;
+/** The cells that turn to grass because kerbs() paves over them. The walk grid never hears of it. */
 function verges(L) {
-  const grass = new Uint8Array(RW * RH), bent = (e) => e.kind === 'street' && Math.abs(Math.sin(e.th * 2)) > 0.02;
+  const grass = new Uint8Array(RW * RH);
   for (let i = 0; i < grass.length; i++) {
     if (CTX[i] === C_LOT || CTX[i] === C_ZONE) grass[i] = 1; if (CTX[i] !== C_WALK) continue;
     const x = i % RW - LE + 0.5, z = Math.floor(i / RW) - LE + 0.5; let best = 1e9, near = null, at = 0;
@@ -234,15 +234,31 @@ function verges(L) {
     }
     if (near && bent(near) && (at > near.trim[0] || RN.nodes[near.a].deg === 2) && (at < near.len - near.trim[1] || RN.nodes[near.b].deg === 2)) grass[i] = 1;
   }
+  return grass;
+}
+/** Slide a corner of a kerb strip on towards its junction, until it meets the street that crosses there. */
+function reach(e, p: number[], end: 0 | 1) {
+  const node = RN.nodes[end ? e.b : e.a]; if (node.deg === 2) return;
+  const s = end ? 1 : -1, dx = Math.cos(e.th) * s * 0.2, dz = Math.sin(e.th) * s * 0.2;
+  const asphalt = (x: number, z: number) => node.edges.some((o) => {
+    if (o === e || o.kind !== 'street' || Math.abs(Math.sin(o.th - e.th)) < 0.05) return false;
+    const A = RN.nodes[o.a], c = Math.cos(o.th), n = Math.sin(o.th), t = (x - A.x) * c + (z - A.z) * n;
+    return t > -o.w && t < o.len + o.w && Math.abs((z - A.z) * c - (x - A.x) * n) < o.w / 2 + 0.1;
+  });
+  for (let g = 0; g < e.trim[end] && !asphalt(p[0] + dx, p[2] + dz); g += 0.2) { p[0] += dx; p[2] += dz; }
+}
+/** Pavement laid by the cell has teeth along a slanted street, so those get one smooth strip each side. */
+function kerbs(L) {
   const pave = L.pave || [0.12, 0.12, 0.14], aux = [K.WALK, 0, 0, 0], up = [0, 1, 0];
   for (const e of RN.edges) {
     if (!bent(e) || e.len - e.trim[1] <= e.trim[0]) continue;
-    const [a, b, c, d] = roadCorners(e, 0.18, e.w / 2 - 0.5), [A, B, C, D] = roadCorners(e, 0.18, e.w / 2 + 3.3), low = (p: number[]) => [p[0], 0, p[2]], mid = [(a[0] + c[0]) / 2, 0.1, (a[2] + c[2]) / 2];
+    const inner = roadCorners(e, 0.18, e.w / 2 - 0.5), outer = roadCorners(e, 0.18, e.w / 2 + 3.3);
+    for (const q of [inner, outer]) q.forEach((p, i) => reach(e, p, i === 1 || i === 2 ? 1 : 0));
+    const [a, b, c, d] = inner, [A, B, C, D] = outer, low = (p: number[]) => [p[0], 0, p[2]], mid = [(a[0] + c[0]) / 2, 0.1, (a[2] + c[2]) / 2];
     G.quad(A, B, b, a, up, pave, aux); G.quad(d, c, C, D, up, pave, aux);
     // the kerb faces the street, so its hidden side is under the pavement
     for (const [p, q] of [[a, b], [d, c]]) G.poly([p, q, low(q), low(p)], pave.map((v) => v * 1.3), AB, [p[0] + q[0] - mid[0], 0.1, p[2] + q[2] - mid[2]]);
   }
-  return grass;
 }
 function drawRoads(L) {
   const PA = [K.RROAD, 0, 0, -1], a0 = -LE, ax = RW - LE, az = RH - LE, F = 500;
@@ -264,7 +280,7 @@ function drawRoads(L) {
   }
   // walkable ground: sidewalks, lots and zones as merged boxes
   // A site lays its own floor, and pavement on top of it would hide it.
-  const grass = L.verge ? verges(L) : null;
+  const grass = L.verge === 'grass' ? verges(L) : null; if (L.verge) kerbs(L);
   if (grass) coverRects((i) => grass[i] === 1, 40, 40, (x0, z0, x1, z1) => G.box(x0, 0, z0, x1, 0.15, z1, [1, 1, 1], [K.DIRT, 0, 0, 1]));
   coverRects((i) => !grass?.[i] && (CTX[i] === C_WALK || CTX[i] === C_LOT || CTX[i] === C_ZONE && !L.ownFloor), 40, 40, (x0, z0, x1, z1) => G.box(x0, 0, z0, x1, 0.15, z1, L.pave || [0.12, 0.12, 0.14], [K.WALK, 0, 0, 0]));
   // street lamps along roads, alternating sides
@@ -318,7 +334,7 @@ export function buildLevel(L) {
     const any = (f, n) => { for (let k = 0; k < n; k++) if (f(k + 0.5)) return true; return false; };
     return { w: any((k) => hit(x0 - 0.5, z0 + k), z1 - z0), e: any((k) => hit(x1 + 0.5, z0 + k), z1 - z0), n: any((k) => hit(x0 + k, z0 - 0.5), x1 - x0), s: any((k) => hit(x0 + k, z1 + 0.5), x1 - x0) };
   };
-  for (const zn of L.zones || []) { const r = zn.rect, f = ZONES[zn.type]; zn.open = Object.assign(openOf(r[0], r[1], r[2], r[3]), zn.open || {}); if (f) gen('zone', zn.type + ' ' + r, r, () => { if (L.verge) G.box(r[0], 0.1, r[1], r[2], 0.156, r[3], L.pave, [K.WALK, 0, 0, 0]); f(r[0], r[1], r[2], r[3], zn); }, undefined, zn.type); }
+  for (const zn of L.zones || []) { const r = zn.rect, f = ZONES[zn.type]; zn.open = Object.assign(openOf(r[0], r[1], r[2], r[3]), zn.open || {}); if (f) gen('zone', zn.type + ' ' + r, r, () => { if (L.verge === 'grass') G.box(r[0], 0.1, r[1], r[2], 0.156, r[3], L.pave, [K.WALK, 0, 0, 0]); f(r[0], r[1], r[2], r[3], zn); }, undefined, zn.type); }
   const fill = FILLERS[L.fill] || FILLERS.downtown, b = L.bounds;
   const core = L.core || [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
   let chunk: number[];

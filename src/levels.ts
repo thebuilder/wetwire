@@ -395,6 +395,7 @@ defineLevel('compound', { kind: 'compound', name: 'Kessel outskirts', bounds: [0
 
 defineLevel('downtown', {
   kind: 'city', name: 'Sector 9', style: 'downtown', fill: 'downtown', seed: 41017, bounds: [0, 0, 226, 226], lotMax: 20, core: [120, 100],
+  verge: 'kerb', pave: [0.17, 0.15, 0.22], air: { fog: [0.026, 0.01, 0.05], fogDen: 0.01, sky: [0.085, 0.07, 0.16], key: [0.14, 0.11, 0.24], wet: 0.8 },
   roads: [
     { name: 'The Spine', pts: [[62, 62], [196, 196]], w: 14 },
     { name: 'North Blvd', pts: [[-60, 36], [286, 36]], w: 12 },
@@ -460,7 +461,7 @@ defineLevel('docks', {
 
 defineLevel('campus', {
   kind: 'city', name: 'Meridian research campus', style: 'campus', fill: 'campus', seed: 63389, bounds: [0, 0, 226, 226], lotMax: 22, core: [113, 118], lampGap: 22,
-  verge: true, pave: [0.27, 0.26, 0.24], air: { fog: [0.012, 0.022, 0.034], fogDen: 0.009, sky: [0.105, 0.125, 0.16], key: [0.18, 0.19, 0.23] },
+  verge: 'grass', pave: [0.27, 0.26, 0.24], air: { fog: [0.012, 0.022, 0.034], fogDen: 0.009, sky: [0.105, 0.125, 0.16], key: [0.18, 0.19, 0.23] },
   roads: [
     { name: 'Ring Rd', pts: ring(113, 118, 72, 24), w: 10 },
     { name: 'Founders Ave', pts: [[113, -60], [113, 46]], w: 10 },

@@ -378,7 +378,8 @@ export function audioInit() {
   AU.master = AU.ctx.createGain(); AU.master.gain.value = AU.on ? AU.volume : 0; AU.master.connect(AU.ctx.destination);
   AU.music = AU.ctx.createGain(); AU.music.gain.value = 0.5;
   wireFilter = AU.ctx.createBiquadFilter(); wireFilter.type = 'lowpass'; wireFilter.frequency.value = 20000;
-  AU.music.connect(wireFilter); wireFilter.connect(AU.master);
+  planFilter = AU.ctx.createBiquadFilter(); planFilter.type = 'lowpass'; planFilter.frequency.value = 20000;
+  AU.music.connect(planFilter); planFilter.connect(wireFilter); wireFilter.connect(AU.master);
   AU.sfx = AU.ctx.createGain(); AU.sfx.gain.value = 0.75;
   const lim = AU.ctx.createDynamicsCompressor(); lim.threshold.value = -10; lim.ratio.value = 8; lim.attack.value = 0.002; lim.release.value = 0.12;   // a firefight stacks shots
   AU.sfx.connect(lim); lim.connect(AU.master);
@@ -386,18 +387,9 @@ export function audioInit() {
   Promise.all(names.map((n) => fetch('audio/' + n + '.ogg').then((r) => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); })
     .then((ab) => AU.ctx.decodeAudioData(ab)).then((b) => {
       AU.buf[n] = b;
-      if (n === 'tactical') {
-        const loop = AU.ctx.createBufferSource();
-        loop.buffer = b; loop.loop = true;
-        AU.tactical = AU.ctx.createGain();
-        AU.tactical.gain.value = 0;
-        loop.connect(AU.tactical); AU.tactical.connect(wireFilter);
-        loop.start();
-        if (planning) tacticalAudio(true);
-      }
       if (AU.pending === n) { AU.cur = null; playMusic(n); }
     }).catch(() => {})))
-    .then(() => { AU.loaded = true; });
+    .then(() => { AU.loaded = true; if (planning) tacticalAudio(true); });   // sound switched on during a pause
 }
 export function setSound(on) {
   AU.on = on;
@@ -496,14 +488,24 @@ export function labSync() {
   $('#vZoom').textContent = +fieldPPU.toFixed(1) + ' px/m';
 }
 
-// Crossfade the music buses without restarting the mission layers or muting order feedback.
-let planning = false;
+// A pause holds the mission's own song back behind a lowpass, so its beat never breaks. Stay a while and it sinks under a quiet pad.
+const MUSIC = 0.5, HELD = 0.42, SUNK = 0.22, PAD = 0.2, SETTLE = 2.5;
+let planning = false, planFilter: BiquadFilterNode | null = null;
 export function tacticalAudio(on: boolean) {
   planning = on;
-  if (!AU.tactical) return;
-  const t = AU.ctx.currentTime;
-  AU.music.gain.setTargetAtTime(on ? 0 : 0.5, t, 0.085);
-  AU.tactical.gain.setTargetAtTime(on ? 0.32 : 0, t, on ? 0.18 : 0.08);
+  if (!planFilter) return;
+  const t = AU.ctx.currentTime, f = planFilter.frequency, m = AU.music.gain;
+  for (const p of [f, m]) { p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); }
+  f.exponentialRampToValueAtTime(on ? 380 : 20000, t + (on ? 0.45 : 0.3));
+  m.linearRampToValueAtTime(on ? HELD : MUSIC, t + 0.3);
+  if (AU.tactical) { const { s, g } = AU.tactical; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.15); s.stop(t + 1); AU.tactical = null; }
+  if (!on) return;
+  m.setTargetAtTime(SUNK, t + SETTLE, 1.5);
+  const b = AU.buf['tactical']; if (!b) return;
+  const s = AU.ctx.createBufferSource(), g = AU.ctx.createGain();
+  s.buffer = b; s.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(PAD, t + SETTLE, 1.5);
+  s.connect(g); g.connect(wireFilter); s.start(t + SETTLE);
+  AU.tactical = { s, g };
 }
 let wireFilter: BiquadFilterNode | null = null;
 export function wireAudio(on:boolean) {

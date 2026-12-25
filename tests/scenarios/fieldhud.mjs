@@ -15,11 +15,12 @@ export default async ({ page, ev, expect, shot }) => {
   await page.waitForFunction(() => window.__wetwire.AU.loaded);
   const mix = () => ev(() => {
     const { music, tactical } = window.__wetwire.AU;
-    return [music.gain.value, tactical.gain.value];
+    return [music.gain.value, tactical?.g.gain.value ?? 0];
   });
   await page.waitForTimeout(800);
   const [mission, cue] = await mix();
-  expect(mission < 0.01 && cue > 0.25 && cue < 0.4, 'tactical pause fades to the quieter loop, including when sound starts paused');
+  expect(mission > 0.35 && mission < 0.45 && cue < 0.01, 'a pause holds the song back without stopping it, including when sound starts paused, got ' + [mission, cue]);
+  await page.waitForFunction(() => { const { music, tactical } = window.__wetwire.AU; return music.gain.value < 0.3 && tactical.g.gain.value > 0.12; }, null, { timeout: 15000 });
   await press('Space');
   await page.waitForTimeout(600);
   const [live, faded] = await mix();

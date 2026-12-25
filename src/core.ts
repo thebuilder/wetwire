@@ -125,7 +125,7 @@ void main(){
   bool heavy = build == 1., hunched = build == 2., upright = build == 3., quick = build == 4.;
   bool specialist = iMisc.z < 0.;
   bool agent = iMisc.z > 4.5;
-  bool munk = iMisc.z == 5., oda = iMisc.z == 6., vance = iMisc.z == 7., saint = iMisc.z == 8.;
+  bool munk = iMisc.z == 5., rizzo = iMisc.z == 6., brandt = iMisc.z == 7., saint = iMisc.z == 8.;
   if (a.z > 0.5 && a.z < 1.5) c = iColor; else if (a.z > 1.5 && a.z < 2.5) c = iSkin;
   float hide = 0.;
   if (part > 5.5 && part < 6.5) hide = step(0.5, abs(iMisc.y - 1. - (part - 6.)*10.));   // iMisc.y: 0 no gun, 1 a gun, 2 minigun, 3 flamer, 4 launcher
@@ -150,7 +150,7 @@ void main(){
   // knee, hip, then elbow, shoulder, then the upper body over the hips, then the whole body.
   // Keep the cadence tied to distance. The smaller runner takes quicker
   // steps, the heavy frame uses a longer stride.
-  float cadence = oda ? 1.36 : vance ? 1.13 : saint ? 1.29 : 1.25;
+  float cadence = rizzo ? 1.36 : brandt ? 1.13 : saint ? 1.29 : 1.25;
   if (!agent) cadence = (heavy ? .98 : quick ? 1.18 : 1.08) + .09*(iMove.w-.5);
   float ph = iAnim.x*cadence, wk = iAnim.y, aim = iAnim.z, dead = iAnim.w;
   float kick = iMove.x, hit = iMove.y, fall = iMove.z, seed = iMove.w;
@@ -163,9 +163,9 @@ void main(){
   float armed = min(iMisc.y, 1.), big = step(1.5, iMisc.y), tube = step(3.5, iMisc.y), s = sin(ph), buckle = sin(dead*3.14159);
   float rest = still * alive * (1.-aim);
   float clock = ${REDUCED ? '0.' : 'uTime'};
-  float breath = sin(clock*(oda ? 2.4 : vance ? 1.47 : 1.88) + seed*6.28);
-  float weight = vance ? .036 : oda ? -.038 : saint ? .062 : -.012;
-  float stature = vance ? 1.035 : oda ? .94 : 1.;
+  float breath = sin(clock*(rizzo ? 2.4 : brandt ? 1.47 : 1.88) + seed*6.28);
+  float weight = brandt ? .036 : rizzo ? -.038 : saint ? .062 : -.012;
+  float stature = brandt ? 1.035 : rizzo ? .94 : 1.;
   if (!agent) {
     weight = (seed-.5)*.084;
     stature = heavy ? 1.034 : hunched ? .943 : quick ? .978 : 1.;
@@ -196,7 +196,7 @@ void main(){
     float bend = acos(clamp((down*down + forward*forward - .38*.38 - .41*.41)/(.76*.41),-1.,1.));
     float hip = -atan(forward,down) - atan(.41*sin(bend),.38+.41*cos(bend)) - buckle*.6;
     float knee = bend + buckle*(isLeft ? 1.3 : .9);
-    float stagger = oda ? .17 : vance ? .105 : saint ? -.18 : .08;
+    float stagger = rizzo ? .17 : brandt ? .105 : saint ? -.18 : .08;
     if (!agent) stagger = (seed < .5 ? -1. : 1.) * (quick ? .17 : heavy ? .09 : .118);
     hip += (isLeft ? stagger : -stagger)*rest*(1.-duck);
     if (part == 11.25 || part == 12.25) {
@@ -218,13 +218,13 @@ void main(){
       el = -mix(hunched ? .56 : .215,1.18,run);
       ad = side*(heavy ? .126 : .042);
     } else {
-      float swing = vance ? .78 : oda ? 1.13 : 1.;
+      float swing = brandt ? .78 : rizzo ? 1.13 : 1.;
       sh = side*s*mix(.292,.57,run)*swing*gait - .08;
       el = -mix(.205,1.16,run) - .12*gait*cos(ph)*side;
-      ad = side*(vance ? .087 : .047);
+      ad = side*(brandt ? .087 : .047);
       // Offset the resting arms slightly on the lighter coats.
       if (saint && isLeft) { sh += .27*rest; el -= .49*rest; ad -= .048*rest; }
-      if (oda && !isLeft) { sh += .19*rest; el -= .59*rest; }
+      if (rizzo && !isLeft) { sh += .19*rest; el -= .59*rest; }
       if (munk && isLeft) el -= .34*rest;
     }
     // a carried weapon stays up across the body: the arms don't swing with it
@@ -258,7 +258,7 @@ void main(){
     ad = mix(ad,isLeft ? .48 : -.24,guard);
     // arms go slack and fall open in death
     sh = mix(sh, -0.3 + seed*0.5*side, dead); el = mix(el, -0.4 - seed*0.5, dead); ad = mix(ad, -inward*(0.9 + seed*0.7), dead);
-    float pivot = vance ? .31 : oda ? .232 : agent ? .265 : .29;
+    float pivot = brandt ? .31 : rizzo ? .232 : agent ? .265 : .29;
     if (part > 5.5 && part < 6.5) p.x += pivot-.29;
     if (isFore) JOINT(rx(el), vec3(side*pivot, 1.16, 0.))
     JOINT(rx(sh)*rz(ad), vec3(side*pivot, 1.46, 0.))
@@ -285,12 +285,12 @@ void main(){
         JOINT(ry(glance*.26*smoothstep(.5,.96,abs(glance))*rest),vec3(0.,1.56,0.))
       }
     } else {
-      lean += (vance ? .10 : oda ? .07 : saint ? -.064 : -.02)*rest + breath*.017*rest;
-      twist += (saint ? -.21 : oda ? .13 : -.04)*rest;
+      lean += (brandt ? .10 : rizzo ? .07 : saint ? -.064 : -.02)*rest + breath*.017*rest;
+      twist += (saint ? -.21 : rizzo ? .13 : -.04)*rest;
       if (isHead) {
         float scan = sin(clock*.94+seed*11.);
         float glance = smoothstep(.48,.9,abs(scan))*scan*rest;
-        JOINT(ry(glance*(vance ? .13 : .34))*rz(-weight*rest), vec3(0.,1.56,0.))
+        JOINT(ry(glance*(brandt ? .13 : .34))*rz(-weight*rest), vec3(0.,1.56,0.))
       }
     }
     if (isHead) JOINT(rx(-lean*0.8)*ry(-twist*0.7), vec3(0., 1.56, 0.))

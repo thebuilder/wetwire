@@ -97,6 +97,7 @@ export const practice = ['compound','courier','halden','varga','warrens','airfie
 const SAVE_KEYS = ['wetwire.save.v2', 'wetwire.save.v2.2', 'wetwire.save.v2.3'];
 const LAST_KEY = 'wetwire.file';
 export const SAVE_FILES = SAVE_KEYS.length;
+const RENAMED: Record<string, string> = { KESTREL: 'MUNK', ODA: 'RIZZO', VANCE: 'BRANDT' };
 const readFile = (i) => {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEYS[i]));
@@ -113,8 +114,8 @@ const readFile = (i) => {
       const project = RESEARCH.find(p => p.id === s.res.active);
       if (project && s.res.left > project.jobs) s.res.left = project.jobs;
     }
-    // The first agent went by another name in older saves.
-    for (const r of s.agents) if (r.name === 'KESTREL') r.name = 'MUNK';
+    // Three of the first agents went by other names in older saves.
+    for (const r of s.agents) r.name = RENAMED[r.name] || r.name;
     // Operatives who waited in the old recruit pool are simply on the books.
     if (s.reserve) { s.agents.push(...s.reserve); delete s.reserve; }
     // Honour contracts already open in six-contract saves.
@@ -129,8 +130,8 @@ export function openFile(i) { saveFile = i; try { localStorage.setItem(LAST_KEY,
 // How each agent looks. Only the cosmetics are stored; the mods stay on the record.
 const STARTER_LOOKS = {
   MUNK: { skin: 0, hair: 'crop', brow: 'angry', mouth: 'grim', scar: false },
-  ODA: { skin: 1, hair: 'bob', brow: 'flat', mouth: 'lips', scar: false },
-  VANCE: { skin: 2, hair: 'bald', brow: 'raised', mouth: 'smirk', scar: true },
+  RIZZO: { skin: 1, hair: 'bob', brow: 'flat', mouth: 'lips', scar: false },
+  BRANDT: { skin: 2, hair: 'bald', brow: 'raised', mouth: 'smirk', scar: true },
   SAINT: { skin: 0, hair: 'mohawk', brow: 'none', mouth: 'line', scar: false },
 };
 function defaultLook(name, sex) {
@@ -142,7 +143,7 @@ function defaultLook(name, sex) {
 export function lookOf(r): AgentLook { if (!r.look) r.look = defaultLook(r.name, r.sex); return { sex: r.sex, mods: r.mods, ...r.look }; }
 export function fullAmmo(id) { const w = WEAPONS[id]; return w && w.energy == null ? { mag: w.mag, res: w.mag * (w.mags - 1) } : null; }
 export function mkRec(name, sex) { return { name, sex, look: defaultLook(name, sex), alive: true, deploy: true, mods: { arms: 0, legs: 0, chest: 0, eyes: 0, heart: 0, brain: 0 }, slots: ['pistol', null], gear: null, ammo: { pistol: fullAmmo('pistol') }, charges: 0, kills: 0, missions: 0 }; }
-export function freshSave() { const k = mkRec('MUNK', 'm'); k.gear = 'deck'; k.charges = 3; return { researchTree: true, ops: {}, cash: 5000, agents: [k, mkRec('ODA', 'f'), mkRec('VANCE', 'm'), mkRec('SAINT', 'f')], avail: START_AVAIL.slice(), done: {} }; }
+export function freshSave() { const k = mkRec('MUNK', 'm'); k.gear = 'deck'; k.charges = 3; return { researchTree: true, ops: {}, cash: 5000, agents: [k, mkRec('RIZZO', 'f'), mkRec('BRANDT', 'm'), mkRec('SAINT', 'f')], avail: START_AVAIL.slice(), done: {} }; }
 export function store(company = SAVE) {
   if (practice) return;
   try {

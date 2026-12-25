@@ -5,6 +5,8 @@ export default async ({ page, ev, shot, expect, log }) => {
   // the run harness skips to the file select, so go back to the title
   await ev(() => { const w = window.__wetwire; w.termUI.screen = 'title'; w.termUI.screenT = performance.now(); });
   await wait(1900); await shot('intro');
+  // On a busy machine the screenshot outlasts the intro, so rewind it before the key.
+  await ev(() => { window.__wetwire.termUI.screenT = performance.now() - 500; });
   await page.keyboard.press('x'); await wait(300);
   expect(await ev(() => window.__wetwire.termUI.screen) === 'title', 'the first key only skips the intro');
   await shot('title');

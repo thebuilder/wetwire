@@ -33,7 +33,7 @@ export default async ({ page, ev, shot, expect, log }) => {
   await page.keyboard.type('nonsense map'); await page.keyboard.press('Enter'); await wait(500);
   expect((await text()).includes('UNKNOWN COMMAND'), 'unknown commands say so');
   expect(await ev(() => window.__wetwire.AU.on) === sound && await ev(() => document.querySelector('#lab').hidden), 'typing m and p does not trigger their game keys');
-  await page.keyboard.type('rizzo'); await page.keyboard.press('Enter'); await wait();
+  await page.keyboard.type('yates'); await page.keyboard.press('Enter'); await wait();
   expect(await ev(() => window.__wetwire.termUI.armSel) === 1, 'typing an agent name selects them');
   // pick a contract with the keyboard, then deploy through the bar
   await page.keyboard.press('1'); await wait();

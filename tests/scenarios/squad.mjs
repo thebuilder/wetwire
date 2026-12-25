@@ -28,12 +28,12 @@ export default async ({ page, ev, shot, expect }) => {
   await click('dep1');
   // A death on a won contract: the body comes home with its mods and the kit nobody else carried, and money puts it back on its feet.
   const died = await ev(() => {
-    const w = window.__wetwire, rizzo = w.SAVE.agents[1], step = (s) => { for (let t = 0; t < s; t += 1 / 30) w.step(1 / 30); };
-    w.setFastEnd(true); rizzo.mods.chest = 1; rizzo.traits = ['Ghost'];
+    const w = window.__wetwire, yates = w.SAVE.agents[1], step = (s) => { for (let t = 0; t < s; t += 1 / 30) w.step(1 / 30); };
+    w.setFastEnd(true); yates.mods.chest = 1; yates.traits = ['Ghost'];
     w.startMission(w.MISSIONS.find((m) => m.id === 'compound')); step(.5);
     w.agents[1].dead = true; w.endMission('win'); w.setFastEnd(false);
     w.SAVE.cash = 9000; w.termUI.armSel = 1; w.showTerminal('squad');
-    return { alive: rizzo.alive, fell: rizzo.fell, slots: w.SAVE.agents[1].slots, n: w.SAVE.agents.length };
+    return { alive: yates.alive, fell: yates.fell, slots: w.SAVE.agents[1].slots, n: w.SAVE.agents.length };
   });
   expect(!died.alive && died.fell === 'KIA 0412' && died.slots[1] === 'uzi' && died.n === 4, 'the body and its uzi come home, got ' + JSON.stringify(died));
   await page.waitForTimeout(500);

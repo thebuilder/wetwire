@@ -306,7 +306,8 @@ export function uploadCut(LW: number, LH: number, PPU: number) {
     U.uCut.value[n].set((_v.x * 0.5 + 0.5) * LW, (_v.y * 0.5 + 0.5) * LH, -_p.z, 4.2 * PPU * 0.55 + 10);
     n++;
   }
-  if (CFG.cut && MS?.def?.id === 'courier' && !MS.hasCase) {
+  const inside = MS?.def?.id === 'airfield' && target && !target.dead && !target.inCar;   // walking out under the terminal roof
+  if (CFG.cut && (inside || MS?.def?.id === 'courier' && !MS.hasCase)) {
     const [x,z] = targetPos();
     _v.set(x,1.3,z).project(snapCam);
     _p.set(x,1.3,z).applyMatrix4(snapCam.matrixWorldInverse);
@@ -359,7 +360,7 @@ function underPanel(x: number, y: number) {
   const now = performance.now(), m = 22;
   if (now - panelsAt > 500) {
     panelsAt = now;
-    panels = [...document.querySelectorAll('#squadP, #contractP, #scanW, #actions, #missionControls')].map(e => e.getBoundingClientRect()).filter(r => r.width);
+    panels = [...document.querySelectorAll('#squadP, #contractP, #scanW, #actions, #missionControls, #log')].map(e => e.getBoundingClientRect()).filter(r => r.width && r.height);
   }
   return panels.some(r => x / DPR > r.left - m && x / DPR < r.right + m && y / DPR > r.top - m && y / DPR < r.bottom + m);
 }
@@ -466,19 +467,28 @@ export function drawOverlay() {
   const edge = (x, y, col, txt) => {
     const mm = 40 * DPR, cx = SW / 2, cy = SH / 2;
     if (x > mm && x < SW - mm && y > mm && y < SH - mm) return false;
+    const half = ctx.measureText(txt).width / 2;
     const dx = x - cx, dy = y - cy, k = Math.min((SW / 2 - mm) / Math.abs(dx || 1), (SH / 2 - mm) / Math.abs(dy || 1));
     let ex = cx + dx * k, ey = cy + dy * k; const a = Math.atan2(dy, dx);
-    for (let i = 0; i < 30 && underPanel(ex, ey); i++) { ex += (cx - ex) * .05; ey += (cy - ey) * .05; }
+    // the label sits behind the arrow, clear of it at any angle
+    const back = Math.min((half + 13 * DPR) / Math.max(.01, Math.abs(Math.cos(a))), 18 * DPR / Math.max(.01, Math.abs(Math.sin(a))));
+    const lx = Math.cos(a) * back, ly = Math.sin(a) * back;
+    for (let i = 0; i < 30 && (underPanel(ex, ey) || underPanel(ex - lx, ey - ly)); i++) { ex += (cx - ex) * .05; ey += (cy - ey) * .05; }
     ctx.save(); ctx.translate(ex, ey); ctx.rotate(a); ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(-8 * DPR, -6 * DPR); ctx.lineTo(4 * DPR, 0); ctx.lineTo(-8 * DPR, 6 * DPR); ctx.stroke(); ctx.restore();
-    label(txt, ex - Math.cos(a) * 26 * DPR, ey - Math.sin(a) * 14 * DPR, col);
+    label(txt, ex - lx, ey - ly, col);
     return true;
   };
+  // One arrow for everyone out of sight in the same direction.
+  const away: { x: number; y: number; a: number; n: string; hit: boolean }[] = [];
   if (state === 'play' && !hackOn) for (const a of agents) {
     if (a.dead) continue;
-    const at = a.inCar || a, hit = time - (a.lastHit ?? -9) < 1.2 && Math.floor(time * 6) % 2;
+    const at = a.inCar || a, hit = time - (a.lastHit ?? -9) < 1.2;
     toScreen(at.x, 1, at.z, s0);
-    edge(s0[0], s0[1], (hit ? SG : PH) + '0.95)', String(a.idx + 1));
+    if (s0[0] > 0 && s0[0] < SW && s0[1] > 0 && s0[1] < SH) continue;
+    const dir = Math.atan2(s0[1] - SH / 2, s0[0] - SW / 2), g = away.find(q => Math.abs(angDiff(q.a, dir)) < .22);
+    if (g) { g.n += a.idx + 1; g.hit ||= hit; } else away.push({ x: s0[0], y: s0[1], a: dir, n: String(a.idx + 1), hit });
   }
+  for (const g of away) edge(g.x, g.y, (g.hit && Math.floor(time * 6) % 2 ? SG : PH) + '0.95)', g.n);
   const sc = squadCenter(), k = MS.objs[0];
   const tp = targetPos();
   if (!hackOn && MS.manifest && !MS.caseDropped) {

@@ -75,16 +75,18 @@ function settle(res) {
   const add = (t, v) => { rows.push([t, v]); total += v; };
   if (res === 'win') {
     const repeat = !!SAVE.done[def.id];
-    add(repeat ? 'Contract fee (repeat, half rate)' : 'Contract fee', Math.round(def.reward * (repeat ? 0.5 : 1)));
-    const bonus = (t, v, earned = true) => earned ? add(t, repeat ? v / 2 : v) : rows.push([t.replace(' //', ' missed //'), 0]);
+    add(repeat ? 'Contract fee (repeat)' : 'Contract fee', Math.round(def.reward * (repeat ? 0.25 : 1)));
+    // Bonuses are for the first time through.
+    const bonus = (t, v, earned = true) => repeat ? 0 : earned ? add(t, v) : rows.push([t.includes(' //') ? t.replace(' //', ' missed //') : t + ' missed', 0, v]);
     const ops = SAVE.ops ??= {};
     const award = (key, text) => {
       if (!ops[key]) { ops[key] = true; MS.asset = text; }
     };
     if (def.id === 'courier' && !stats.civ && !stats.cops && heatPeak < 20) award('dock', '2 dock riflemen will join you on a later job.');
-    if (def.id === 'halden' && target.hp === target.maxHp && !stats.hostiles && !stats.civ && !stats.cops) {
-      award('pass', 'Halden’s pass opens the archive service door.');
-      bonus('Bloodless extraction', 2000);
+    if (def.id === 'halden') {
+      const clean = target.hp === target.maxHp && !stats.hostiles && !stats.civ && !stats.cops;
+      if (clean) award('pass', 'Halden’s pass opens the archive service door.');
+      bonus('Bloodless extraction', 2000, clean);
     }
     if (def.id==='deadair') {
       const freed = SAVE.agents.find(r=>r.captive);
@@ -97,7 +99,7 @@ function settle(res) {
     }
     if (def.id === 'deadair' && !MS.lockdown) award('tap', 'TAP 7 bypasses airfield security.');
     if (def.id === 'archive') {
-      for (const item of MS.cases.slice(1)) if (item.carrier && !item.carrier.dead) bonus('Side vault', 2000);
+      for (const item of MS.cases.slice(1)) bonus('Side vault', 2000, !!item.carrier && !item.carrier.dead);
       if (MS.cases[2].carrier && !MS.cases[2].carrier.dead) award('manifest', 'Pod codes halve thaw time.');
     }
     if (def.id === 'cryo') for (const name of MS.rescued) {
@@ -108,7 +110,7 @@ function settle(res) {
       ops[name]=true;
       rows.push([name+' available for recruitment',0]);
     }
-    if (MS.delivered && stats.shots === 0 && !stats.civ) bonus('False manifest // silent handoff', 1800);
+    if (def.id === 'courier') bonus('False manifest // silent handoff', 1800, !!MS.delivered && stats.shots === 0 && !stats.civ);
     if (WORLD.kind === 'compound') bonus('Silent bonus // no alarm', 2500, MS.alarm < 2);
     if (WORLD.kind === 'city' && LEVEL.police !== false) bonus('Low profile bonus // stayed CALM', 3000, heatPeak < 20 && !stats.cops);
     if (WORLD.kind === 'city' && LEVEL.police === false && LEVEL.civs !== 0) bonus('Clean job // no civilian casualties', 2500, !stats.civ);
@@ -117,6 +119,7 @@ function settle(res) {
   if (stats.civ > 0) add('Civilian casualties x' + stats.civ + ' // cleanup', -150 * stats.civ);
   if (stats.cops > 0) add('Officers down x' + stats.cops + ' // settlements', -400 * stats.cops);
   const lost = [];
+  const labs: string[] = [];
   const bought: Record<string, number> = {};   // paid-for weapons the squad came with, whoever carries them home
   for (const { rec: r } of agents) for (const id of r.slots) if (id && !r.loot?.includes(id)) bought[id] = (bought[id] || 0) + 1;
   for (const a of agents) {
@@ -146,7 +149,15 @@ function settle(res) {
     }
     // What came off a body has no papers. It works, but nobody buys it back.
     r.loot = a.slots.filter(id => id && !(bought[id]-- > 0));
-    r.slots = a.slots.slice();
+    // A captured laser goes to the lab, which puts it in the armoury. Whoever carried it gets back what they set out with.
+    const left = r.slots;
+    r.slots = a.slots.map((id, i) => {
+      if (!r.loot.includes(id) || WEAPONS[id].kind !== 'beam') return id;
+      labs.push(id);
+      return left[i] !== id && (left[i] === 'pistol' || bought[left[i]]-- > 0) ? left[i] : null;
+    });
+    if (!r.slots.some(Boolean)) r.slots[0] = 'pistol';
+    r.loot = r.loot.filter(id => !labs.includes(id));
     const am: any = {}; for (const id of r.slots) if (id && a.ammo[id]) { const w = WEAPONS[id], mx = w.mag * (w.mags || 1); am[id] = { mag: Math.min(a.ammo[id].mag, w.mag), res: Math.max(0, Math.min(a.ammo[id].res, mx - Math.min(a.ammo[id].mag, w.mag))) }; } r.ammo = am;
     r.charges = a.charges; r.kills += a.kills || 0; r.missions++;
     if (r.gear === 'medikit' && a.gearUsed) r.gear = null;

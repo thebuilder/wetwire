@@ -1,5 +1,7 @@
 import { $, clamp, portraitPhone } from './core';
 import { SAVE, store } from './campaign';
+import { DPR, SH, SW, camT, toScreen } from './engine';
+import { squadCenter } from './sim';
 import { MS, agents, hackJob, hackOn, missionT, people, selected, stats, target } from './setup';
 import { paused, setPause } from './tactical';
 import { deckAgent, jeepUnavailable } from './wetwire';
@@ -13,6 +15,16 @@ const terminal = $('#lessonEnd');
 
 // Look for a short, unobstructed lead in the rotated game's coordinate space.
 const panels = '#squadP, #contractP, #touchZoom, #bMenu, #scanW, #bPause, #bHack, #recall, #wirePanel, #wireCard, #wireTip, .wirePin';
+const onScreen = (p): number[] => toScreen(p.x,1,p.z,[]).map(v=>v/DPR);
+// The guard to deal with has to be in view, clear of the HUD.
+function showGuard(guard) {
+  const [x,y] = onScreen(guard), w = SW/DPR, h = SH/DPR;
+  const covered = Array.from(document.querySelectorAll('#squadP, #contractP, #scanW, #missionControls')).map(el=>el.getBoundingClientRect())
+    .some(r=>r.width && x>r.left-30 && x<r.right+30 && y>r.top-40 && y<r.bottom+40);
+  if (!covered && x>50 && x<w-50 && y>60 && y<h-120) return;
+  const [ax,az] = squadCenter();
+  camT.set(guard.x+(ax-guard.x)*.25,0,guard.z+(az-guard.z)*.25);
+}
 function connectLesson(control: HTMLElement) {
   const app = $('#app'), w = app.clientWidth, h = app.clientHeight;
   const rect = (el: Element) => el.getBoundingClientRect();
@@ -21,6 +33,11 @@ function connectLesson(control: HTMLElement) {
   const cx = (target.left+target.right)/2, cy = (target.top+target.bottom)/2;
   const obstacles = Array.from(document.querySelectorAll(panels+', #bCar, .wirePin:is(.named,[data-guide]) span'))
     .filter(el=>el!==host).map(rect).filter(r=>r.right>r.left && r.bottom>r.top);
+  const guard = MS.tutorial?.guard;
+  if (guard && paused && !hackOn) {
+    const [x,y] = onScreen(guard);
+    obstacles.push(new DOMRect(x-45,y-50,90,100));
+  }
   const siblings = Array.from(host.querySelectorAll('button'))
     .filter(b=>!control.contains(b)).map(rect).filter(r=>r.right>r.left && r.bottom>r.top);
   const width = lesson.offsetWidth, height = lesson.offsetHeight;
@@ -134,7 +151,7 @@ function networkLesson() {
     return cue('Hacks spend deck charges.', '#wireExecute');
   }
   if (!a.link) return cue('Select an uplink to see its connections.', '[data-wire="uplink"]');
-  if (stats.hacks || !a.charges) return cue('Unlink to free your agent.', '#wireDrop');
+  if (stats.hacks || !a.charges) return cue('Free your agent.', '#wireDrop');
   if (!jeepUnavailable() && $('[data-wire="fleet"]')) return cue('Select Jeep Lock.', '[data-wire="fleet"]');
   return cue('Follow a line to a device.', '.wirePin.source');
 }
@@ -149,6 +166,7 @@ export function tutorialTick() {
   const live = agents.filter(a => !a.dead);
   const linked = live.some(a => a.link || a.jackTo);
   if (stats.hacks && !linked) guide.networkDone = true;
+  if (MS.objs[0].st === 'fail') return cue();
   if (MS.objs[0].st !== 'open') {
     if (linked) return cue('Unlink before heading back.', '#recall');
     return cue('Bring every survivor back to the van.', '#scanW');
@@ -158,10 +176,13 @@ export function tutorialTick() {
   const regroup = () => cue(touch.matches ? 'Tap Squad to select everyone.' : 'Press 0 to select everyone.', touch.matches ? '#bAll' : '#squad');
   if (ordered || linked || guide.wired || stats.shots) guide.moved = true;
   // Give the player time to react once, before suspicion becomes an alarm.
-  if (!guide.contact && (MS.firstAlert || people.some(p => !p.dead && p.fac === 'corp' && !p.check && p.sus > .3))) {
+  const wise = guide.contact ? null : people.filter(p => !p.dead && p.fac === 'corp' && !p.check && p.sus > .3).sort((p, q) => q.sus - p.sus)[0];
+  if (!guide.contact && (MS.firstAlert || wise)) {
     guide.contact = true;
+    guide.guard = wise;
     if (!stats.shots && !live.some(a => a.inCar || a.ftarget)) {
       guide.beforeContact = new Map(live.map(a => [a, a.orders?.at(-1)]));
+      if (wise) showGuard(wise);
       pauseForLesson();
     }
   }

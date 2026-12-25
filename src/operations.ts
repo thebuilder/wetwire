@@ -1,4 +1,4 @@
-import { findPath } from './engine';
+import { findPath, nearestOpen } from './engine';
 import { U } from './core';
 import { MISSIONS, SAVE } from './campaign';
 import { WORLD, blockCells, openCells } from './world_head';
@@ -60,7 +60,7 @@ function guard(x,z,weapon='uzi',opts:any={}) {
 }
 function deploy(x,z,tx,tz,gun='uzi',opts={}) {
   const p=guard(x,z,gun,opts);
-  alertNpc(p,tx,tz,'heard');
+  alertNpc(p,tx,tz,'called');
   p.sent=true;
   return p;
 }
@@ -112,7 +112,7 @@ function lift(x,up) {
   else openCells(x-4,36,x+4,46);
   // Recalculate approaches after changing the nav grid.
   for(const p of people) if (p.path?.length) {
-    if(p.raider) { p.path=null; alertNpc(p,54,63,'heard'); }
+    if(p.raider) { p.path=null; alertNpc(p,54,63,'called'); }
     else if(up) { const dest=p.path.at(-1); p.path=findPath(p.x,p.z,dest.x,dest.z); }
   }
 }
@@ -143,16 +143,16 @@ SCRIPTS.bridge={
     }
     if(MS.objs[0].st!=='open' || (!MS.running && !operator(54,64))) return;
     MS.running=true;
-    // An agent at the winch contests it: the ship waits, but it can't be taken from them alive.
+    // An agent at the winch contests it: the ship waits, and it takes them twice as long.
     const breached=people.some(p=>p.fac==='corp' && near(p,54,63,4)), held=breached && operator(54,64,4);
-    MS.capture=held?MS.capture:breached?MS.capture+dt:Math.max(0,MS.capture-dt*2);
+    MS.capture=breached?MS.capture+dt*(held?.5:1):Math.max(0,MS.capture-dt*2);
     if(MS.capture>=5) {finish(false); return;}
     if(!breached) MS.load+=dt;
     if(MS.wave<3 && MS.load>=MS.wave*14) {
       const wave=MS.wave++;
       for(const [i,x] of spans.entries()) {
-        deploy(x,25,54,63,i===wave?'shotgun':wave===2?'uzi':'pistol',{raider:true,role:wave===2 && i===0 ? 'heavy' : undefined});
-        if(wave===2 && i===1) deploy(x+2,21,54,63,'pistol',{raider:true});
+        deploy(x,25,54,63,i===wave?'shotgun':wave?'uzi':'pistol',{raider:true,hp:wave?90:60,...(wave===2 && i===0 && {role:'heavy',hp:155})});
+        if(wave && i!==wave) deploy(x+2,21,54,63,wave===2?'corprifle':'uzi',{raider:true,hp:90});
       }
     }
     const loaded=Math.floor(MS.load/12);
@@ -161,7 +161,7 @@ SCRIPTS.bridge={
       cargo.visible=progress>.78;
       cargo.y=4.7+Math.max(0,1-progress)*38;
     }
-    objective(held?'Clear the winch':breached?'Clear winch · '+Math.ceil(5-MS.capture)+'s':'Defend winch · '+loaded+'/4');
+    objective(breached?'Clear winch · '+Math.ceil((5-MS.capture)*(held?2:1))+'s':'Defend winch · '+loaded+'/4');
     if(loaded>=4) finish();
   },
 };
@@ -185,14 +185,20 @@ function security(cryo=false) {
 }
 function alarm(dt) {
   if(!MS.lockdown && spotted(dt)) {
-    MS.lockdown=true;
+    MS.lockdown=true; MS.teams=0; MS.teamAt=time;
     say('SECURITY INBOUND','bad');
-    for(const x of [18,79]) {
-      deploy(x,82,48,59,'uzi');
-      if(MS.cases) deploy(x,85,48,59,'corprifle',{hp:100});
-    }
+    for(const x of [18,79]) deploy(x,82,48,59,MS.cases?'corprifle':'uzi',MS.cases?{hp:100}:{});
   }
+  // A team through a side door every 15s until the job is done, so clearing the hall room by room costs time and blood.
+  if(!MS.lockdown || MS.objs[0].st!=='open' || MS.teams>=5 || time<MS.teamAt) return;
+  const door=sideDoors.filter(d=>agents.every(a=>a.dead || Math.hypot(a.x-d[0],a.z-d[1])>18)), known=MS.contact || {x:48,z:59};
+  if(!door.length) return;
+  const [x,z]=door[MS.teams%door.length], from=nearestOpen(x,z,4) || [x,z];
+  MS.teams++; MS.teamAt=time+15;
+  deploy(from[0],from[1],known.x,known.z,'uzi');
+  deploy(from[0],from[1]+1.4,known.x,known.z,MS.cases?'corprifle':'uzi',MS.cases?{hp:100}:{});
 }
+const sideDoors=[[7,72],[90,72],[7,46],[90,46]];
 SCRIPTS.archive={
   setup(){
     begin('Take the centre case',48,25,'CASE','Carry it to the exit');
@@ -355,7 +361,7 @@ SCRIPTS.severance={
   },
   update(dt){
     if(MS.objs[0].st!=='open') return;
-    if(!MS.lockdown && spotted(dt)) MS.lockdown=true;
+    if(!MS.lockdown && spotted(dt)) { MS.lockdown=true; say('LOCKDOWN // GRID ON ALERT','bad'); }
     counterHack(dt);
     if(!MS.deadline) return;
     const left=Math.ceil(MS.deadline-time);

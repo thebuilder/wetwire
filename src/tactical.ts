@@ -25,7 +25,7 @@ const TIPS = {
   uplink: 'Open Wetwire with H. Click an uplink to see what it reaches.',
   light: 'You are in a searchlight. Move out of the circle.',
   ammo: 'Low ammo. Walk over a dropped weapon for ammo, or click it to swap.',
-  pickup: 'Click a dropped weapon to swap. Amber is new tech: carry it home to keep it.',
+  pickup: 'Click a dropped weapon to swap. Amber is new tech: carry it home for the lab.',
   extract: 'Get every survivor to the extraction point.',
 };
 let tipEl = null, tipT = 0;

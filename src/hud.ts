@@ -159,10 +159,10 @@ export function hudTick() {
   const escaping = MS.def.id === 'compound' && k.st === 'open' && target.state === 'flee' && !MS.jeepLocked;
   const tn = $('#tierName');
   if (WORLD.kind === 'city' && LEVEL.police === false) {
-    let sus = 0, al = 0; for (const p of people) if (!p.dead && p.fac === 'corp') { if (p.alerted) al++; else sus = Math.max(sus, p.sus); }
-    const tier = al > 3 ? 3 : al ? 2 : sus > 0.2 ? 1 : 0;
+    let sus = 0, al = 0, lost = true; for (const p of people) if (!p.dead && p.fac === 'corp') { if (p.alerted) { al++; lost &&= !!p.searchT; } else sus = Math.max(sus, p.sus); }
+    const tier = al > 3 && !lost ? 3 : al ? 2 : sus > 0.2 ? 1 : 0;
     $('#heatBar').style.width = 'calc(' + (al ? Math.min(100, 55 + al * 8) : sus * 45).toFixed(1) + '% - 2px)';
-    tn.textContent = ['QUIET', 'SUSPICIOUS', 'CONTACT', 'ALL OUT'][tier]; tn.className = 't' + tier;
+    tn.textContent = al && lost ? 'SEARCHING' : ['QUIET', 'SUSPICIOUS', 'CONTACT', 'ALL OUT'][tier]; tn.className = 't' + tier;
   } else if (WORLD.kind === 'city') {
     const tier = heat < 20 ? 0 : heat < 50 ? 1 : heat < 85 ? 2 : 3;
     $('#heatBar').style.width = 'calc(' + heat.toFixed(1) + '% - 2px)';
@@ -172,7 +172,7 @@ export function hudTick() {
     const v = MS.alarm >= 2 ? 100 : MS.alarm >= 1 ? 70 : sus * 45;
     $('#heatBar').style.width = 'calc(' + v.toFixed(1) + '% - 2px)';
     const tier = MS.alarm >= 2 ? 3 : MS.alarm >= 1 ? 2 : sus > 0.2 ? 1 : 0;
-    let txt = ['QUIET', 'SUSPICIOUS', 'CONTACT', 'ALARM'][tier];
+    let txt = tier === 2 && people.every(p => p.dead || !p.alerted || p.fac !== 'corp' || p.searchT) ? 'SEARCHING' : ['QUIET', 'SUSPICIOUS', 'CONTACT', 'ALARM'][tier];
     if (MS.radioJam > 0) txt += ' // JAMMED';
     else if (MS.reinfT > 0 && !escaping) txt += ' // TRUCK ' + Math.ceil(MS.reinfT) + 'S';
     tn.textContent = txt; tn.className = 't' + tier;

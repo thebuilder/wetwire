@@ -128,7 +128,7 @@ export function alertNpc(p, x, z, why) {
   if (p.kind === 'cop') { p.armed = 1; addHeat(7); if (time - (MS.copSaid || -99) > 6) { MS.copSaid = time; say('OFFICER ALERTED // HEAT RISING', 'warn'); } }
   if (p.kind === 'militia' && !p.raider) {
     p.shoutT = 0.8;
-    if (!MS.firstAlert) { MS.firstAlert = time; say(why === 'uplink' ? 'UPLINK DETECTED' : why === 'body' ? 'A GUARD FOUND A BODY' : why === 'light' ? 'SEARCHLIGHT CONTACT' : why === 'heard' ? 'GUARDS HEARD GUNFIRE' : why === 'car' ? 'A GUARD SPOTTED THE VEHICLE' : 'A GUARD SPOTTED THE SQUAD', 'warn'); }
+    if (!MS.firstAlert && why !== 'called') { MS.firstAlert = time; say(why === 'uplink' ? 'UPLINK DETECTED' : why === 'body' ? 'A GUARD FOUND A BODY' : why === 'light' ? 'SEARCHLIGHT CONTACT' : why === 'heard' ? 'GUARDS HEARD GUNFIRE' : why === 'car' ? 'A GUARD SPOTTED THE VEHICLE' : 'A GUARD SPOTTED THE SQUAD', 'warn'); }
   }
 }
 export function hurt(p, dmg, src) {

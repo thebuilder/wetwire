@@ -234,7 +234,9 @@ function drawChrome(t: Term, now: number) {
   });
   if (locked) {
     if (DEBRIEF?.retry) {
-      t.button(2,t.rows-5,practice ? ' MAIN MENU ' : ' ACCEPT RESULT ', 'continue', continueDebrief, {b:.85});
+      const narrow = t.cols < 80;   // no room for both beside the main button
+      t.button(2,t.rows-(narrow && !practice ? 6 : 5),practice ? ' MAIN MENU ' : ' ACCEPT RESULT ', 'continue', continueDebrief, {b:.85});
+      if (!practice) t.button(narrow ? 2 : 20,t.rows-(narrow ? 4 : 5),' CHANGE SQUAD ','refit',refitDebrief,{b:.85});
       drawAction(t,'RESTART MISSION','retry',retryDebrief);
     } else drawAction(t, practice ? 'MAIN MENU' : 'CONTINUE', 'continue', continueDebrief);
   } else if (UI.candidate) {
@@ -343,7 +345,7 @@ function drawContracts(t: Term, c: Rect, now: number) {
   const lines: Line[] = [...wrapMark(brief, tw, 0.95), []];
   const meta = (k: string, v: string) => { const ws = wrapMark(v, tw - lab, 0.8); ws.forEach((l, i) => lines.push([{ ...seg(i ? '' : k, 0.45), x: 0 }, { t: '', x: lab }, ...l])); };
   const repeat = SAVE.done[m.id];
-  meta('FEE', '*' + fmt(Math.round(m.reward * (repeat ? 0.5 : 1))) + ' CR*' + (repeat ? ' (repeat)' : ''));
+  meta('FEE', '*' + fmt(Math.round(m.reward * (repeat ? 0.25 : 1))) + ' CR*' + (repeat ? ' (repeat)' : ''));
   meta('WEATHER', WEATHER[m.weather].name.toUpperCase());
   meta('SQUAD', m.max + ' max');
   meta('THREAT', m.threat);
@@ -730,7 +732,7 @@ function drawDebrief(t: Term, c: Rect) {
   const b = inner(B), lines: Line[] = [];
   const amt = (v: number, unit = '') => (v > 0 ? '+' : '') + fmt(v) + unit;
   const row = (k: string, v: string, neg = false, br = 0.85) => { const room = b.w - v.length - 1, ws = wrapMark(k.toUpperCase(), room, 0.6); ws.forEach((l, i) => lines.push(i === ws.length - 1 ? [...l, { ...seg(v, br, neg ? 1 : 0), x: b.w - v.length - 1 }] : l)); };
-  for (const x of D.ledger) row(String(x[0]), x[1] ? amt(x[1]) : '', x[1] < 0);
+  for (const x of D.ledger) row(String(x[0]), x[1] ? amt(x[1]) : x[2] ? fmt(x[2]) : '', x[1] < 0, x[1] ? .85 : .3);
   lines.push([]);
   row('NET', amt(D.total, ' CR'), D.total < 0, 1);
   row('ACCOUNT', fmt(SAVE.cash) + ' CR', false, 1);
@@ -745,6 +747,12 @@ function retryDebrief() {
   UI.page = 'contracts';
   restartMission(checkpoint);
   glCanvas.focus();
+}
+// Back to the company as it was before the contract, with the contract still picked.
+function refitDebrief() {
+  const { company, def } = DEBRIEF.retry;
+  setSAVE(structuredClone(company)); store();
+  DEBRIEF = null; planDef = def; ui(); openPage('squad');
 }
 function continueDebrief() {
   if (practice) { location.replace(location.pathname); return; }

@@ -26,7 +26,7 @@ in a six hour game, and anything that doesn't gets changed or cut.
 | Cyborg mods | **Keep, change** | Add visible builds, and make sure each part changes how an agent plays, not only a stat |
 | Permadeath | **Keep** | Makes squads matter, with looks and voices to give it weight |
 | Police heat | **Keep, change** | City missions only, and pays off as martial law in act 4 |
-| Research | **Change** | Expand the three branches from nine projects to about 18 |
+| Research | **Change** | Expand the three branches from 15 projects to about 18 |
 | Territory and tax | **Cut** | Contract fees and performance bonuses fund the squad. The district mechanics, story beats and tax projections below are shelved ideas for the longer campaign. |
 | Ammo refills | **Change** | Buying refills weapon by weapon is chores. Restock automatically, charged as a ledger line in the debrief |
 | Intel purchase | **Change** | A small fee for reading more text is weak. Intel should reveal an optional objective or a route, not only the target |
@@ -153,9 +153,9 @@ half pay".
 
 ### Money
 
-The six-contract campaign starts at 5,000 CR. First wins pay 8,000, 10,000, 12,000, 14,000, 16,000 and
+The campaign starts at 5,000 CR. First wins pay 8,000, 10,000, 12,000, 14,000, 16,000 and
 20,000 CR. That puts 65,000 CR within reach before the finale, including starting cash and excluding bonuses.
-Replays pay half the fee.
+Replays pay a quarter of the fee and no bonuses.
 
 V1, V2 and V3 cost 2,000, 4,000 and 7,500 CR per implant. Taking one part through V3 costs 13,500 CR.
 All six parts cost 81,000 CR per agent, or **324,000 CR** for four agents, before research and equipment.
@@ -178,7 +178,7 @@ Keep enough pressure on the budget to reward specialization.
 
 ### Research
 
-The nine current projects take one mission each. Only one project runs at a time. An abort pauses progress.
+The 15 projects take one mission each. Only one project runs at a time. An abort pauses progress.
 For the longer campaign, expand to about 18 projects across the three branches.
 Captured tech feeds it: amber pickups unlock projects, so exploring pays.
 
@@ -251,7 +251,7 @@ The world isn't limited to a flat street level. Two things should change how con
 
 ## Arsenal
 
-Today there are 10 weapons and 3 gear items, and nearly every weapon answers one question: how much damage, how far. Only
+Today there are 12 weapons and 3 gear items, and nearly every weapon answers one question: how much damage, how far. Only
 the mind-jack and silenced pistol change what you can do. New items must open a decision, not add damage.
 
 **Rules:**
@@ -298,8 +298,8 @@ weapons. Treat these as relative, not absolute. What stands out:
 
 - **Fights are very short and have a cliff.** Four pistols beat 6 militia every time with 83% health left, in 6 seconds,
   but win only 17% against 12. Tension may need longer fights, not just bigger ones.
-- **Weapons outpace mods.** The first 26,500 CR of mods gains less than the launcher and flamer tier does. Late-game mods
-  barely help: doubling the spend from Act 3 to Late gains 8 security and 8 turrets.
+- **Weapons outpace mods.** The first 21,500 CR of mods gains less than the launcher and flamer tier does. Late-game mods
+  barely help: doubling the spend from Act 3 to Late gains 15 turrets and nothing against security.
 - **People keeping their distance shifted the numbers.** Late squads went from 20 to 36 turrets once agents stopped
   stacking on one spot, and Act 1 end squads dropped from 21 to 18 militia and police.
 - **Security is the only real test.** Militia, police and gangs stop mattering from about act 2. Act 3's new enemies are

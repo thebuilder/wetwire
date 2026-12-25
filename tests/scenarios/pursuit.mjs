@@ -84,11 +84,12 @@ export default async ({ ev, page, expect, shot }) => {
     const w = window.__wetwire;
     w.openFile(0); w.SAVE.res = { done: {}, active: null, left: 0 };
     w.startMission(w.MISSIONS[0]);
-    w.agents[0].slots[1] = 'laser';
+    w.agents[0].slots[1] = 'uzi';
+    w.agents[2].slots[1] = 'laser';
     w.agents[1].slots[1] = 'pistol';
     w.endMission('win');
-    return w.SAVE.agents[0].loot?.includes('laser') && !w.SAVE.agents[2].loot?.length;
-  }), 'a looted weapon is marked as loot');
+    return w.SAVE.agents[0].loot?.includes('uzi') && !w.SAVE.agents[2].slots.includes('laser') && w.SAVE.agents[2].slots[0] === 'pistol';
+  }), 'a looted weapon is marked as loot, and a laser goes to the lab');
   await ev(() => { const w = window.__wetwire; w.showTerminal('squad'); w.termUI.sqSel = 0; w.termUI.sqTab = 'gear'; w.termUI.slotSel = 1; });
   await page.waitForFunction(() => window.__wetwire.term.where('sell'));
   const cash = await ev(() => { const w = window.__wetwire; const c = w.SAVE.cash; w.term.click('sell'); return [c, w.SAVE.cash]; });

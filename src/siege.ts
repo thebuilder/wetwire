@@ -30,8 +30,8 @@ export function deploy(x: number, z: number, to: number[], kind: Kind, opts: any
   alertNpc(p, to[0], to[1], 'called');
   return p;
 }
-/** A squad in loose file, so it arrives as a column: `trooper 6, heavy 1`. */
-export function column(x: number, z: number, to: number[], team: string, opts: any = {}) {
+/** A squad in loose file, so it arrives as a column: `trooper 6, heavy 1`. With `stay` it keeps the ground it was sent to. */
+export function column(x: number, z: number, to: number[], team: string, opts: any = {}, stay = false) {
   const dx = to[0] - x, dz = to[1] - z, d = Math.hypot(dx, dz) || 1;
   let n = 0;
   const size = () => team.split(', ').reduce((s, part) => s + +part.split(' ')[1], 0);
@@ -43,7 +43,8 @@ export function column(x: number, z: number, to: number[], team: string, opts: a
       const back = (Math.floor(n / 3) - rows) * 2.2, side = (n % 3 - 1) * 2.4 + (R() - .5) * .8;
       const px = x - dx / d * back + dz / d * side, pz = z - dz / d * back - dx / d * side, at = nearestOpen(px, pz, 4) || [x, z];
       // Each file keeps its own lane, so one rocket can't take a whole team.
-      deploy(at[0], at[1], nearestOpen(to[0] + dz / d * side * 1.4, to[1] - dx / d * side * 1.4, 3) || to, kind as Kind, opts);
+      const post = nearestOpen(to[0] + dz / d * side * 1.4 + (stay ? dx / d * back : 0), to[1] - dx / d * side * 1.4 + (stay ? dz / d * back : 0), 3) || to;
+      deploy(at[0], at[1], post, kind as Kind, stay ? { ...opts, home: post } : opts);
     }
   }
 }

@@ -140,9 +140,9 @@ SCRIPTS.archive = {
 };
 
 /* ---------------------------------------------------------------- Cold Storage */
-const PURGE = [75, 125, 180], THAW: Wave['teams'][] = [
-  [['N', 'trooper 6, breacher 3'], ['S', 'trooper 5']],
-  [['N', 'trooper 7, rifle 3'], ['S', 'hunter 2, breacher 5']],
+const CREW = 2, PURGE = [75, 125, 180], THAW: Wave['teams'][] = [
+  [['N', 'trooper 8, breacher 3'], ['S', 'trooper 5, rifle 1']],
+  [['N', 'warden 1, trooper 8, rifle 3'], ['S', 'hunter 2, breacher 5']],
   [['N', 'warden 1, trooper 8'], ['S', 'breacher 4, trooper 8, hunter 2']],
 ];
 const HALL = { N: [32, 24], S: [32, 70] };
@@ -152,11 +152,11 @@ function wake(i: number) {
   const [name, x, z] = PODS[i], [gun, sex] = SLEEPERS[name], look = makeAgent(mkRec(name, sex), 4 + i, x, z + 3, 0);
   people.splice(people.indexOf(look), 1);
   return militia(look.x, look.z, gun, { sleeper: true, name, idx: 4 + i, fieldLook: look.fieldLook, color: look.color, skin: look.skin, rim: look.rim, scale: look.scale, coat: 2,
-    fac: 'follower', state: 'follow', slot: i * 4 + 1, hp: 190, maxHp: 190 });
+    fac: 'follower', state: 'follow', slot: i * 4 + 1, hp: 280, maxHp: 280 });
 }
 SCRIPTS.cryo = {
   setup() {
-    begin('Reach a pod', PODS[0][1], PODS[0][2] + 2, 'KITE', 'Return to the exit');
+    begin('Reach the pods', PODS[0][1], PODS[0][2] + 2, 'KITE', 'Return to the exit');
     MS.pods = PODS.map(([name, x, z], i) => ({ name, x, z, left: PURGE[i], progress: 0, awake: false, dark: false }));
     MS.next = MS.pods[0]; MS.purge = PURGE[2]; MS.rescued = [];
     MS.clock = control(74, 38, 'PURGE CLOCK', 'DELAY', 'MORE TIME', () => { for (const p of MS.pods) p.left += 25; }, '+25s');
@@ -190,7 +190,11 @@ SCRIPTS.cryo = {
         say(p.name + ' IS UP // TEAM AT THE ENTRANCE', 'warn'); sfx('zap', p.x, p.z, .7, .7);
         if (n === 1) { blackouts.push({ x: 82, z: 46, r: 120, t: 14 }); for (const l of WORLD.lights) if (l.kind !== 'pad') l.off = 14; }
         for (const [gate, team] of THAW[n - 1]) column(HALL[gate][0], HALL[gate][1], [p.x, p.z + 4], team);
-        if (MS.objs[0].st === 'open') finish();
+        if (MS.objs[0].st === 'open' && MS.rescued.length >= CREW) {
+          finish();
+          // The way out goes past whoever they left at the door.
+          if (!MS.door) { MS.door = true; column(HALL.N[0], HALL.N[1], [32, 46], 'heavy 1, trooper 4, rifle 2', {}, true); say('THEY HOLD THE RECEPTION', 'bad'); }
+        }
       } else if (p.left <= 0 && !p.progress) {
         p.dark = true; say(p.name + ' WENT DARK', 'bad');
         for (const l of WORLD.lights) if (Math.hypot(l.x - p.x, l.z - p.z) < 14) l.off = 999;
@@ -199,16 +203,16 @@ SCRIPTS.cryo = {
     const left = pods.filter((p) => !p.awake && !p.dark), n = MS.rescued.length;
     MS.purge = left.length ? Math.max(...left.map((p) => p.left)) : 0;
     MS.clock.dead = !left.length;
-    if (!n) {
-      if (!left.length) { if (MS.objs[0].st !== 'fail') finish(false); return; }
+    if (n < CREW) {
+      if (n + left.length < CREW) { if (MS.objs[0].st !== 'fail') finish(false); return; }
       if (MS.objs[0].st === 'done') { setObj('kill', 'open'); U.uPad.value = 0; }
     }
     const next = left[0];
     if (next && next !== MS.next) MS.next = next;
     if (next && MS.objs[0].st === 'open' && MS.marked !== next) { MS.marked = next; setTarget({ x: next.x, z: next.z + 2, marker: next.name }); }
     const clock = next ? active ? active.name + ' · ' + Math.ceil(duration - active.progress) + 's' : next.name + ' · ' + Math.ceil(next.left) + 's' : '';
-    objective(n ? 'Rescued ' + n + '/3' : 'Reach ' + clock);
-    const out = n && clock ? 'Exit, or thaw ' + clock : 'Return to the exit';
+    objective(n >= CREW ? 'Rescued ' + n + '/3' : (n ? 'Rescued ' + n + '/' + CREW + ' · ' : 'Reach ') + clock);
+    const out = n >= CREW && clock ? 'Exit, or thaw ' + clock : 'Return to the exit';
     if (MS.objs[1].text !== out) { MS.objs[1].text = out; renderObjs(); }
   },
 };

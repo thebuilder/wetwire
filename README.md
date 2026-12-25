@@ -30,7 +30,7 @@ Try a contract with a practice squad on the dev server. Campaign saves stay unto
 - [Dead Air](http://localhost:8765/?practice=deadair): Tap the relay with two agents. Stay unseen to get an airfield backdoor.
 - [Bridge Out](http://localhost:8765/?practice=bridge): Power up the yard, then hold the winch against six waves while the ship loads. Supply crates refill whoever stands by them.
 - [Hard Copy](http://localhost:8765/?practice=archive): Extract the centre case. The stack controls open, close and crush the aisles. The east vault has codes that speed up the next rescue.
-- [Cold Storage](http://localhost:8765/?practice=cryo): Save at least one operative before the purge. A thawed operative fights beside you and, if they get out, joins the squad.
+- [Cold Storage](http://localhost:8765/?practice=cryo): Bring two operatives out before the purge. A thawed operative fights beside you and, if they get out, joins the squad.
 - [Severance](http://localhost:8765/?practice=severance): Cut three feeds, then hold the core while it shuts down. A hacked feed halves the teams from that side.
 - [Data Courier](http://localhost:8765/?practice=courier): Intercept the van at the docks.
 

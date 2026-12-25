@@ -1076,7 +1076,7 @@ function updateVarga(dt) {
     c.onArrive = (car) => {
       if (MS.vphase !== 'drive' || car.wreck) return;
       MS.vphase = 'out'; car.parked = true; car.speed = 0; MS.waitT = 14;
-      for (const p of car.occ.slice()) { if (p.inCar !== car) continue; p.inCar = null; const sp = nearestOpen(car.x + Rr(-1.5, 1.5), car.z + Rr(-2, 2), 4) || [car.x, car.z]; p.x = sp[0]; p.z = sp[1]; }
+      for (const p of car.occ.slice()) { if (p.inCar !== car) continue; p.inCar = null; const sp = nearestOpen(car.x + Rr(-1.5, 1.5), car.z - Rr(2.6, 3.4), 4) || [car.x, car.z]; p.x = sp[0]; p.z = sp[1]; }
       car.occ = [];
       V.path = findPath(V.x, V.z, ...towerDoor()); say('VARGA STEPPED OUT AT THE MERIDIAN TOWER', 'warn');
     };

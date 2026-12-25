@@ -1,6 +1,6 @@
 // Mission harness from the shell: plays contracts through __wetwire.bot. Builds nothing: run `npm run build` first.
-// Usage: node tests/play.mjs [ids ...] [--seeds 5] [--plans win,vandal] [--squad act1] [--film id[:plan]]
-//   Default: every contract, every plan it has plus the generic vandal, one seed each.
+// Usage: node tests/play.mjs [ids ...] [--seeds 5] [--plans win,vandal] [--squad act1] [--film id[:plan]] [--heat 60] [--from 6]
+//   Default: every contract, every plan it has plus the generic vandal, one seed each. --heat is the company heat, --from the first seed.
 // A record per run goes to tests/out/play-<id>-<plan>.jsonl, frames of a filmed run to tests/shots/film/<id>/.
 // Ends with one line per contract, also in tests/out/contracts.json. Only seed 1 of a plan films, of the win plan unless
 // --film names another. Exits 1 if a plan misses its gate, known gap or not: win takes 4 of 5 seeds, ignore loses 4 of 5, truck loses half and 2.5 agents a run, ignore also passes if it
@@ -17,7 +17,7 @@ if (!existsSync(join(dist, 'index.html'))) { console.error('dist/index.html miss
 
 const ids = [], flags = {};
 for (let a = process.argv.slice(2), i = 0; i < a.length; i++) { if (a[i].startsWith('--')) flags[a[i].slice(2)] = a[++i]; else ids.push(...a[i].split(',')); }
-const seeds = +(flags.seeds || 1), onlyPlans = flags.plans ? flags.plans.split(',') : null, [filmId, filmPlan] = (flags.film || '').split(':');
+const seeds = +(flags.seeds || 1), from = +(flags.from || 1), onlyPlans = flags.plans ? flags.plans.split(',') : null, [filmId, filmPlan] = (flags.film || '').split(':');
 mkdirSync(outDir, { recursive: true });
 
 const TYPES = { '.html': 'text/html', '.ogg': 'audio/ogg' };
@@ -91,10 +91,10 @@ for (const id of all) {
   for (const plan of plans) {
     const file = join(outDir, 'play-' + id + '-' + plan + '.jsonl'), recs = [];
     writeFileSync(file, '');
-    for (let seed = 1; seed <= seeds; seed++) {
-      const film = plan === filmed && seed === 1;
+    for (let seed = from; seed < from + seeds; seed++) {
+      const film = plan === filmed && seed === from;
       pageErrors = [];
-      const rec = await page.evaluate(([id, plan, seed, film, squad]) => window.__wetwire.bot.run(id, plan, { seed, film, squad }), [id, plan, seed, film, flags.squad || undefined]);
+      const rec = await page.evaluate(([id, plan, seed, film, squad, heat]) => window.__wetwire.bot.run(id, plan, { seed, film, squad, heat }), [id, plan, seed, film, flags.squad || undefined, +(flags.heat || 0)]);
       const framesSaved = film ? await saveFrames(id, plan) : 0;
       if (pageErrors.length) { rec.pageErrors = pageErrors.slice(0, 5); rec.pass = false; rec.result = 'error'; rec.error = rec.error || pageErrors[0]; }
       appendFileSync(file, JSON.stringify(rec) + '\n');

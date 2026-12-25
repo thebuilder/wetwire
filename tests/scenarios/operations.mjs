@@ -67,7 +67,8 @@ export default async ({ev, page, expect, shot}) => {
     const only=()=>{ for(const p of w.people) if(p.fac==='corp') p.dead=true; };
     only(); at(w.agents[0],99,77);
     step(2.2); only();
-    result.fast=w.MS.rescued.includes('MOTH');
+    result.fast=w.MS.rescued.includes('MOTH') && w.MS.objs[0].st==='open';
+    at(w.agents[0],59,21); step(2.2); only();
     for(const p of w.MS.pods) p.left=.1;
     step(.25);
     result.purged=w.MS.clock.dead && w.MS.objs[1].text==='Return to the exit' && w.MS.objs[0].st==='done';
@@ -75,7 +76,7 @@ export default async ({ev, page, expect, shot}) => {
     result.fights=moth.fac==='follower' && moth.armed && moth.fieldLook;
     moth.dead=true; step(.1);
     result.fell=w.MS.objs[0].st==='fail';
-    moth.dead=false; w.MS.rescued.push('MOTH');
+    moth.dead=false; w.MS.rescued=['MOTH'];
     w.endMission('win');
     start('cryo');
     only(); at(w.agents[0],99,77);
@@ -103,7 +104,7 @@ export default async ({ev, page, expect, shot}) => {
   expect(result.pass && result.carried && result.dropped && result.recovered,'case recovery after carrier loss');
   expect(result.pursuit,'the second thaw brings a larger team than the first');
   expect(result.fights && result.fell,'a thawed operative fights, and has to make it out alive');
-  expect(result.purged,'one rescue keeps the exit open after the purge');
+  expect(result.purged,'two rescues keep the exit open after the purge');
   expect(result.extra && result.fast && result.joined.join()==='MOTH,true,shotgun','rewards survive reload and repeats '+JSON.stringify(result));
   await click('ag4');
   await page.waitForTimeout(250);

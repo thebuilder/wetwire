@@ -75,6 +75,7 @@ const dist = (a: any, x: number, z: number) => Math.hypot(a.x - x, a.z - z);
 const pos = (at: Phase['at']): XZ => typeof at === 'function' ? at() : at!;
 const team = (ph: Phase) => agents.filter((a) => !a.dead && (!ph.who || ph.who.includes(a.idx)));
 const order = (list: any[], x: number, z: number, run: boolean) => { setSelected(new Set(list)); cmdMove(x, z, run); };
+const decked = () => agents.some((a) => !a.dead && GEAR[a.gear]?.charges);
 const pathless = (a: any) => !a.path || !a.path.length;
 const gone = (e: any) => !e || e.dead || e.wreck || e.gone;
 /* whoever the contract is after right now: the courier or Varga on foot, otherwise the target itself */
@@ -151,6 +152,7 @@ const PHASES: Record<PhaseKind, (ph: Phase, st: any, elapsed: number) => boolean
     return true;
   },
   link(ph, st) {
+    if (!decked()) return true; // the plan goes on without whoever could hack
     const u = uplinkFor(ph); if (!u) return false;
     if (u.agent && !u.agent.dead && u.agent.link === u) return true;
     sendDeck(ph, u, st);
@@ -161,6 +163,7 @@ const PHASES: Record<PhaseKind, (ph: Phase, st: any, elapsed: number) => boolean
     st.n0 = st.n0 ?? stats.hacks;
     if (stats.hacks > st.n0) return true;
     if (hackJob) return false;
+    if (!decked()) return true;
     const n = nodeOf(ph); if (!n) return false;
     if (connectedUplinkFor(n)) { if (!(n.cd > 0) && time >= (st.next || 0)) { startHack(n); st.next = time + 1; } return false; }
     const [x, z] = squadCenter(), u = nearest({ x, z }, WORLD.uplinks.filter((q) => dist(q, n.x, n.z) <= q.r));
@@ -172,7 +175,7 @@ const PHASES: Record<PhaseKind, (ph: Phase, st: any, elapsed: number) => boolean
     if (T?.marker) return false;
     if (gone(T)) return true;
     for (const a of team(ph)) {
-      const i = ph.use ? a.slots.indexOf(ph.use) : -1;
+      const i = ph.use && a.ammo[ph.use]?.mag + a.ammo[ph.use]?.res > 0 ? a.slots.indexOf(ph.use) : -1;
       if (i >= 0) { a.cur = i; a.swapT = time + 1; }
       assault(a, T.inCar && T.inCar.armor ? T.inCar : T);
     }
@@ -301,7 +304,7 @@ export const NEEDS: Record<string, string[]> = {
   courier: ['deck', 'rifle', 'uzi', 'uzi'],
   halden: ['jack'],
   varga: ['deck', 'launcher', 'arms1'],
-  warrens: ['chest1'],
+  warrens: ['chest1', 'uzi', 'uzi', 'uzi', 'uzi', 'medikit', 'medikit', 'medikit'],
   deadair: ['deck'], bridge: ['deck', 'uzi', 'uzi', 'uzi', 'uzi', 'medikit', 'medikit', 'medikit'], archive: ['deck', 'eyes1', 'heart1'], cryo: ['deck'], severance: ['deck'],
   airfield: ['deck', 'laser', 'medikit', 'medikit', 'medikit'],
 };
@@ -394,10 +397,12 @@ const dropLoads:Phase[]=[{do:'call',name:'crane watch',fn:()=>{ watcher=()=>{ if
 const getCase:Phase[]=[{do:'move',at:[56,19],within:3},{do:'wait',until:killed,timeout:6}];
 const hunted=(r:number)=>{ const [x,z]=squadCenter(); return people.some((p)=>!p.dead && p.fac==='corp' && p.alerted && !p.searchT && dist(p,x,z)<r); };
 const pod=(x:number,z:number,name:string):Phase[]=>[{do:'push',at:[x,z+6]},{do:'move',at:[x,z+3],within:3},{do:'wait',until:()=>MS.rescued.includes(name) || MS.pods.some((p)=>p.name===name && p.dark),timeout:12},
-  {do:'hold',name:'cover '+name,spots:[[x-2,z+6],[x+2,z+6],[x-4,z+9],[x+4,z+9]],until:()=>!hunted(70),timeout:60}];
+  {do:'hold',name:'cover '+name,spots:[[x-2,z+6],[x+2,z+6],[x-4,z+9],[x+4,z+9]],until:()=>!hunted(55),timeout:80}];
+// Somebody fell: the third pod makes up the number.
+const spare3:Phase[]=[{do:'push',at:[122,46]} as Phase,...pod(144,46,'ECHO'),{do:'push',at:[122,46]} as Phase].map((p)=>({...p,until:()=>MS.rescued.length>1 && p.at?.[0]!==122 && !p.spots || MS.rescued.length>1 && !hunted(55) || !!p.until?.()}));
 // Staff first: seven followers, who arm themselves from whatever the guards drop.
 const crowd=(n=7):Phase[]=>Array.from({length:n},(_,i):Phase=>({do:'jack',name:'staff '+(i+1),target:labCoat,until:()=>missionT>70,timeout:80}));
-const thaw:Phase[]=[{do:'move',at:[59,21],within:3},{do:'wait',until:killed,timeout:10}];
+const thaw:Phase[]=[{do:'move',at:[59,21],within:3},{do:'wait',until:()=>MS.rescued.length>0,timeout:10},{do:'move',at:[99,77],within:3},{do:'wait',until:killed,timeout:10}];
 const vandalRun=(steps:Phase[]):BotPlan=>({immortal:true,phases:[{do:'vandal'},...steps,{do:'extract'}]});
 
 const cutFeed=(i:number):Phase=>({do:'attack',target:()=>MS.feeds[i],timeout:60});
@@ -488,9 +493,11 @@ export const BOTPLANS: Record<string, Record<string, BotPlan>> = {
   },
   varga: {
     win: { phases: [
+      { do: 'holster' },
       { do: 'move', name: 'meridian row', at: [146, 125], walk: true, timeout: 120 }, // the sidewalk: on the road the limo never gets past the squad
       { do: 'wait', name: 'she steps out', until: () => MS.vphase === 'out', timeout: 200 },
-      { do: 'wait', name: 'far from the car', t: 4 },
+      { do: 'wait', name: 'at the door', until: () => MS.waitT < 13.8 || MS.vpanic, timeout: 20 },
+      { do: 'call', name: 'draw', fn: () => { run.holstered = false; for (const a of agents) a.cur = 0; } },
       { do: 'attack', name: 'varga', who: [1, 3], use: 'launcher', until: killed, timeout: 90 }, // the rest would have to walk under the sentries
       { do: 'extract', name: 'pad' },
     ] },
@@ -545,13 +552,12 @@ export const BOTPLANS: Record<string, Record<string, BotPlan>> = {
     vandal:vandalRun([cutFeed(0),cutFeed(1),cutFeed(2),...shutDown]),
   },
   cryo:{
-    win:{phases:[{do:'push',at:[44,46]},{do:'push',at:[59,24]},{do:'move',at:[59,21],within:3},{do:'wait',until:killed,timeout:12},
-      {do:'hold',name:'meet the first team',spots:[[57,24],[61,24],[55,27],[63,27]],until:()=>!hunted(60),timeout:60},{do:'push',at:[24,46]},{do:'extract'}]},
+    win:{phases:[{do:'push',at:[44,46]},...pod(59,18,'KITE'),{do:'push',at:[84,72]},...pod(99,74,'MOTH'),...spare3,{do:'push',at:[84,72]},{do:'push',at:[44,46]},{do:'push',at:[24,46]},{do:'extract'}]},
     deep:{phases:[{do:'push',at:[44,46]},...pod(59,18,'KITE'),{do:'push',at:[84,72]},...pod(99,74,'MOTH'),{do:'push',at:[122,46]},...pod(144,46,'ECHO'),
       {do:'push',at:[122,46]},{do:'push',at:[84,72]},{do:'push',at:[44,46]},{do:'push',at:[24,46]},{do:'extract'}],limit:600},
     ignore:{phases:[...thaw,{do:'extract'}],worse:['lost','wins','rescued']},
     lose:{immortal:true,phases:[{do:'wait',timeout:220},{do:'extract'}]},
-    vandal:vandalRun(pod(144,46,'ECHO')),
+    vandal:vandalRun([...pod(99,74,'MOTH'),...pod(144,46,'ECHO')]),
   },
   warrens: {
     win: { phases: [

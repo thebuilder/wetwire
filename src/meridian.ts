@@ -2,7 +2,7 @@ import { K } from './core';
 import { AB, DARK, G, WORLD, blockCells } from './world_head';
 import { addLight, solid, lampPost } from './city_fns';
 import { defineLevel, ZONES } from './layout';
-import { amber, bench, camera, freight, glow, ice, pad, panel, prop, red, site, steel, supplies } from './sites';
+import { SWITCH, amber, bench, camera, freight, glow, ice, pad, panel, prop, red, site, steel, supplies, yardWalls } from './sites';
 
 // The three last contracts. Each is one fight that changes shape: aisles that close, a rescue that grows, a siege.
 type Rect = number[];
@@ -140,6 +140,33 @@ export const FEEDS: [string, number, number][] = [['West feed', 24, 72], ['North
 export const GATES: Record<string, number[]> = { W: [7, 72], N: [75, 7], E: [143, 72], S: [75, 104] };
 const yard: Rect[] = [...outer(150, 150), [46, 46, 66, 48], [84, 46, 104, 48], [46, 102, 66, 104], [84, 102, 104, 104],
   [46, 48, 48, 64], [46, 86, 48, 102], [102, 48, 104, 64], [102, 86, 104, 102], [18, 104, 40, 106], [110, 104, 132, 106], [40, 18, 42, 36], [108, 18, 110, 36]];
+/* Bridge Out starts here: the substation that feeds the quay's winch and cranes */
+function transformer(x: number, z: number) {
+  G.prism(x, z, .15, 4, 3.8, 3.8, 3.8, 3.8, 12, DARK, AB);
+  for (let j = 0; j < 7; j++) G.prism(x, z, .6 + j * .5, .83 + j * .5, 4.2, 4.2, 4.2, 4.2, 12, [.47, .245, .14], AB);
+  G.prism(x, z, 3.96, 5, 1.6, 1.6, 1.1, 1.1, 10, steel, AB); blockCells(x - 2, z - 2, x + 2, z + 2);
+}
+ZONES.poweryard = () => {
+  G.box(108, .15, 0, 200, .17, 46, [.04, .12, .18], [K.WATER, 0, 0, 0]); blockCells(108, 0, 200, 46, true);
+  for (let x = 108; x < 200; x += 4) for (let z = 46; z < 102; z += 4) G.box(x, 0, z, x + 3.96, .14, Math.min(z + 3.96, 102), [.11, .125, .15], AB);
+  G.box(108, .1, 45.6, 200, .5, 46.2, steel, AB);
+  walls(yardWalls, 2.4, amber);
+  const [sx, sz] = SWITCH;
+  for (const d of [-12, -6, 6]) transformer(sx + d, sz - 7);
+  G.box(sx - 14, 4.9, sz - 7.1, sx + 8, 5.05, sz - 6.9, steel, AB);
+  panel(sx, sz, amber); lampPost(sx + 5, sz + 3, amber);
+  // Two lines run from the switch to the quay.
+  for (const d of [-.6, .6]) { G.box(112, .15, 72 + d - .14, sx, .2, 72 + d + .14, ice, AB); G.box(sx + d - .14, .15, sz, sx + d + .14, .2, 72, ice, AB); }
+  transformer(172, 54); transformer(182, 54); transformer(120, 92); transformer(130, 92);
+  for (const [x, z] of [[178, 76], [167, 64], [152, 70], [137, 66], [128, 74], [119, 64], [140, 84], [150, 90], [172, 92]]) bench(x, z);
+  for (const [x, z] of [[184, 66], [166, 84], [142, 94], [124, 54], [118, 82]]) { freight('yard' + x, x, .17, z); blockCells(x - 3, z - 1.3, x + 3, z + 1.3); }
+  for (const [x, z, c] of [[190, 80, ice], [164, 74, amber], [134, 80, ice], [116, 60, ice]] as [number, number, number[]][]) lampPost(x, z, c);
+  supplies(122, 71);
+  const g = prop('yardgate', 110, .14, 68); g.box(-.3, 0, 0, .3, 2.5, 8, steel, AB);
+  for (let i = 0; i < 8; i += 2) for (const s of [-1, 1]) g.box(s * .32 - .02, 1.1, i + .3, s * .32 + .02, 1.5, i + 1.4, amber, glow);
+  blockCells(109, 68, 111, 76);
+  doorway(158, 64, 5, 'z', amber); doorway(110, 72, 4.4, 'z', ice);
+};
 ZONES.switchyard = () => {
   floor(150, 150, [.095, .12, .17]);
   for (let x = 4; x < 148; x += 4) G.box(x, .143, 3, x + .06, .15, 147, steel, AB);

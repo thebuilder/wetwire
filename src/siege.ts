@@ -47,6 +47,14 @@ export function column(x: number, z: number, to: number[], team: string, opts: a
     }
   }
 }
+/** Something to shoot or hack once: a power feed, a siren, a stash. */
+export function fixture(name: string, x: number, y: number, z: number, bulb, action: string, fx: string, onBreak: (hacked?: boolean) => void) {
+  const node: any = { dead: false, type: 'control', level: 'sec', x, y, z, label: name.toUpperCase(), action, fx, duration: '', onHack: () => onBreak(true) };
+  WORLD.nodes.push(node);
+  const f = { fixture: name, x, y, z, bulb, node, ref: node, hp: 32, maxHp: 32, dead: false, offline: false, silent: false, onBreak };
+  WORLD.fixtures.push(f);
+  return f;
+}
 /** The people who work here: they run from gunfire, and a mind-jack can use every one of them. */
 export function staff(count: number, stations: number[][], coats: number[][]) {
   for (let i = 0; i < count; i++) {

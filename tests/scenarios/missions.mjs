@@ -5,7 +5,7 @@ export default async ({ ev, log, expect }) => {
     const st = (s) => { for (let i = 0; i < s * 30; i++) { w.step(1 / 30); if (w.state !== 'play') break; } };
     const start = (id) => { w.SAVE.agents.forEach((a) => a.deploy = a.alive); w.startMission(w.MISSIONS.find((m) => m.id === id)); };
     const kill = () => { w.target.hp = 1; w.explode(w.target.x, w.target.z, 2, 50, w.agents[0], false); st(1); return w.MS.objs[0].st; };
-    for (const id of ['compound','varga','warrens','airfield']) { start(id); st(id==='airfield'?47:2); out['kill_' + id] = kill(); }
+    for (const id of ['compound','varga','warrens','airfield']) { start(id); if (id==='warrens') { out.stash_target = w.target.marker; for (const s of w.MS.stashes) s.onBreak(); out.wire_out = !!w.target.boss; } st(id==='airfield'?47:2); out['kill_' + id] = kill(); }
     // airfield: left alone, the chairman boards the VTOL and gets away
     start('airfield'); st(180); out.airfield_escape = w.MS.objs[0].st;
     // airfield: hacking the control tower grounds the VTOL
@@ -17,6 +17,7 @@ export default async ({ ev, log, expect }) => {
   });
   log(JSON.stringify(r));
   for (const [k, v] of Object.entries(r)) if (k.startsWith('kill_')) expect(v === 'done', k + ' objective done, got ' + v);
+  expect(r.stash_target === 'STASH' && r.wire_out, 'Wire comes out when both stashes burn');
   expect(r.airfield_escape === 'fail', 'unopposed chairman escapes');
   expect(r.ground_stop, 'ground stop holds the VTOL');
   expect(r.warrens_reinforced, 'warrens reinforcements');

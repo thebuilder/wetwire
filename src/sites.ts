@@ -52,6 +52,7 @@ export function supplies(x,z) {
   g.box(-.12,.98,-.4,.12,1,.4,ice,glow); g.box(-.4,.98,-.12,.4,1,.12,ice,glow);
   crates.push({x,z,prop:WORLD.props[id]});
 }
+FEATURES.supplies=(f)=>{ for(const [x,z] of f.at) supplies(x,z); };
 export function freight(id,x,y,z) {
   const g=prop(id,x,y,z);
   g.box(-2.6,0,-1.2,2.6,2.3,1.2,[.49,.18,.08],AB);
@@ -75,6 +76,8 @@ defineLevel('relay',{...LEVELS.airfield,name:'Meridian signal station',civs:0,tr
 FILLERS.empty=()=>{};
 export const site={kind:'city',fill:'empty',police:false,civs:0,traffic:0,roads:[],style:'campus'};
 export const spans=[22,54,86];
+// The power yard east of the quay, behind a wall with one gate in it.
+export const yardWalls=[[109,46,111,68],[109,76,111,102],[157,46,159,59],[157,69,159,102],[196,46,198,102],[111,99,196,101]], SWITCH=[146,60];
 ZONES.quay=()=>{
   G.box(0,0,0,108,.14,102,[.12,.13,.16],AB);
   G.box(0,.15,36,108,.17,46,[.04,.12,.18],[K.WATER,0,0,0]);
@@ -106,7 +109,7 @@ ZONES.quay=()=>{
   panel(54,63,amber,true); bench(48,60); bench(60,60);
   pad(54,75);
 };
-defineLevel('bridge',{...site,name:'South quay',style:'docks',seed:420,bounds:[0,0,108,102],
-  zones:[{type:'quay',rect:[0,0,108,102]}],spots:{start:[54,71],target:[54,64]},extract:[54,75],
+defineLevel('bridge',{...site,name:'South quay',style:'docks',seed:420,bounds:[0,0,200,102],walls:yardWalls,
+  zones:[{type:'quay',rect:[0,0,108,102]},{type:'poweryard',rect:[108,0,200,102]}],spots:{start:[188,88],target:[54,64]},extract:[54,75],
   features:[{type:'ship',rect:[4,83,104,101],loading:true},...spans.map(x=>({type:'crane',x,z:65,ax:'z',dir:-1,back:9}))],
-  uplinks:[{x:46,z:66,label:'QUAY CONTROL',r:52}]});
+  uplinks:[{x:46,z:66,label:'QUAY CONTROL',r:52},{x:172,z:80,label:'YARD BOX',r:40}]});

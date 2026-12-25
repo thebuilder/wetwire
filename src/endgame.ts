@@ -9,7 +9,7 @@ import { AISLE, BAYS, FEEDS, GATES, PODS, SHELF } from './meridian';
 import { SCRIPTS } from './missions';
 import { MS, agents, blackouts, makeAgent, militia, mkCarAt, people, renderObjs, setObj, setTarget, time } from './setup';
 import { alertNpc, hurt, kill, lure, say } from './sim';
-import { column, guard, staff, stock } from './siege';
+import { column, fixture, guard, staff, stock } from './siege';
 import { begin, control, finish, near, objective, operator, spotted } from './operations';
 
 const CLERKS = [[.34, .3, .25], [.2, .22, .3], [.42, .4, .38], [.16, .17, .2]], COATS = [[.76, .78, .82], [.62, .72, .76], [.3, .34, .4]], LINESMEN = [[.55, .3, .05], [.5, .45, .05], [.2, .22, .26]];
@@ -222,12 +222,6 @@ const LAST: Wave[] = [
   { at: 58, name: 'EVERYONE', teams: [['E', 'warden 1, breacher 5'], ['N', 'trooper 8'], ['W', 'trooper 6']] },
 ];
 const CORE = [75, 82];
-function fixture(name: string, x: number, y: number, z: number, bulb, action: string, fx: string, onBreak: (hacked?: boolean) => void) {
-  const node: any = control(x, z, name.toUpperCase(), action, fx, () => onBreak(true)); node.y = y;
-  const f = { fixture: name, x, y, z, bulb, node, ref: node, hp: 32, maxHp: 32, dead: false, offline: false, silent: false, onBreak };
-  WORLD.fixtures.push(f);
-  return f;
-}
 SCRIPTS.severance = {
   setup() {
     begin('Cut the feeds', FEEDS[0][1], FEEDS[0][2], 'WEST FEED', 'Walk out');

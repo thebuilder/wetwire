@@ -45,7 +45,8 @@ The plan for growing this into a six hour game (story, contracts, progression, d
 | `missions.ts` | per-mission scripts (`SCRIPTS[id]`) for the first contracts, intel |
 | `operations.ts`, `sites.ts` | the Meridian contracts: their rows in `MISSIONS`, the scripts for deadair and bridge, and the bridge map |
 | `endgame.ts`, `meridian.ts` | the scripts for archive, cryo and severance, and their maps |
-| `siege.ts` | enemy kinds from grunt to Warden, `column()` for a team that marches in, `stock()` for supply crates |
+| `siege.ts` | enemy kinds from grunt to Warden, `column()` for a team that marches in, `stock()` for supply crates, `staff()` for civilians at work, `fixture()` for things to shoot or hack once |
+| `support.ts` | help hired per contract: fire team, mortar strikes, insider |
 | `kessel.ts`, `harbour.ts` | scenery for the compound and the docks |
 | `cover.ts`, `coverghost.ts` | where a squad takes cover for a click, and the ghosts that preview it |
 | `fieldorders.ts` | what a click means here: cursors, order labels, queued orders |
@@ -79,6 +80,10 @@ post and stays `wary`, spotting faster. Colonel, raiders, bosses and named targe
 Late contracts are tuned by weapon: pistols lose, plain uzis mostly lose, one heavy weapon (minigun, laser, launcher) turns the fight, and a
 full late kit wins with few losses. The `win` plan of every contract has to pass on the ledger squad, what the campaign can pay for by then
 (`NEEDS` in `missionbot.ts`). Teams march in lanes so one rocket can't take a whole column.
+
+Company heat (`SAVE.heat`) carries over: noise, dead civilians and dead cops raise it, each contract cools it by 10, and LIE LOW buys it down. Its tier
+(`heatTier`) adds posted guards, bigger teams and more police. Measure at heat 0 and 60. Late cash goes to help for hire (`SUPPORT`), which
+a restart gives back.
 
 There is no recruiting. A dead agent stays on the roster and `rebuild()` in `campaign.ts` brings them back, with mods, traits and the kit the
 squad carried home, for `rebuildCost()`. With nobody left alive the price never exceeds the cash in hand, so a wipe can't lock a save.

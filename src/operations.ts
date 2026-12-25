@@ -1,9 +1,9 @@
-import { findPath, nearestOpen } from './engine';
+import { findPath, nearestOpen, sfx } from './engine';
 import { U } from './core';
 import { MISSIONS, SAVE } from './campaign';
 import { WORLD, blockCells, openCells } from './world_head';
 import { setGateCells } from './world_load';
-import { spans } from './sites';
+import { SWITCH, spans } from './sites';
 import { SCRIPTS } from './missions';
 import { MS, agents, blackouts, people, militia, mkCarAt, renderObjs, setObj, setTarget, time, stats } from './setup';
 import { alertNpc, explode, hurt, lure, say } from './sim';
@@ -18,10 +18,10 @@ MISSIONS.splice(MISSIONS.findIndex(m=>m.id==='warrens'),0,
     threat:'Two cameras and a patrol',win:'Signal intercepted.',fail:'Relay lost.'});
 MISSIONS.splice(MISSIONS.findIndex(m=>m.id==='airfield'),0,
   {...city,id:'bridge',code:'0420',title:'Bridge Out',region:'Harrow Bay // south quay',level:'bridge',weather:'storm',
-    need:'warrens',reward:18000,spotLabel:'WINCH',targetMsg:'START THE WINCH // HOLD THE QUAY',
-    brief:'Start the *winch*. Keep troops away until all eight containers are aboard.',
-    intel:['Wetwire raises bridges for *18s*','Drop crane loads on troops crossing','A *Warden* shrugs off bullets. Use rockets, lasers or a crane load','*Supplies* on the quay refill guns and decks','Five seconds at the winch stops the ship'],
-    threat:'Six assault waves and a Warden',win:'The freighter cleared the bay.',fail:'Meridian seized the winch.'});
+    need:'warrens',reward:18000,spotLabel:'WINCH',targetMsg:'RESTORE POWER // THEN HOLD THE QUAY',
+    brief:'Restore *power* in the substation yard. Start the *winch* on the quay and keep troops away until all eight containers are aboard.',
+    intel:['Wetwire raises bridges for *18s*','Drop crane loads on troops crossing','A *Warden* shrugs off bullets. Use rockets, lasers or a crane load','Late teams come through the *yard gate* behind you','*Supplies* refill guns and decks','Five seconds at the winch stops the ship'],
+    threat:'Yard guards, six assault waves and a Warden',win:'The freighter cleared the bay.',fail:'Meridian seized the winch.'});
 MISSIONS.push(
   {...city,id:'archive',code:'0422',title:'Hard Copy',region:'Meridian // records vault',level:'archive',weather:'clear',
     need:'airfield',reward:22000,spotLabel:'ARCHIVE',targetMsg:'RECOVER THE CENTRE CASE // EXIT SOUTH',
@@ -106,19 +106,34 @@ function lift(x,up) {
     else if(up) { const dest=p.path.at(-1); p.path=findPath(p.x,p.z,dest.x,dest.z); }
   }
 }
-// Eight containers, six waves. Each wave leans on another crossing, so raising one bridge only moves the crowd.
+// Eight containers, six waves. Each wave leans on another crossing, so raising one bridge only moves the crowd,
+// and the yard gate the squad came through is no crossing at all.
 const CARGO=8, LOAD=12.5;
 const WAVES=[
   {at:0,  name:'WEST AND EAST',teams:{0:'grunt 4',2:'grunt 4'}},
   {at:16, name:'CENTRE',teams:{0:'grunt 3',1:'trooper 6'}},
   {at:32, name:'EAST',teams:{0:'trooper 3',2:'breacher 4, trooper 4'}},
-  {at:50, name:'WEST',teams:{0:'heavy 1, trooper 7',1:'breacher 4',2:'grunt 4'}},
+  {at:50, name:'WEST AND THE YARD',teams:{0:'heavy 1, trooper 7',1:'breacher 4',yard:'trooper 5'}},
   {at:66, name:'ALL BRIDGES',teams:{0:'trooper 6',1:'rifle 3, trooper 3',2:'breacher 5'}},
-  {at:84, name:'WARDEN AT THE CENTRE',teams:{0:'trooper 6',1:'warden 1, trooper 4',2:'trooper 6, rifle 1'}},
+  {at:84, name:'WARDEN AT THE CENTRE',teams:{0:'trooper 6',1:'warden 1, trooper 4',2:'trooper 3',yard:'trooper 4, rifle 1'}},
 ];
+function power() {
+  if(MS.power) return;
+  MS.power=true;
+  for(const l of WORLD.lights) if(l.x<108) l.off=0;
+  openCells(109,68,111,76);
+  setTarget({x:54,z:64,marker:'WINCH'});
+  say('POWER ON // TEAM AT THE YARD GATE','bad'); sfx('zap',SWITCH[0],SWITCH[1],.9,.6);
+  column(98,72,[118,72],'trooper 4, breacher 1');
+}
 SCRIPTS.bridge={
   setup(){
-    begin('Start the winch',54,64,'WINCH','Board the ship');
+    begin('Restore power',SWITCH[0],SWITCH[1]+1.6,'SWITCH','Board the ship');
+    // Dead cranes and a dark quay until the yard feeds them.
+    for(const l of WORLD.lights) if(l.x<108) l.off=1e9;
+    control(SWITCH[0],SWITCH[1]+.5,'MAIN SWITCH','POWER ON','LIGHTS THE QUAY',()=>power());
+    guard(176,70,'trooper'); guard(166,70,'rifle'); guard(180,60,'trooper',{state:'patrol',wp:[[180,60],[164,60],[176,82]],wi:1});
+    guard(150,64,'heavy'); guard(140,64,'trooper'); guard(134,72,'breacher'); guard(144,78,'trooper',{state:'patrol',wp:[[144,78],[126,68],[152,84]],wi:1}); guard(118,72,'rifle');
     MS.load=0; MS.wave=0; MS.capture=0;
     MS.lanes=spans.map((x,i)=>{
       const lane={x,raised:0,dropped:false};
@@ -130,10 +145,12 @@ SCRIPTS.bridge={
       return lane;
     });
     stock();
-    staff(10,[[30,54],[70,54],[90,62],[16,66],[38,72],[70,72],[98,54]],[[.6,.3,.04],[.5,.45,.04],[.2,.2,.22],[.12,.2,.3]]);
+    staff(12,[[30,54],[70,54],[90,62],[38,72],[98,54],[128,66],[152,76],[170,76],[186,72]],[[.6,.3,.04],[.5,.45,.04],[.2,.2,.22],[.12,.2,.3]]);
     if(SAVE.ops?.dock) for(const x of [36,72]) militia(x,56,'rifle',{fac:'follower',state:'post',holdPost:true,yaw:Math.PI,postYaw:Math.PI,rim:[.2,1,.74]});
   },
   update(dt){
+    const gate=WORLD.props.yardgate;
+    if(MS.power && gate.z<76) gate.z=Math.min(76,gate.z+dt*4);
     for(const lane of MS.lanes) {
       const x=lane.x, deck=WORLD.props['span'+x], box=WORLD.props['drop'+x];
       if(lane.raised>0 && (lane.raised-=dt)<=0) lift(x,false);
@@ -144,7 +161,15 @@ SCRIPTS.bridge={
         for(const p of people) if(!p.dead && p.fac==='corp' && near(p,x,48,3.6)) hurt(p,999,agents[0]);
       }
     }
-    if(MS.objs[0].st!=='open' || (!MS.running && !operator(54,64))) return;
+    if(!MS.power) {
+      MS.splice=operator(SWITCH[0],SWITCH[1]+1.6)?(MS.splice||0)+dt:0;
+      objective(MS.splice?'Powering up · '+Math.ceil(6-MS.splice)+'s':'Restore power');
+      if(MS.splice && !MS.yardTeam) { MS.yardTeam=true; say('TEAM IN THE YARD','bad'); column(122,86,[146,64],'trooper 4'); }
+      if(MS.splice>=6) power();
+      return;
+    }
+    if(MS.objs[0].st!=='open') return;
+    if(!MS.running && !operator(54,64)) { objective('Start the winch'); return; }
     MS.running=true;
     // An agent at the winch contests it: the ship waits, and it takes them twice as long.
     const breached=people.some(p=>p.fac==='corp' && near(p,54,63,4)), held=breached && operator(54,64,4);
@@ -154,7 +179,7 @@ SCRIPTS.bridge={
     if(MS.wave<WAVES.length && MS.load>=WAVES[MS.wave].at) {
       const {name,teams}=WAVES[MS.wave++];
       say('WAVE '+MS.wave+'/'+WAVES.length+' // '+name,MS.wave===WAVES.length?'bad':'warn');
-      for(const [i,team] of Object.entries(teams)) column(spans[+i],12,[54,63],team,{raider:[54,63]});
+      for(const [i,team] of Object.entries(teams)) column(i==='yard'?130:spans[+i],i==='yard'?80:12,[54,63],team,{raider:[54,63]});
     }
     const loaded=Math.floor(MS.load/LOAD);
     for(let i=0;i<CARGO;i++) {

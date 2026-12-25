@@ -385,6 +385,8 @@ const labCoat = () => nearest(jackOf() || agents[0], people.filter((p) => !p.dea
 const guardOf = () => nearest(jackOf() || agents[0], people.filter((p) => !p.dead && p.guard === target && p.fac === 'corp'));
 const toCase: Phase[] = [{ do: 'attack', name: 'courier', until: () => !!MS.caseDropped, timeout: 60 }, { do: 'pickup', name: 'the case', id: 'case', until: () => MS.hasCase, timeout: 30 }, { do: 'extract', name: 'pad' }];
 const tapRelay:Phase[]=[{do:'move',at:[148,168],within:2.6},{do:'wait',until:killed,timeout:10}];
+const switchOn:Phase[]=[{do:'push',at:[176,72]},{do:'push',at:[150,66]},{do:'move',name:'switch',at:[146,62],within:1.6,until:()=>MS.power,timeout:60},{do:'wait',name:'power',until:()=>MS.power,timeout:12}];
+const burn=(i:number):Phase=>({do:'attack',name:'burn '+(i+1),target:()=>MS.stashes[i],timeout:120});
 const winch:Phase={do:'move',at:[54,64],within:3,who:[1,2,3]};
 const defend:Phase={do:'wait',until:killed,timeout:160};
 // A load is worth its charges when a pack is on the landing, and on the Warden.
@@ -508,11 +510,11 @@ export const BOTPLANS: Record<string, Record<string, BotPlan>> = {
     vandal:vandalRun(tapRelay),
   },
   bridge:{
-    win:{phases:[winch,{do:'link',uplink:'QUAY CONTROL'},...dropLoads,{do:'hold',spots:[[50,62],[58,62],[46,62],[62,62]],until:killed},{do:'unlink'},{do:'extract'}],limit:500},
-    crowd:{need:['deck','jack','uzi','uzi','uzi'],expect:['win'],phases:[...crowd(),winch,{do:'hold',spots:[[50,62],[58,62],[46,62],[62,62]],until:killed},{do:'extract'}],limit:500},
-    ignore:{phases:[winch,{do:'move',at:[8,76]},defend,{do:'extract'}],expect:['fail','dead']},
-    lose:{immortal:true,phases:[{do:'holster'},winch,{do:'move',at:[8,76]},defend,{do:'extract'}]},
-    vandal:vandalRun([winch,defend]),
+    win:{phases:[...switchOn,{do:'push',at:[122,72.6],within:2.5},{do:'push',at:[112,72]},{do:'push',at:[72,72]},winch,{do:'link',uplink:'QUAY CONTROL'},...dropLoads,{do:'hold',spots:[[50,62],[58,62],[46,62],[62,62]],until:killed},{do:'unlink'},{do:'extract'}],limit:500},
+    crowd:{need:['deck','jack','uzi','uzi','uzi'],expect:['win'],phases:[...switchOn,{do:'push',at:[122,72.6],within:2.5},...crowd(),{do:'push',at:[72,72]},winch,{do:'hold',spots:[[50,62],[58,62],[46,62],[62,62]],until:killed},{do:'extract'}],limit:500},
+    ignore:{phases:[...switchOn,winch,{do:'move',at:[8,76]},defend,{do:'extract'}],expect:['fail','dead']},
+    lose:{immortal:true,phases:[...switchOn,{do:'holster'},winch,{do:'move',at:[8,76]},defend,{do:'extract'}]},
+    vandal:vandalRun([...switchOn,winch,defend]),
   },
   archive:{
     win:{phases:[{do:'push',at:[56,92]},{do:'push',at:[56,49]},{do:'push',at:[56,24]},...getCase,
@@ -553,9 +555,9 @@ export const BOTPLANS: Record<string, Record<string, BotPlan>> = {
   },
   warrens: {
     win: { phases: [
-      fireDiscipline(true),
-      {do:'move',at:[85,140]},
-      fireDiscipline(false),
+      {do:'push',at:[38,118]}, burn(0), {do:'push',at:[44,111.5],within:2.5}, {do:'push',at:[110,140]}, {do:'push',at:[192,126]}, burn(1),
+      {do:'hold',name:'meet the crew',spots:[[192,122],[194,126],[193,117],[195,130]],until:()=>!hunted(85) || time>MS.boltAt-45,timeout:60}, {do:'push',at:[179.5,126],within:2.5},
+      {do:'push',at:[110,140]}, {do:'push',at:[85,140]},
       {do:'link',uplink:'PIRATE TAP'},
       {do:'move',at:[85,116],who:[1,2,3]},
       {do:'hack',node:'DEN FLOODLIGHTS'},
@@ -566,15 +568,18 @@ export const BOTPLANS: Record<string, Record<string, BotPlan>> = {
     ] },
     lose: { immortal: true, limit: 300, phases: [
       { do: 'attack', name: 'wake the den', target: () => nearest(agents[0], people.filter((p) => !p.dead && p.fac === 'corp' && p.kind === 'militia')), until: () => people.some((p) => !p.dead && p.fac === 'corp' && p.alerted), timeout: 120 },
+      burn(0), burn(1),
       {do:'holster'},
       { do: 'move', name: 'stand off', at: [30, 200.5], timeout: 120 },
       { do: 'wait', name: 'wire leaves', timeout: 120 },
       { do: 'extract', name: 'lot' },
     ] },
     ignore: { worse: ['lost', 'time'], phases: [
+      burn(0), burn(1),
       { do: 'attack', name: 'straight at wire', timeout: 180 },
       { do: 'extract', name: 'lot' },
     ] },
+    vandal: vandalRun([burn(0), burn(1), { do: 'attack', name: 'wire', timeout: 180 }]),
   },
   airfield: {
     win: { phases: [

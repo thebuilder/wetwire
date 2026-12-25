@@ -109,6 +109,19 @@ function genDen(x0, z0, x1, z1) {
   WORLD.door = { x: cx, z: bz1, n: [0, 1] };
 }
 ZONES.den = genDen;
+/* one of Wire's stashes: product on pallets under a tin roof on posts, fenced on two sides */
+ZONES.stash = (x0, z0, x1, z1) => {
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, tin = [0.3, 0.2, 0.13];
+  G.box(x0, 0.12, z0, x1, 0.15, z1, [0.13, 0.12, 0.11], AB);
+  for (const [a, b, c, d] of [[x0, z0, x1, z0 + 0.4], [cx > 110 ? x0 : x1 - 0.4, z0, cx > 110 ? x0 + 0.4 : x1, z1]]) { solid(a, 0, b, c, 2.2, d, tin, AB); blockCells(a, b, c, d); }
+  for (const [dx, dz, h] of [[-1.9, -1, 1.5], [0.1, -1, 1.1], [-1, 0.9, 1.2], [1.2, 0.8, 0.8]]) { G.box(cx + dx - 0.9, 0.15, cz + dz - 0.8, cx + dx + 0.9, 0.15 + h, cz + dz + 0.8, [0.34, 0.27, 0.16], AB); G.box(cx + dx - 0.92, 0.15 + h * 0.6, cz + dz - 0.82, cx + dx + 0.92, 0.22 + h * 0.6, cz + dz + 0.82, [0.5, 0.16, 0.34], AB); }
+  blockCells(cx - 2.8, cz - 1.8, cx + 2.1, cz + 1.7, true);
+  G.box(cx - 0.12, 1.2, cz - 0.12, cx + 0.12, 3, cz + 0.12, DARK, AB);
+  addLight(cx, 3.2, cz + 1, 10, [1.7, 0.5, 1.1], 'neon');
+  sandbags(cx - 5, cz + 4.4, cx - 1.5, cz + 5.2); drumCluster(cx + 4.6, cz + 3.4, 3);
+  floodPole(x0 + 1, z1 - 1, 6, [1, 0.62, 0.3]);
+  (WORLD.stashes ??= []).push({ x: cx, z: cz, bulb: G.bulb(cx - 0.9, 2.5, cz - 0.3, cx + 0.9, 3.3, cz + 0.3, [1, 0.3, 0.7], [K.LAMP, 2.6, 0, 0]) });
+};
 
 defineLevel('warrens', {
   kind: 'city', name: 'The Warrens', style: 'warrens', fill: 'warrens', seed: 73117, bounds: [0, 0, 226, 226], lotMax: 14, core: [112, 110], lampGap: 26, police: false,
@@ -127,6 +140,7 @@ defineLevel('warrens', {
     { pts: [[120, 52], [146, 66]], w: 3, kind: 'alley' },
     { pts: [[85, 137],[85, 116], [96,116]], w: 3, kind: 'alley' },
     { pts: [[112, 139], [112, 128]], w: 3, kind: 'alley' },
+    { pts: [[27, 108], [33, 108]], w: 3, kind: 'alley' }, { pts: [[194, 120], [188, 120]], w: 3, kind: 'alley' },
     { pts: [[85, 48], [85, 56]], w: 3, kind: 'alley' }, { pts: [[85, 82], [85, 91]], w: 3, kind: 'alley' },
     { pts: [[173, 47], [173, 58]], w: 3, kind: 'alley' }, { pts: [[173, 84], [173, 94]], w: 3, kind: 'alley' },
     { pts: [[-30, 166], [250, 166]], w: 3, kind: 'path' },
@@ -136,8 +150,9 @@ defineLevel('warrens', {
     { type: 'plaza', rect: [160, 58, 186, 84] },
     { type: 'market', rect: [72, 56, 98, 82] },
     { type: 'den', rect: [96, 100, 128, 126] },
+    { type: 'stash', rect: [31, 100, 47, 116] }, { type: 'stash', rect: [174, 112, 190, 128] },
   ],
-  features: [{ type: 'water' }, { type: 'wires' }, { type: 'bridges', at: [[40, 172, 192], [120, 172, 192], [190, 172, 192]] }],
+  features: [{ type: 'water' }, { type: 'wires' }, { type: 'bridges', at: [[40, 172, 192], [120, 172, 192], [190, 172, 192]] }, { type: 'supplies', at: [[44, 113.5], [177.5, 125.5]] }],
   uplinks:[{x:85,z:133,r:32,label:'PIRATE TAP'}],
   spots: { start: [30, 200.5], boss: [112, 115] },
   traffic: 8, civs: 130,

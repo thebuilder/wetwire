@@ -67,6 +67,7 @@ export default async ({ ev, page, expect, shot }) => {
   }), 'the team sent after the first rescue does not spoil a silent job');
 
   await start('warrens');
+  await ev(() => { for (const s of window.__wetwire.MS.stashes) s.onBreak(); });
   expect(await ev(() => window.__wetwire.jackBlocked(window.__wetwire.target)) === 'IMMUNE TO MIND-JACK', 'a contract to kill cannot be jacked into a soft lock');
   await start('halden');
   expect(await ev(() => window.__wetwire.jackBlocked(window.__wetwire.target)) === '', 'Halden still can');

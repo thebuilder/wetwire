@@ -180,6 +180,7 @@ export default async ({ ev, log, expect }) => {
     const { w, st, start, board, militiaTruck } = window.__v, out = {};
     for (const id of ['compound', 'warrens', 'airfield', 'halden']) {
       start(id);
+      for (const s of w.MS.stashes || []) s.onBreak(); // Wire stays in his bunker until both burn.
       if (id === 'airfield') st(46); // The chairman starts inside the terminal.
       const c = id === 'compound' ? militiaTruck() : w.cars.find((q) => q.driver === 'civ' && !q.wreck); const T = w.target;
       c.driver = 'player'; c.roam = false; c.occ = [w.agents[0]]; c.parked = false; c.idle = false; c.route = []; c.hp = c.maxHp = 1e5; // a wreck's blast could finish him, and that is allowed

@@ -276,7 +276,7 @@ function drawBriefMap(cv: HTMLCanvasElement, def, ms = 500) {
     const landmarks = {
       tower: def.id === 'courier' ? 'FREIGHT OFFICE' : def.id === 'halden' ? 'MERIDIAN HQ' : 'TOWER',
       market:'MARKET', factory:'FOUNDRY', terminal:'YARD', park:'PARK', field:'FIELD', parking:'PARKING',
-      den:'DEN', apron:'VTOL', terminal_air:'TERMINAL', ctower:'CONTROL', hangar:'HANGAR', fuelfarm:'FUEL'
+      den:'DEN', apron:'VTOL', terminal_air:'TERMINAL', ctower:'CONTROL', hangar:'HANGAR', fuelfarm:'FUEL', poweryard:'POWER YARD', stash:'STASH'
     };
     let exit = L.extract;
     for (const zn of L.zones) {
@@ -291,7 +291,7 @@ function drawBriefMap(cv: HTMLCanvasElement, def, ms = 500) {
     }
     for (const [a,b,c,d] of L.walls || []) rect(a,b,c,d,slate(88),slate(48),phase(135,180));
     if (def.id === 'bridge') {
-      rect(0,36,108,46,null,slate(7));
+      rect(0,36,108,46,null,slate(7)); rect(108,0,200,46,null,slate(7));
       for (const x of [22,54,86]) rect(x-4,36,x+4,46,slate(113),slate(51),phase(135,180));
     }
     const start = L.spots.start;

@@ -23,7 +23,7 @@ const TABLE = {
   // The plan already has the Hulk off screen at t=0. Its item either moves something or takes this row out, as Decision 26 says.
   warrens: { objects: [{ name: 'junk bridge', at: [40, 182], h: 0 }, { name: "Hulk's west end", at: [66, 182], h: 0 }] },
   deadair:{objects:[{name:'Service box',at:[136,195],h:1.8}]},
-  bridge:{hard:true,objects:[{name:'Winch',at:[54,63],h:1.8}]},
+  bridge:{hard:true,objects:[{name:'Yard lamp',at:[190,80],h:4}]},
   archive:{hard:true,objects:[{name:'West gate',at:[42,105],h:2}]},
   severance:{hard:true,objects:[{name:'Uplink',at:[69,127],h:2}]},
   cryo:{hard:true,objects:[{name:'Reception',at:[32,52],h:2}]},

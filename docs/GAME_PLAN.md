@@ -26,7 +26,7 @@ in a six hour game, and anything that doesn't gets changed or cut.
 | Weapon pickups, captured tech | **Keep** | Rewards exploring, and now feeds research |
 | Cyborg mods | **Keep, change** | Add visible builds, and make sure each part changes how an agent plays, not only a stat |
 | Permadeath | **Replaced** | A dead agent is rebuilt for money, mods and all. Losing them for good only made players restart |
-| Police heat | **Keep, change** | City missions only, and pays off as martial law in act 4 |
+| Police heat | **Keep, change** | The meter is per mission; what it leaves behind is company heat, kept between contracts (`campaign.ts`), and pays off as martial law in act 4 |
 | Research | **Change** | Expand the three branches from 15 projects to about 18 |
 | Territory and tax | **Cut** | Contract fees and performance bonuses fund the squad. The district mechanics, story beats and tax projections below are shelved ideas for the longer campaign. |
 | Ammo refills | **Change** | Buying refills weapon by weapon is chores. Restock automatically, charged as a ledger line in the debrief |
@@ -107,9 +107,9 @@ ground. **Buys:** launcher, flamer, deck MK2, V2 mods.
 
 | # | Contract | Twist |
 | --- | --- | --- |
-| 6 | The Warrens (0419) | No police, everything burns |
+| 6 | The Warrens (0419) | No police, everything burns. Two stashes to burn across the district before Wire comes out |
 | 7 | **Stockholders** | Mind-jack 12 shareholders and walk them to a vote, in daylight, through a crowd |
-| 8 | **Bridge Out** | First defence: hold the docks for 6 minutes, using cranes, sentries and the network |
+| 8 | **Bridge Out** | First defence: power up a yard, then hold the docks, using cranes, bridges and the network. Late teams come through the yard behind the squad |
 | 9 | Chairman Okonkwo (0421) | A deadline: he flies out in minutes |
 | 10 | **Hard Copy** | Steal the archive from Meridian HQ. Inside: the manifests with Kessel's stamp |
 

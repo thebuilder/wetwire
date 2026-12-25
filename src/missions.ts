@@ -1,4 +1,4 @@
-import { column } from './siege';
+import { column, fixture, stock } from './siege';
 import { $, U, R, Rpick, Rr, angDiff, lerp } from './core';
 import { WORLD } from './world_head';
 import { pedPos, randomPed } from './layout';
@@ -6,8 +6,9 @@ import { spawnP } from './models';
 import { findPath, nearestOpen, sfx } from './engine';
 import { MISSIONS, SAVE, WEAPONS, store } from './campaign';
 import { MS, SKINS, agents, lastCombat, militia, mkCarAt, mkPerson, people, renderObjs, setObj, setTarget, spawnCiv, target, time } from './setup';
-import { alertNpc, enterTower, followPath, say, spawnCorp, squadCenter, updateEntering } from './sim';
+import { alertNpc, enterTower, explode, followPath, say, spawnCorp, squadCenter, updateEntering } from './sim';
 import { fmt } from './flow';
+import { addFire } from './chaos';
 
 /* ================================================================ mission scripts
    A contract can register SCRIPTS[id] = { setup(def, L), update(dt) } to add its own cast and timeline on top of
@@ -15,9 +16,9 @@ import { fmt } from './flow';
 export const SCRIPTS: any = {};
 MISSIONS.push(
   { id: 'warrens', code: '0419', title: 'The Warrens', region: 'Harrow Bay // the Warrens', world: 'city', level: 'warrens', weather: 'rain', reward: 16000, max: 4, need: 'varga', unlock: 'flamer',
-    spot: 'boss', spotLabel: 'WIRE', targetMsg: 'TARGET: WIRE ODUYA // THE DEN, CENTRE OF THE WARRENS', killMsg: 'WIRE ODUYA IS DEAD', extractMsg: 'GET TO THE PICKUP LOT',
-    brief: 'Kill *Wire Oduya* in the walled den at the centre of the Warrens. He bolts when the crews mobilise. Reach the pickup lot.',
-    intel: ['Watch for *flamers* in the lanes', '*Pirate Tap* triggers a flash at the west breach', 'Stray shots ignite *fuel drums*', 'No police. Heat has no effect', 'Gunfire draws *more crews*', 'Kill Wire to unlock the *flamer*'],
+    spot: 'boss', spotLabel: 'WIRE', targetMsg: 'BURN BOTH STASHES // THAT BRINGS WIRE OUT', killMsg: 'WIRE ODUYA IS DEAD', extractMsg: 'GET TO THE PICKUP LOT',
+    brief: 'Burn *both stashes* to bring *Wire Oduya* out of his bunker. Kill him before he goes back in. Reach the pickup lot.',
+    intel: ['The stashes are at the *west* and *east* ends', 'Shoot the *pink lamp*, or hack it', 'Wire keeps *supplies* beside his stashes', 'Watch for *flamers* in the lanes', '*Pirate Tap* triggers a flash at the west breach', 'Stray shots ignite *fuel drums*', 'No police. Heat has no effect', 'Gunfire draws *more crews*', 'Kill Wire to unlock the *flamer*'],
     threat: 'Gangs with Uzis, shotguns and flamers',
     win: 'Wire is dead and the Warrens have gone quiet. His flamers are on our shelves.', fail: 'Wire slipped away into the Warrens. No fee.' },
   { id: 'airfield', code: '0421', title: 'Chairman Okonkwo', region: 'Meridian airfield', world: 'city', level: 'airfield', weather: 'clear', reward: 20000, max: 4, need: 'bridge',
@@ -31,7 +32,7 @@ const GANG = [[0.3, 0.08, 0.06], [0.22, 0.2, 0.08], [0.12, 0.12, 0.14], [0.35, 0
 function ganger(x, z, weapon, o) { return militia(x, z, weapon, Object.assign({ color: Rpick(GANG), rim: [1, 0.55, 0.15], coat: 1, hp: 60, maxHp: 60 }, o)); }
 
 /* ---------------------------------------------------------------- the Warrens */
-const CREWS = [4, 5, 6, 8, 10];
+const CREWS = [4, 4, 5, 7, 9];
 /* one street's worth of gangers, arriving together */
 function crew(n: number, from?: number[]) {
   const [cx, cz] = squadCenter();
@@ -39,7 +40,7 @@ function crew(n: number, from?: number[]) {
   if (!from) do { const [seg, s] = randomPed(); at = pedPos(seg, s); k++; } while (k < 40 && (Math.hypot(at[0] - cx, at[1] - cz) < 42 || Math.hypot(at[0] - cx, at[1] - cz) > 80));
   for (let i = 0; i < n; i++) {
     const [x, z] = nearestOpen(at[0] + (i % 3 - 1) * 2, at[1] + Math.floor(i / 3) * 2, 5) || at;
-    alertNpc(ganger(x, z, i % 5 === 0 ? 'flamer' : Rpick(['uzi', 'shotgun']), {}), cx, cz, 'heard');
+    alertNpc(ganger(x, z, i % 5 === 0 && n > 4 ? 'flamer' : Rpick(['uzi', 'shotgun']), {}), cx, cz, 'heard');
   }
 }
 SCRIPTS.warrens = {
@@ -53,25 +54,43 @@ SCRIPTS.warrens = {
         say('DEN BLINDED // 10S','');
       }});
 
-    setTarget(ganger(D.boss[0], D.boss[1], 'uzi', { boss: true, holdPost:true, hp: 220, maxHp: 220, mag: 50, color: [0.45, 0.08, 0.3], coat: 2, scale: 1.12, yaw: 0, postYaw: 0 }));
+    stock(4);
+    MS.stashes = WORLD.stashes.map(({ x, z, bulb }, far) => {
+      const stash = fixture('Stash', x, 2.9, z, bulb, 'OVERLOAD', 'BURN IT', () => {
+        if (stash.offline) return;
+        stash.offline = true; stash.dead = stash.node.dead = true;
+        explode(x, z, 6, 90, null, true); for (const [dx, dz] of [[-2, 0], [2, 0], [0, 2]]) addFire(x + dx, z + dz, 1.8, 45, null);
+        const n = MS.stashes.filter((q) => q.offline).length;
+        if (n < 2) { const next = MS.stashes.find((q) => !q.offline); setTarget({ x: next.x, z: next.z, marker: 'STASH' }); say('STASH BURNING // THE OTHER ONE IS ACROSS THE DISTRICT', 'warn'); }
+        MS.objs[0].text = n < 2 ? 'Burn the stashes 1/2' : 'Kill Jax "Wire" Oduya'; renderObjs();
+        if (n < 2) return;
+        if (MS.gangCalled) MS.crewAt = Math.min(MS.crewAt, time + 12);
+        setTarget(ganger(D.boss[0], D.boss[1], 'uzi', { boss: true, holdPost: true, hp: 220, maxHp: 220, mag: 50, color: [0.45, 0.08, 0.3], coat: 2, scale: 1.12, yaw: 0, postYaw: 0 }));
+        MS.boltAt = time + 85;
+        say('WIRE IS OUT OF THE BUNKER', 'bad');
+      });
+      for (const [i, w] of ['uzi', 'shotgun', 'uzi'].slice(far).entries()) { const [gx, gz] = nearestOpen(x + [-4, 4, 0][i], z + [2, -3, 6][i], 4) || [x, z]; ganger(gx, gz, w, { tactical: true, yaw: Rr(-1, 1), postYaw: Rr(-1, 1) }); }
+      return stash;
+    });
+    setTarget({ x: MS.stashes[0].x, z: MS.stashes[0].z, marker: 'STASH' });
     D.posts.map(([x, z]) => nearestOpen(x, z, 4) || [x, z]).forEach(([x, z], i) => ganger(x, z, i < 2 ? 'flamer' : i % 2 ? 'shotgun' : 'uzi', { tactical:i>=2, yaw: Rr(-1, 1), postYaw: Rr(-1, 1) }));
     for (let i = 0; i < 12; i++) {
       const g = spawnCiv(); const w = Rpick(['uzi', 'shotgun', 'pistol', 'uzi']);
       Object.assign(g, { kind: 'militia', fac: 'corp', state: 'patrol', walker: true, weapon: w, mag: WEAPONS[w].mag, armed: 1, color: Rpick(GANG), rim: [1, 0.55, 0.15], coat: 1, umb: 0, hp: 60, maxHp: 60, speed: 1.2, skin: Rpick(SKINS) });
       if (Math.hypot(g.x - L.spots.start[0], g.z - L.spots.start[1]) < 40) { const [sg, s0] = randomPed(); g.seg = sg; g.s = s0; const pp = pedPos(sg, s0); g.x = pp[0]; g.z = pp[1]; }
     }
-    MS.objs = [{ id: 'kill', text: 'Kill Jax "Wire" Oduya', st: 'open' }, { id: 'out', text: 'Reach the pickup lot', st: 'open' }];
+    MS.objs = [{ id: 'kill', text: 'Burn the stashes 0/2', st: 'open' }, { id: 'out', text: 'Reach the pickup lot', st: 'open' }];
   },
   update(dt) {
     // With Wire dead, what is left of the crews gets between the squad and the lot.
-    if (MS.objs[0].st === 'done' && MS.gangT > 0 && !MS.cutOff) { MS.cutOff = true; crew(7, [146, 64]); crew(7, [173, 95]); say('CREWS AT THE LOT', 'bad'); }
+    if (MS.objs[0].st === 'done' && MS.gangT > 0 && !MS.cutOff) { MS.cutOff = true; crew(5, [146, 64]); crew(5, [173, 95]); say('CREWS AT THE LOT', 'bad'); }
     if (MS.gangCalled) {
       // A bigger crew off another street every time, until the squad is out or the district has nobody left to send.
-      if (MS.crews < CREWS.length && time >= MS.crewAt && people.filter((p) => !p.dead && p.fac === 'corp').length < 34) {
-        crew(CREWS[MS.crews++]); MS.crewAt = time + 20;
+      if (MS.objs[0].st === 'open' && MS.crews < CREWS.length && time >= MS.crewAt && people.filter((p) => !p.dead && p.fac === 'corp').length < 34) {
+        crew(CREWS[MS.crews++]); MS.crewAt = time + 38;
         if (MS.crews > 1) say('CREW ' + MS.crews + ' COMING', 'warn');
       }
-      if (!target.dead && MS.objs[0].st === 'open' && time >= MS.boltAt) {
+      if (target.boss && !target.dead && MS.objs[0].st === 'open' && time >= MS.boltAt) {
         if (!MS.bolting) {
           MS.bolting=true;
           target.path = findPath(target.x,target.z,112,113.5);
@@ -89,7 +108,7 @@ SCRIPTS.warrens = {
     if (people.some((p) => !p.dead && p.fac === 'corp' && p.alerted)) {
       MS.gangT = (MS.gangT || 0) + dt;
       if (MS.gangT > 8) {
-        MS.gangCalled = true; MS.boltAt=time+52; MS.crews=0; MS.crewAt=time;
+        MS.gangCalled = true; MS.crews=0; MS.crewAt=time;
         say('THE WARRENS ARE AWAKE // MORE CREWS COMING', 'bad');
       }
     }

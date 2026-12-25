@@ -27,12 +27,12 @@ can be freed by completing Dead Air. Dead agents stay in the squad record.
 
 Try a contract with a practice squad on the dev server. Campaign saves stay untouched.
 
-- [Dead Air](http://localhost:8765/?practice=deadair) — Tap the relay with two agents. Stay unseen to get an airfield backdoor.
-- [Bridge Out](http://localhost:8765/?practice=bridge) — Hold the winch against three waves while the ship loads.
-- [Hard Copy](http://localhost:8765/?practice=archive) — Extract the centre case. The east vault has codes that speed up the next rescue.
-- [Cold Storage](http://localhost:8765/?practice=cryo) — Save at least one operative before the purge. Each survivor joins the recruit pool.
-- [Severance](http://localhost:8765/?practice=severance) — Cut both feeds, disconnect the core and get back to the pad. Hacking each feed silences its call for backup.
-- [Data Courier](http://localhost:8765/?practice=courier) — Intercept the van at the docks.
+- [Dead Air](http://localhost:8765/?practice=deadair): Tap the relay with two agents. Stay unseen to get an airfield backdoor.
+- [Bridge Out](http://localhost:8765/?practice=bridge): Hold the winch against three waves while the ship loads.
+- [Hard Copy](http://localhost:8765/?practice=archive): Extract the centre case. The east vault has codes that speed up the next rescue.
+- [Cold Storage](http://localhost:8765/?practice=cryo): Save at least one operative before the purge. Each survivor joins the recruit pool.
+- [Severance](http://localhost:8765/?practice=severance): Cut both feeds, disconnect the core and get back to the pad. Hacking each feed silences its call for backup.
+- [Data Courier](http://localhost:8765/?practice=courier): Intercept the van at the docks.
 
 ## Layout
 

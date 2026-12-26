@@ -20,21 +20,21 @@ export const WEAPONS = {
 };
 const START_AVAIL = ['pistol', 'uzi', 'shotgun', 'jack'];
 export const RESEARCH = [
-  { id: 'loaders', name: 'Speed loaders', cost: 2500, jobs: 1, icon: 'uzi', desc: 'Reload weapons *25% faster*.' },
+  { id: 'loaders', name: 'Speed loaders', cost: 2500, jobs: 1, icon: 'loaders', desc: 'Reload weapons *25% faster*.' },
   { id: 'silenced', parent: 'loaders', name: 'Silenced pistol', cost: 3000, jobs: 1, icon: 'silenced', desc: 'Unlock a pistol audible within *4 m*.', unlock: 'silenced' },
-  { id: 'quietUzi', parent:'silenced', name:'Suppressed Uzi', cost:4500, jobs:1, icon:'uzi', desc:'Unlock a suppressed Uzi. Audible within *6 m*.', unlock:'quietUzi' },
+  { id: 'quietUzi', parent:'silenced', name:'Suppressed Uzi', cost:4500, jobs:1, icon:'quietUzi', desc:'Unlock a suppressed Uzi. Audible within *6 m*.', unlock:'quietUzi' },
   { id: 'minigun', parent: 'loaders', name: 'Minigun', cost: 8000, jobs: 1, icon: 'minigun', desc: 'Unlock a *500-round* minigun. Requires *Arms V1*.', unlock: 'minigun' },
-  { id:'emp', parent:'loaders', name:'EMP grenade', cost:4000, jobs:1, icon:'launcher', desc:'Disable machines in an *8 m* radius for *12s*.', unlock:'emp' },
+  { id:'emp', parent:'loaders', name:'EMP grenade', cost:4000, jobs:1, icon:'emp', desc:'Disable machines in an *8 m* radius for *12s*.', unlock:'emp' },
   { id: 'firmware', name: 'Deck firmware', cost: 3000, jobs: 1, icon: 'deck', desc: 'All decks upload *20% faster*.' },
-  { id: 'fastlink', parent: 'firmware', name: 'Quick connect', cost: 2500, jobs: 1, icon: 'deck', desc: 'Connect to uplinks in *half the time*.' },
-  { id:'remote', parent:'fastlink', name:'Remote link', cost:5000, jobs:1, icon:'deck', desc:'Connect to an uplink from *8 m* away.' },
+  { id: 'fastlink', parent: 'firmware', name: 'Quick connect', cost: 2500, jobs: 1, icon: 'plug', desc: 'Connect to uplinks in *half the time*.' },
+  { id:'remote', parent:'fastlink', name:'Remote link', cost:5000, jobs:1, icon:'remote', desc:'Connect to an uplink from *8 m* away.' },
   { id: 'deck2', parent: 'firmware', name: 'Deck MK2', cost: 2000, jobs: 1, icon: 'deck2', desc: '*5 charges*. First two-charge hack each mission is *silent*.' },
   { id:'ghostDeck', parent:'deck2', name:'Ghost deck', cost:5500, jobs:1, icon:'deck2', desc:'*Deck MK2* hides every two-charge hack.' },
-  { id: 'mods2', name: 'V2 implants', cost: 2500, jobs: 1, icon: 'jack', desc: 'Unlock *V2* for all six cyborg mods.' },
-  { id: 'cells', parent: 'mods2', name: 'Fast-charge cells', cost: 4000, jobs: 1, icon: 'laser', desc: 'Lasers and mind-jacks recharge *60% faster*.' },
-  { id:'insulation', parent:'cells', name:'EMP resistance', cost:3000, jobs:1, icon:'deck', desc:'Shield agents and occupied vehicles from EMP.' },
-  { id:'smart', parent:'mods2', name:'Smart armour', cost:6000, jobs:1, icon:'jack', desc:'Take *20% less damage* below half health.' },
-  { id: 'mods3', parent: 'mods2', name: 'V3 implants', cost: 5000, jobs: 1, icon: 'jack', desc: 'Unlock *V3* for all six cyborg mods.' },
+  { id: 'mods2', name: 'V2 implants', cost: 2500, jobs: 1, icon: 'agent', desc: 'Unlock *V2* for all six cyborg mods.' },
+  { id: 'cells', parent: 'mods2', name: 'Fast-charge cells', cost: 4000, jobs: 1, icon: 'cell', desc: 'Lasers and mind-jacks recharge *60% faster*.' },
+  { id:'insulation', parent:'cells', name:'EMP resistance', cost:3000, jobs:1, icon:'emp', desc:'Shield agents and occupied vehicles from EMP.' },
+  { id:'smart', parent:'mods2', name:'Smart armour', cost:6000, jobs:1, icon:'agent', desc:'Take *20% less damage* below half health.' },
+  { id: 'mods3', parent: 'mods2', name: 'V3 implants', cost: 5000, jobs: 1, icon: 'agent', desc: 'Unlock *V3* for all six cyborg mods.' },
 ];
 export const resDone = (id) => !!(SAVE.res && SAVE.res.done && SAVE.res.done[id]);
 // Older campaigns could fund projects before the first contract.

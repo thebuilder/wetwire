@@ -50,6 +50,11 @@ export default async ({ page, ev, shot, expect }) => {
   expect(await ev(() => window.__wetwire.planDef.id === 'courier' && !window.__wetwire.SAVE.res.active), 'opening the lab preserves the contract without funding');
   await page.waitForFunction(() => window.__wetwire.term.shown.some(r => r.id === 'res-firmware'));
   expect(!await visible('res-deck2') && !await visible('res-cells'), 'only the roots are initially available');
+  const says = (...words) => ev(words => { const all = window.__wetwire.term.screenText().join('\n'); return words.filter(x => !all.includes(x)).join(); }, words);
+  await click('res-mods2');
+  expect(!await says('ARMS', 'CARRY', 'BRAIN'), 'implant research shows what each part gains');
+  expect(await ev(() => window.__wetwire.researchArt().length === 0), 'every project has its own picture');
+  await click('res-firmware');
   await page.waitForTimeout(600); await shot('start');
   await click('page-squad'); await click('slot2'); await click('pick-deck2');
   await click('research-firmware');

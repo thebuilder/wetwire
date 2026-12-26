@@ -44,9 +44,9 @@ function agentStatus(a) {
 function weaponArt(r, id) {
   if (r.dataset.w === (id || '')) return;
   r.dataset.w = id || '';
-  const img = r.querySelector('img'), icon = ({quietUzi:'uzi',emp:'launcher'})[id] || id;
-  img.hidden = !ICON_IMG[icon];
-  if (ICON_IMG[icon]) img.src = 'data:image/png;base64,' + ICON_IMG[icon];
+  const img = r.querySelector('img');
+  img.hidden = !ICON_IMG[id];
+  if (ICON_IMG[id]) img.src = 'data:image/png;base64,' + ICON_IMG[id];
 }
 function showAmmo(wa, a, id) {
   const w = id && WEAPONS[id];

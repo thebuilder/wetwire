@@ -125,7 +125,7 @@ Commit the exported `.ogg` files; the build only copies them. Sound made elsewhe
 
 Weapon and gear icons: `python3 scripts/icons.py add <image.png> <id>` imports upscaled pixel art (e.g.
 512x256 at 4x on transparency) as icon `<id>` and regenerates `src/icons.ts`. `<id>` is the `WEAPONS` or
-`GEAR` key. The agent figure is pixel data in `art/doll/m.px` and `f.px`: one character per pixel, space for transparent, 0 to 5 for brightness. Edit those directly; `node scripts/doll.mjs` regenerates them from the PNGs and overwrites edits. `src/terminal/doll.ts` draws the face, hair and cyborg mods over the body from an `AgentLook`, so add options there. Never convert images to characters: ASCII is only for things drawn as ASCII, like the logo.
+`GEAR` key. `scripts/drawicons.py` draws the ones without source art (EMP grenade, suppressed Uzi, and the research pictures `loaders`, `plug`, `remote`, `cell`); a project whose `icon` is `agent` shows the selected agent instead. The agent figure is pixel data in `art/doll/m.px` and `f.px`: one character per pixel, space for transparent, 0 to 5 for brightness. Edit those directly; `node scripts/doll.mjs` regenerates them from the PNGs and overwrites edits. `src/terminal/doll.ts` draws the face, hair and cyborg mods over the body from an `AgentLook`, so add options there. Never convert images to characters: ASCII is only for things drawn as ASCII, like the logo.
 
 ## Conventions
 

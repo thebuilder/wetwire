@@ -470,6 +470,16 @@ function shopAction(r): SquadAction {
     store(); sfx('door', null, null, 0.5, 1.4); tStatus(r.name + ' // ' + it.name + (isW ? ' IN SLOT ' + (slot + 1) : ' FITTED'));
   } };
 }
+/* A weapon's or a piece of gear's numbers: label, value, the most it could be, and the value as text. */
+type Stat = [string, number, number, string];
+function itemStats(it: any): Stat[] {
+  return !it.kind ? [['WEIGHT', it.w, 6, String(it.w)], ...(it.charges ? [['CHARGES', it.charges, 5, String(it.charges)]] as [string, number, number, string][] : [])]
+    : it.kind === 'jack' ? [['RANGE', it.range, 28, it.range + 'M'], ['CHANNEL', 1, 2, it.chan + 'S'], ['NOISE', 1, 44, 'NONE'], ['WEIGHT', it.w, 6, String(it.w)]]
+    : [['DAMAGE', it.dmg * (it.pellets || 1), 160, it.dmg + (it.pellets ? 'X' + it.pellets : '')], ['RANGE', it.range, 28, it.range + 'M'], ['RATE', it.rof, 15, it.rof + '/S'], ['NOISE', it.noise, 44, it.noise + 'M'], ['WEIGHT', it.w, 6, String(it.w)]];
+}
+function drawStatBars(t: Term, x: number, y: number, w: number, stats: Stat[]) {
+  stats.forEach(([k, v, m, s], i) => { t.put(x, y + i, k, { b: 0.45 }); drawBar(t, x + 8, y + i, Math.max(4, w - 14), v, m, 0.85, 2); t.right(x + w, y + i, s, { b: 0.75 }); });
+}
 function drawGearTab(t: Term, c: Rect, r: any) {
   const cap = CAP[r.mods.arms], wt = recWeight(r), slot = UI.slotSel, sid = slot < 2 ? r.slots[slot] : r.gear;
   for (let i = 0; i < 3; i++) listRow(t, { x: c.x, y: c.y, w: c.w, h: 1 }, c.y + i, 'slot' + i, i === slot, (i < 2 ? 'SLOT ' + (i + 1) : 'GEAR  ').padEnd(8) + slotName(r, i), slotSub(r, i), !(i < 2 ? r.slots[i] : r.gear), 0, () => { UI.slotSel = i; UI.shopSel = null; ui(); });
@@ -493,13 +503,9 @@ function drawGearTab(t: Term, c: Rect, r: any) {
     const x = slot < 2 ? WEAPONS[id] : GEAR[id], lk = slot >= 2 && x.need && !resDone(x.need), eq = slot < 2 ? r.slots.includes(id) : r.gear === id;
     if (i < list.h) listRow(t, list, y + i, 'pick-' + id, id === UI.shopSel, x.name, eq ? 'EQUIPPED' : lk ? 'LOCKED' : x.cost ? fmt(x.cost) : 'FREE', !!lk, eq ? 2 : 0, () => { UI.shopSel = id; ui(); });
   });
-  const dx = c.x + lw + 2, dw = c.w - lw - 2, icon = icons[({quietUzi:'uzi',emp:'launcher'})[UI.shopSel] || UI.shopSel], statX = dx + Math.min(26, Math.floor(dw * 0.5), dw - 18);
+  const dx = c.x + lw + 2, dw = c.w - lw - 2, icon = icons[UI.shopSel], statX = dx + Math.min(26, Math.floor(dw * 0.5), dw - 18);
   if (icon) drawArt(t, icon, { x: dx, y, w: statX - dx - 1, h: 5 }, 2, true);
-  const stats: [string, number, number, string][] = slot >= 2 ? [['WEIGHT', it.w, 6, String(it.w)], ...(it.charges ? [['CHARGES', it.charges, 5, String(it.charges)]] as [string, number, number, string][] : [])]
-    : it.kind === 'jack' ? [['RANGE', it.range, 28, it.range + 'M'], ['CHANNEL', 1, 2, it.chan + 'S'], ['NOISE', 1, 44, 'NONE'], ['WEIGHT', it.w, 6, String(it.w)]]
-    : [['DAMAGE', it.dmg * (it.pellets || 1), 160, it.dmg + (it.pellets ? 'X' + it.pellets : '')], ['RANGE', it.range, 28, it.range + 'M'], ['RATE', it.rof, 15, it.rof + '/S'], ['NOISE', it.noise, 44, it.noise + 'M'], ['WEIGHT', it.w, 6, String(it.w)]];
-  const barW = Math.max(4, c.x + c.w - statX - 14);
-  stats.forEach(([k, v, m, s], i) => { t.put(statX, y + i, k, { b: 0.45 }); drawBar(t, statX + 8, y + i, barW, v, m, 0.85, 2); t.right(c.x + c.w, y + i, s, { b: 0.75 }); });
+  drawStatBars(t, statX, y, c.x + c.w - statX, itemStats(it));
   const desc = it === GEAR.deck2 && resDone('ghostDeck') ? 'All two-charge hacks are silent.' : it.desc;
   const lines = [...wrapMark(desc, dw - 1, 0.75)];
   if (slot < 2 && it.kind !== 'jack') lines.push([seg(it.energy != null ? it.energy + '% PER SHOT // RECHARGES' : it.mag + ' RDS x ' + it.mags + (it.ammo ? '   REFILL ' + fmt(it.ammo) + ' CR' : ''), 0.6)]);
@@ -631,9 +637,12 @@ function researchAction(x: typeof RESEARCH[number]): { label: string; on: (() =>
     store(); sfx('zap', null, null, 0.6, 1.2);
   } };
 }
+export const researchArt = () => RESEARCH.filter(x => x.icon !== 'agent' && !icons[x.icon]).map(x => x.id);   // projects with no picture
 function drawResearch(t: Term, c: Rect) {
-  const [L,D] = panes(t, c, Math.min(46, Math.floor(c.w * .36)), 23);
   const lab = researchState(), x = selectedProject(), projects = visibleProjects();
+  const hiddenIn = (p: typeof x) => RESEARCH.filter(child => child.parent === p.id && !projects.includes(child));
+  const rows = projects.reduce((n, p, i) => n + 1 + (i && !p.parent ? 1 : 0) + (hiddenIn(p).length ? 1 : 0), 0);
+  const [L,D] = panes(t, c, Math.min(46, Math.floor(c.w * .36)), rows + (lab.active ? 5 : 2));
   t.box(L, 'RESEARCH');
   const lr = inner(L);
   let y = lr.y;
@@ -647,7 +656,7 @@ function drawResearch(t: Term, c: Rect) {
     listRow(t, lr, y++, 'res-' + project.id, project === x, prefix + project.name.toUpperCase(), status, false, active ? 2 : 0, () => {
       UI.resSel = RESEARCH.indexOf(project); ui();
     });
-    const hidden = RESEARCH.filter(child => child.parent === project.id && !projects.includes(child));
+    const hidden = hiddenIn(project);
     if (hidden.length) {
       const kind = project.parent ? 'project' : project.id === 'loaders' ? 'weapon' : project.id === 'firmware' ? 'deck upgrade' : 'augmentation';
       t.put(lr.x + (project.parent?5:2), y++, '└─ ' + hidden.length + ' ' + kind + (hidden.length === 1 ? '' : 's'), { b: 0.5 });
@@ -661,11 +670,24 @@ function drawResearch(t: Term, c: Rect) {
     if (active.jobs > 1) drawBar(t, lr.x, row + 1, lr.w, active.jobs - lab.left, active.jobs, 0.85, 2);
   }
   t.box(D, x.name.toUpperCase());
-  const ir = inner(D), icon = icons[x.icon];
-  if (icon) drawArt(t, icon, { x: ir.x, y: ir.y, w: Math.min(40, ir.w), h: 9 }, 2, true);
-  const lines = wrapMark(x.desc, ir.w - 1, 0.85);
+  const ir = inner(D), icon = icons[x.icon], agent = x.icon === 'agent', v = { mods2: 2, mods3: 3 }[x.id];
+  // implants show on the selected agent, beside what they change; everything else gets the room its text leaves
+  const fw = agent ? Math.floor(ir.w * (t.compact ? 0.5 : 0.4)) : 0, tw = ir.w - fw - 1;
+  const lines = wrapMark(x.desc, tw - 1, 0.85);
   if (!resDone(x.id) && active !== x) lines.push([], [seg(x.jobs + (x.jobs === 1 ? ' MISSION' : ' MISSIONS'), 0.65)]);
-  drawLines(t, { x: ir.x, y: ir.y + 10, w: ir.w - 1, h: ir.h - 12 }, lines, 'res');
+  const item = WEAPONS[x.unlock] || GEAR[x.id], stats = item ? itemStats(item) : [];
+  const under = lines.length + (stats.length ? stats.length + 1 : 0), top = agent ? ir.y + 1 : ir.y + Math.max(5, ir.h - under - 3) + 1;
+  if (agent) {
+    const look = lookOf(selectedRec());
+    t.pixels({ x: ir.x + tw + 1, y: ir.y, w: fw, h: ir.h }, dollBitmap(v ? { ...look, mods: { arms: v, legs: v, chest: v, eyes: v, heart: v, brain: v } } : look, v ? undefined : 'chest'));
+  } else if (icon) drawArt(t, icon, { x: ir.x, y: ir.y, w: ir.w, h: top - ir.y - 1 }, 2);
+  drawLines(t, { x: ir.x, y: top, w: tw, h: ir.y + ir.h - 2 - top }, lines, 'res');
+  drawStatBars(t, ir.x, top + lines.length + 1, Math.min(ir.w, 60), stats);
+  if (v) MOD_ORDER.forEach((k, i) => {
+    const y = top + lines.length + 1 + i, [stat, val] = MOD_STAT[k];
+    t.put(ir.x, y, k.toUpperCase(), { b: 0.85 }); t.put(ir.x + 7, y, stat.split('  ')[0], { b: 0.45 });
+    t.right(ir.x + Math.min(tw - 1, 28), y, val(modAt(k, v)).split(' ')[0], { b: 1, hue: 2 });
+  });
   const a = researchAction(x);
   if (a.label) drawLineAt(t, ir.x, ir.y + ir.h - 1, [btn(a.label, 'fund', a.on, true)]);
 }

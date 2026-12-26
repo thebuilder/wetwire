@@ -354,7 +354,7 @@ export function nearestRoad(x, z) {
 }
 
 /* ================================================================ audio */
-export const AU = { volume: 0.9, ctx: null, master: null, music: null, tactical: null, sfx: null, buf: {}, on: false, cur: null, src: null, gain: null, pending: null, loaded: false, act: {}, set: null };
+export const AU = { volume: 0.9, ctx: null, master: null, music: null, tactical: null, sfx: null, buf: {}, on: false, cur: null, src: null, gain: null, pending: null, at: 0, loaded: false, act: {}, set: null };
 // one loop split into layers that always play in sync: only their volumes follow the mission. mix[level][layer]
 export const MUSIC_SETS = {
   // level 2 is its own faster song, cut to on a beat: a tempo change can't be a layer
@@ -371,8 +371,8 @@ export const SFX_SET = {
   hit_hard: [5, 1.2], hit_body: [4, 0.32], scream: [9, 0.27], door: [4, 0.6], ignite: [3, 1], flame: [3, 0.8], alarm: [4, 0.75], siren: [2, 0.55], mindjack: [2, 0.5], hack: [2, 0.6], zap: [2, 0.8],
   reload: [4, 0.85, 2], reload_heavy: [4, 0.6, 2], dry: [4, 1, 1], pickup: [4, 1, 2], crate: [3, 1, 1],
 };
-// what a place sounds like under the music: loops in audio/generated, one at a time, and their gain
-export const BEDS = { rain: 0.6, city: 0.8, vault: 0.7 };
+// what a place sounds like under the music: loops in audio/generated, one at a time, and the gain they settle at
+export const BEDS = { rain: 0.28, city: 0.5, vault: 0.42 };
 const SFX_FILES = Object.entries(SFX_SET).flatMap(([n, v]) => Array.from({ length: v[0] }, (_, i) => n + '_' + (i + 1)));
 export function audioInit() {
   if (AU.ctx) { if (AU.ctx.state === 'suspended') AU.ctx.resume(); return; }
@@ -394,17 +394,19 @@ export function audioInit() {
     }).catch(() => {})))
     .then(() => { AU.loaded = true; if (planning) tacticalAudio(true); });   // sound switched on during a pause
 }
-let bed: { name: string; s: AudioBufferSourceNode; g: GainNode } | null = null;
-// goes through the pause and Wetwire filters like the music, but keeps its own level
+let bed: { name: string; s: AudioBufferSourceNode; lfo: OscillatorNode; g: GainNode } | null = null;
+// Goes through the pause and Wetwire filters like the music, but keeps its own level. It sets the scene, then sinks back,
+// and swells slowly, because an even noise turns into a drone.
 export function playBed(name: keyof typeof BEDS | null) {
   if (!AU.ctx || (bed?.name ?? null) === name || (name && !AU.buf[name])) return;
   const t = AU.ctx.currentTime;
-  if (bed) { bed.g.gain.cancelScheduledValues(t); bed.g.gain.setTargetAtTime(0, t, 0.4); bed.s.stop(t + 2.5); bed = null; }
+  if (bed) { bed.g.gain.cancelScheduledValues(t); bed.g.gain.setTargetAtTime(0, t, 0.4); bed.s.stop(t + 2.5); bed.lfo.stop(t + 2.5); bed = null; }
   if (!name) return;
-  const s = AU.ctx.createBufferSource(), g = AU.ctx.createGain();
-  s.buffer = AU.buf[name]; s.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(BEDS[name], t, 0.8);
-  s.connect(g); g.connect(planFilter); s.start(t);
-  bed = { name, s, g };
+  const s = AU.ctx.createBufferSource(), g = AU.ctx.createGain(), swell = AU.ctx.createGain(), lfo = AU.ctx.createOscillator(), depth = AU.ctx.createGain();
+  s.buffer = AU.buf[name]; s.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(BEDS[name] * 1.6, t, 0.8); g.gain.setTargetAtTime(BEDS[name], t + 5, 3);
+  lfo.frequency.value = 1 / 17; depth.gain.value = 0.4; lfo.connect(depth); depth.connect(swell.gain);
+  s.connect(swell); swell.connect(g); g.connect(planFilter); s.start(t); lfo.start(t);
+  bed = { name, s, lfo, g };
 }
 export const bedNow = () => bed && { name: bed.name, gain: bed.g.gain.value };
 export function setSound(on) {
@@ -425,7 +427,7 @@ export function playMusic(name, fade?) {
   if (sg.ls != null) { s.loop = true; s.loopStart = sg.ls; s.loopEnd = sg.le; }
   const g = AU.ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(sg.g, t + Math.max(0.05, fade * 0.6));
   s.connect(g); g.connect(AU.music); s.start(t);
-  AU.src = s; AU.gain = g;
+  AU.src = s; AU.gain = g; AU.at = t;
 }
 function fadeSong(t, fade) {
   if (!AU.src) return;
@@ -443,12 +445,13 @@ export function playSet(name, level) {
   const M = MUSIC_SETS[name], now = AU.ctx.currentTime;
   if (!AU.set || AU.set.name !== name) {
     if (!M.layers.every((n) => AU.buf[n]) || !AU.buf[M.combat.song]) return false;
-    fadeSong(now, 2); stopSet(now, 2); AU.cur = null; AU.pending = null;
-    const t0 = now + 0.1;
+    // The base song may already play alone, from before the layers had loaded: carry on from its place, or two copies overlap.
+    const on = AU.src && AU.cur === M.layers[0], t0 = on ? AU.at : now + 0.5, pos = on ? now - t0 : 0, len = M.le - M.ls;
+    fadeSong(now, on ? 2 : 0.8); stopSet(now, 0.8); AU.cur = null; AU.pending = null;
     const parts = M.layers.map((n) => {
       const s = AU.ctx.createBufferSource(), g = AU.ctx.createGain();
       s.buffer = AU.buf[n]; s.loop = true; s.loopStart = M.ls; s.loopEnd = M.le; g.gain.value = 0;
-      s.connect(g); g.connect(AU.music); s.start(t0);
+      s.connect(g); g.connect(AU.music); s.start(Math.max(now, t0), pos < M.le ? pos : M.ls + (pos - M.ls) % len);
       return { s, g };
     });
     AU.set = { name, t0, level: -1, parts, combat: null };
@@ -467,7 +470,7 @@ export function playSet(name, level) {
     }
     for (const l of S.parts) ramp(l.g.gain, now, beat, 0, 0.15);
   } else {
-    let from = S.level < 0 ? now : null;
+    let from = S.level < 0 ? Math.max(now, S.t0) : null;
     if (S.combat) {
       const C = S.combat, end = Math.max(now, C.t0) + M.combat.bar - ((Math.max(now, C.t0) - C.t0) % M.combat.bar);
       ramp(C.g.gain, now, end, 0, 1); C.s.stop(end + 1.1); S.combat = null;

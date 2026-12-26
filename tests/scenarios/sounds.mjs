@@ -1,14 +1,31 @@
 // What a place sounds like under the music, and the squad's own handling sounds.
 export default async ({ page, ev, expect }) => {
+  // every start of a loop of music, with where in the song it begins
+  await page.evaluate(() => {
+    const real = AudioBufferSourceNode.prototype.start;
+    window.starts = [];
+    AudioBufferSourceNode.prototype.start = function (at = 0, from = 0) { if (this.buffer?.duration > 60) window.starts.push({ s: this, origin: at - from, song: this.buffer }); return real.call(this, at, from); };
+  });
   await ev(() => window.__wetwire.setSound(true));
   await page.waitForFunction(() => window.__wetwire.AU.loaded);
+  const copies = () => ev(() => { const a = window.__wetwire.AU; return window.starts.filter((x) => x.song === a.buf.infiltration).map((x) => x.origin); });
+  await ev(() => { const w = window.__wetwire; window.starts.length = 0; w.startMission(w.MISSIONS[0]); w.endArrival?.(); });
+  await page.waitForFunction(() => window.__wetwire.missionT > 0.5);
+  expect((await copies()).length === 1, 'a contract starts its song once, got ' + await copies());
+  // sound still loading at the start: the song plays alone first, and the layers join where it is
+  await ev(() => { const w = window.__wetwire; w.setPause(true); w.playMusic('theme', 0.05); window.starts.length = 0; w.playMusic('infiltration', 0.05); });
+  await page.waitForTimeout(700);
+  await ev(() => window.__wetwire.playSet('sneak', 0));
+  const [alone, layered] = await copies();
+  expect(Math.abs(alone - layered) < 0.01, 'the layers join the song in step, off by ' + (layered - alone));
+  await ev(() => window.__wetwire.showTerminal('contracts'));
   const bed = () => ev(() => window.__wetwire.bedNow()?.name ?? null);
   expect(await bed() === null, 'the menus have no background');
   for (const [id, want] of [['compound', 'rain'], ['varga', 'city'], ['archive', 'vault']]) {
     await ev((id) => { const w = window.__wetwire; w.startMission(w.MISSIONS.find((m) => m.id === id)); }, id);
     expect(await bed() === want, `${id} sounds like ${want}, got ${await bed()}`);
   }
-  await page.waitForFunction(() => window.__wetwire.bedNow().gain > 0.5, null, { timeout: 15000 });
+  await page.waitForFunction(() => window.__wetwire.bedNow().gain > 0.4, null, { timeout: 15000 });
   const heard = await ev(() => {
     const w = window.__wetwire, a = w.agents[0], id = a.slots[a.cur] || 'pistol', heard = [];
     w.setPause(true);

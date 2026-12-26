@@ -1,4 +1,4 @@
-import { $, TAU, ctx } from './core';
+import { $, TAU, ctx, touch } from './core';
 import { WORLD } from './world_head';
 import { groundY } from './layout';
 import { DPR, sfx, tacticalAudio, toScreen } from './engine';
@@ -28,6 +28,12 @@ const TIPS = {
   pickup: 'Click a dropped weapon to swap. Amber is new tech: carry it home for the lab.',
   extract: 'Get every survivor to the extraction point.',
 };
+const TOUCH_TIPS = {
+  start: 'Tap to move. Double-tap to run. Tap a guard to attack. Pause to plan.',
+  uplink: 'Open the Wetwire. Tap an uplink to see what it reaches.',
+  ammo: 'Low ammo. Walk over a dropped weapon for ammo, or tap it to swap.',
+  pickup: 'Tap a dropped weapon to swap. Amber is new tech: carry it home for the lab.',
+};
 let tipEl = null, tipT = 0;
 function tip(id) {
   if (!SAVE.tipsOn && SAVE.tipsOn !== undefined) return;
@@ -35,7 +41,7 @@ function tip(id) {
   if (SAVE.tips[id] || state !== 'play') return;
   if (tipT > 0 && id !== 'start') return;
   SAVE.tips[id] = 1; store();
-  $('#tipT').textContent = TIPS[id]; $('#tip').hidden = false; tipT = 10;
+  $('#tipT').textContent = touch.matches && TOUCH_TIPS[id] || TIPS[id]; $('#tip').hidden = false; tipT = 10;
 }
 $('#tipX').addEventListener('click', () => { $('#tip').hidden = true; tipT = 0; });
 export function tipTick(dt) {

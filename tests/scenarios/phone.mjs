@@ -38,7 +38,9 @@ export default async ({ page, log, expect }) => {
     await tap('pick');
     expect(await ev(() => window.__wetwire.termUI.page) === 'squad', name + ': tapping select contract opens the squad');
     await p.waitForTimeout(300); await shot('squad');
-    await ev(() => window.__wetwire.openPage('system')); await p.waitForTimeout(200);
+    await ev(() => window.__wetwire.openPage('system')); await p.waitForTimeout(200); await shot('system');
+    const manual = await ev(() => window.__wetwire.term.screenText().join('\n'));
+    expect(/DOUBLE TAP/.test(manual) && /TOWERS +Tap/.test(manual) && !/LMB|WASD|Click/.test(manual), name + ': the field manual teaches touch, to its last line');
     await tap('page-contracts');
     expect(await ev(() => window.__wetwire.termUI.page) === 'contracts', name + ': tapping a tab opens it');
     await tap('page-squad');

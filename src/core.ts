@@ -28,6 +28,7 @@ export const Rr = (a, b) => a + (b - a) * R();
 export const Rpick = (a) => a[Math.floor(R() * a.length)];
 export const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
 export const hex3 = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
+export const touch = matchMedia('(pointer:coarse)');
 export const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const portraitPhone = matchMedia('(max-width:640px) and (orientation:portrait)');
 

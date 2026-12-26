@@ -1,4 +1,4 @@
-import { $, clamp, portraitPhone } from './core';
+import { $, clamp, portraitPhone, touch } from './core';
 import { SAVE, store } from './campaign';
 import { DPR, SH, SW, camT, toScreen } from './engine';
 import { squadCenter } from './sim';
@@ -6,7 +6,6 @@ import { MS, agents, hackJob, hackOn, missionT, people, selected, stats, target 
 import { paused, setPause } from './tactical';
 import { deckAgent, jeepUnavailable } from './wetwire';
 
-const touch = matchMedia('(pointer:coarse)');
 const lesson = $('#lesson');
 let marked: HTMLElement | null = null;
 

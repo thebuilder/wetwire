@@ -1,6 +1,6 @@
 // The company terminal: everything between missions, drawn on the CRT grid. Title, save file select, the Kessel
 // login, then the pages. Immediate mode: each frame redraws from the save, so handlers only change state.
-import { $, REDUCED, clamp, glCanvas } from './core';
+import { $, REDUCED, clamp, glCanvas, touch } from './core';
 import { WEATHER } from './world_load';
 import { AU, audioInit, playBed, playMusic, setSound, sfx } from './engine';
 import { agentStats, practice, CAP, GEAR, MISSIONS, MOD_COST, MOD_NEED, MOD_ORDER, MOD_TXT, RESEARCH, SAVE, SAVE_FILES, WEAPONS, ammoCost, chargeCost, derive, fileInfo, freshSave, fullAmmo, lookOf, openFile, rebuild, rebuildCost, recWeight, refill, resDone, researchUnlocked, saveFile, setSAVE, store, HEAT_NAMES, SUPPORT, coolCost, coolTo, heatTier, supportFor, supportOpen } from './campaign';
@@ -29,7 +29,7 @@ const LOGIN_TIME = 2.8;
 const FILE_NAMES = ['NODE 7', 'NODE 3', 'NODE 12'];
 const LOOK_ROWS = ['skin', 'hair', 'brow', 'mouth', 'scar'];
 const LOOK_OPTS = { skin: SKINS, hair: HAIRS, brow: BROWS, mouth: MOUTHS };
-const MANUAL = [
+const MOUSE = [
   ['LMB', 'Select or move. Double-click to run. Drag to select.'],
   ['RMB', 'Attack a target. Hold to fire at the ground.'],
   ['SHIFT', 'Queue a move, attack or pickup.'],
@@ -42,11 +42,26 @@ const MANUAL = [
   ['F', 'Take a stopped vehicle or get out.'],
   ['WASD', 'Pan. Q / E rotate. Mouse wheel zooms.'],
   ['ESC', 'Sound, restart or abort.'],
+];
+const TOUCH = [
+  ['TAP', 'Move, attack a guard or pick up a weapon.'],
+  ['DOUBLE TAP', 'Run.'],
+  ['DRAG', 'Look around. Pinch to zoom.'],
+  ['PORTRAIT', 'Select an agent. Tap twice to centre.'],
+  ['SQUAD', 'Select everyone.'],
+  ['FIRE', 'Aim the next tap at anyone, or at the ground.'],
+  ['WEAPON', 'Switch weapon. Tap the one in hand to hold fire.'],
+  ['PAUSE', 'Stop time and issue orders.'],
+  ['WETWIRE', 'Connect to an uplink, then pick a device.'],
+  ['ENTER', 'Take a stopped vehicle or get out.'],
+  ['MENU', 'Sound, restart or abort.'],
+];
+const ADVICE = [
   ['', ''],
   ['STEALTH', 'Stay in shadow. Searchlights expose you.'],
-  ['AMMO', 'Walk over guns for ammo. Click to swap. Refills cost credits.'],
-  ['FIRE', 'Shoot fuel drums to ignite nearby targets.'],
-  ['TOWERS', 'Click a cleared tower to send two agents up for extra range.'],
+  ['AMMO', 'Walk over guns for ammo. %s to swap. Refills cost credits.'],
+  ['FUEL', 'Shoot drums to ignite nearby targets.'],
+  ['TOWERS', '%s a cleared tower to send two agents up for extra range.'],
 ];
 const PREFS_KEY = 'wetwire.term';
 const prefs = (() => { try { return { phosphor: 'teal', crt: 0.3, ...JSON.parse(localStorage.getItem(PREFS_KEY)) }; } catch (e) { return { phosphor: 'teal', crt: 0.3 }; } })();
@@ -171,7 +186,7 @@ function drawTitle(t: Term, now: number) {
   t.pixels({ x: 0, y, w: t.cols, h }, wordmarkBitmap(now, el));
   t.pixels(FULL(t), circuitBitmap(now, el, markPlace(t)));
   t.glitch = introGlitch(el);
-  if (el > INTRO_END && Math.floor(now / 600) % 2 === 0) t.center(FULL(t), y + h, '[ PRESS ANY KEY ]', { b: 0.7 });
+  if (el > INTRO_END && Math.floor(now / 600) % 2 === 0) t.center(FULL(t), y + h, touch.matches ? '[ TAP TO START ]' : '[ PRESS ANY KEY ]', { b: 0.7 });
   t.region(FULL(t), 'next', advanceTitle);
 }
 /* Logging in: the file is the player's, the machine it runs on is Kessel's. */
@@ -710,12 +725,12 @@ function drawSystem(t: Term, c: Rect) {
   drawLineAt(t, ir.x, ir.y + 5, [btn('REPLAY TIPS', 'set-tipr', () => { SAVE.tips = { replayCompound: true }; SAVE.tipsOn = true; store(); tStatus('FIELD TIPS WILL SHOW AGAIN'); })]);
   drawLineAt(t, ir.x, ir.y + 6, [btn('COMBAT SIMULATOR', 'set-sim', openCombatSim)]);
   drawLineAt(t, ir.x, ir.y + ir.h - 3, [btn('LOG OUT', 'logout', logOut)]);
-  drawLineAt(t, ir.x, ir.y + ir.h - 1, [UI.wipeArm ? { ...btn('CLICK AGAIN TO WIPE ' + FILE_NAMES[saveFile], 'wipe', wipeCampaign), s: { b: 1, hue: 1, inv: true } } : btn('NEW CAMPAIGN', 'wipe', wipeCampaign)]);
+  drawLineAt(t, ir.x, ir.y + ir.h - 1, [UI.wipeArm ? { ...btn((touch.matches ? 'TAP' : 'CLICK') + ' AGAIN TO WIPE ' + FILE_NAMES[saveFile], 'wipe', wipeCampaign), s: { b: 1, hue: 1, inv: true } } : btn('NEW CAMPAIGN', 'wipe', wipeCampaign)]);
   t.box(D, 'FIELD MANUAL');
   const mr = inner(D), lines: Line[] = [];
-  for (const [k, v] of MANUAL) {
+  for (const [k, v] of [...(touch.matches ? TOUCH : MOUSE), ...ADVICE]) {
     if (!k) lines.push([]);
-    else wrapMark(v, mr.w - 12, 0.8).forEach((l, i) => lines.push([{ ...seg(i ? '' : k, 0.95, 2), x: 0 }, { t: '', x: 11 }, ...l]));
+    else wrapMark(v.replace('%s', touch.matches ? 'Tap' : 'Click'), mr.w - 12, 0.8).forEach((l, i) => lines.push([{ ...seg(i ? '' : k, 0.95, 2), x: 0 }, { t: '', x: 11 }, ...l]));
   }
   drawLines(t, { x: mr.x, y: mr.y, w: mr.w - 1, h: mr.h }, lines, 'man');
 }

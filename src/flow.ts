@@ -1,8 +1,8 @@
 import { $, R, Rpick, clamp, lerp } from './core';
 import { WORLD } from './world_head';
 import { LEVEL, RN, inPlay } from './layout';
-import { loadWorld } from './world_load';
-import { camT, playMusic, playSet } from './engine';
+import { loadWorld, placeBed } from './world_load';
+import { camT, playBed, playMusic, playSet } from './engine';
 import { GEAR, RESEARCH, SAVE, WEAPONS, ammoCost, chargeCost, fullAmmo, mkRec, refill, researchUnlocked, store, unlocksOf, HEAT_NAMES, tierOf } from './campaign';
 import { MS, agents, clearMission, heat, heatPeak, lastCombat, missionT, mkCar, people, setAgents, setMS, setMissionT, setObj, setState, setTarget, spawnCiv, spawnFlyers, state, stats, target, time } from './setup';
 import { squadCenter } from './sim';
@@ -34,6 +34,7 @@ export function updateMission(dt) {
   }
   const combat = time - lastCombat < 8;
   if (!playSet('sneak', combat ? 2 : MS.alarm > 0 || heat > 15 ? 1 : 0)) playMusic(combat ? 'danger' : 'infiltration', combat ? 0.4 : 2.5);
+  playBed(placeBed());   // again here for sound switched on mid-mission
 }
 // a test that runs mission after mission reads MS.end and starts the next run itself
 let fastEnd = false;

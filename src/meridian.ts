@@ -124,7 +124,7 @@ ZONES.archive = () => {
   addLight(20, 3, 107, 15, amber, 'lamp');
   pad(56, 121);
 };
-defineLevel('archive', { ...site, air: { fog: [.02, .016, .014], fogDen: .006, sky: [.11, .11, .115], key: [.17, .155, .13] }, name: 'Meridian vault', seed: 422, bounds: [0, 0, 112, 132], zones: [{ type: 'archive', rect: [0, 0, 112, 132] }],
+defineLevel('archive', { ...site, indoors: true, air: { fog: [.02, .016, .014], fogDen: .006, sky: [.11, .11, .115], key: [.17, .155, .13] }, name: 'Meridian vault', seed: 422, bounds: [0, 0, 112, 132], zones: [{ type: 'archive', rect: [0, 0, 112, 132] }],
   walls: vault, extract: [56, 121], spots: { start: [56, 120], target: [56, 18] },
   uplinks: [{ x: 42, z: 105, label: 'RECEPTION', r: 60 }, { x: 60, z: 49, label: 'STACK CONTROL', r: 60 }] });
 
@@ -249,7 +249,7 @@ ZONES.cryo = () => {
   camera(43, 34, .9); camera(84, 60, .5); camera(124, 62, -.5);
   pad(17, 46);
 };
-defineLevel('cryo', { ...site, air: { fog: [.01, .02, .035], fogDen: .006, sky: [.105, .125, .17], key: [.14, .165, .21] }, name: 'Kessel cryobank', seed: 423, bounds: [0, 0, 164, 92], zones: [{ type: 'cryo', rect: [0, 0, 164, 92] }],
+defineLevel('cryo', { ...site, indoors: true, air: { fog: [.01, .02, .035], fogDen: .006, sky: [.105, .125, .17], key: [.14, .165, .21] }, name: 'Kessel cryobank', seed: 423, bounds: [0, 0, 164, 92], zones: [{ type: 'cryo', rect: [0, 0, 164, 92] }],
   walls: wards, extract: [17, 46], spots: { start: [18, 46], target: [59, 20] },
   uplinks: [{ x: 32, z: 52, label: 'RECEPTION', r: 54 }, { x: 74, z: 42, label: 'WARD BUS', r: 56 }, { x: 114, z: 42, label: 'DEEP WARD', r: 56 }] });
 

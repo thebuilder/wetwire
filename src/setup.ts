@@ -7,8 +7,8 @@ import { CX0, CX1, CZ0, CZ1, ROADX, ruskPost } from './world_build';
 import { LEVEL, LEVELS, PEDS, RN, edgeOf, inPlay, nearestPed, pedPos, randomPed } from './layout';
 import { outfits } from './agentmodel';
 import { parts, tracers } from './models';
-import { loadWorld, setGateCells } from './world_load';
-import { wireAudio, camT, camYaw, camYawTo, findPath, nearestNode, nearestOpen, nearestRoad, playMusic, roadRoute, routeLen, setCamYaw, setCamYawTo } from './engine';
+import { loadWorld, placeBed, setGateCells } from './world_load';
+import { wireAudio, camT, camYaw, camYawTo, findPath, nearestNode, nearestOpen, nearestRoad, playBed, playMusic, roadRoute, routeLen, setCamYaw, setCamYawTo } from './engine';
 import { SAVE, setSAVE, store, WEAPONS, derive, lookOf, practice } from './campaign';
 import { say, sayLog } from './sim';
 import { fires, setFires, setScreamT } from './chaos';
@@ -372,7 +372,7 @@ export function startMission(def, guided = false) {
   $('#termS').hidden = true;
   $('#hud').hidden = false;
   startTutorial(guided);
-  playMusic('infiltration', 2);
+  playMusic('infiltration', 2); playBed(placeBed());
   if (!MS.tutorial) say('SQUAD DEPLOYED // ' + def.region.toUpperCase(), '');
   if (def.id !== 'courier' && def.id !== 'compound') say(MS.support || def.targetMsg || { varga: 'TARGET: PINK UNDERGLOW LIMO // ARMOURED', halden: 'TARGET: DR. HALDEN // WHITE COAT, TWO GUARDS' }[def.id], 'warn');
 }

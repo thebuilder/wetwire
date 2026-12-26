@@ -2,7 +2,7 @@
 // login, then the pages. Immediate mode: each frame redraws from the save, so handlers only change state.
 import { $, REDUCED, clamp, glCanvas } from './core';
 import { WEATHER } from './world_load';
-import { AU, audioInit, playMusic, setSound, sfx } from './engine';
+import { AU, audioInit, playBed, playMusic, setSound, sfx } from './engine';
 import { agentStats, practice, CAP, GEAR, MISSIONS, MOD_COST, MOD_NEED, MOD_ORDER, MOD_TXT, RESEARCH, SAVE, SAVE_FILES, WEAPONS, ammoCost, chargeCost, derive, fileInfo, freshSave, fullAmmo, lookOf, openFile, rebuild, rebuildCost, recWeight, refill, resDone, researchUnlocked, saveFile, setSAVE, store, HEAT_NAMES, SUPPORT, coolCost, coolTo, heatTier, supportFor, supportOpen } from './campaign';
 import { beginArrival } from './arrival';
 import { startMission, restartMission } from './setup';
@@ -766,7 +766,7 @@ export function showTerminal(p) {
   UI.screen = 'page';
   if (planDef && !contractUnlocked(planDef)) planDef = null;
   openPage(p || UI.page);
-  playMusic('theme', 1.5);
+  playMusic('theme', 1.5); playBed(null);
 }
 export function openPage(p) {
   if (p === 'research' && !researchUnlocked()) {

@@ -365,11 +365,14 @@ export const SONGS = {
   danger: { g: 1.0, ls: 25.6, le: 51.2 }, complete: { g: 1.15 }, failed: { g: 1.8 },
 };
 const SFXN = ['ack', 'ui'];
-// ElevenLabs effects in audio/generated: name: [takes, gain]. One take is picked per play, name_1.ogg up to name_<takes>.ogg
+// ElevenLabs effects in audio/generated: name: [takes, gain, most at once (6)]. One take is picked per play, name_1.ogg up to name_<takes>.ogg
 export const SFX_SET = {
   pistol: [2, 1], silenced: [2, 0.39], uzi: [2, 0.87], shotgun: [3, 1.3], rifle: [3, 1], minigun: [4, 0.68], beam: [5, 0.79], rocket: [3, 1], explosion: [3, 1],
   hit_hard: [5, 1.2], hit_body: [4, 0.32], scream: [9, 0.27], door: [4, 0.6], ignite: [3, 1], flame: [3, 0.8], alarm: [4, 0.75], siren: [2, 0.55], mindjack: [2, 0.5], hack: [2, 0.6], zap: [2, 0.8],
+  reload: [4, 0.85, 2], reload_heavy: [4, 0.6, 2], dry: [4, 1, 1], pickup: [4, 1, 2], crate: [3, 1, 1],
 };
+// what a place sounds like under the music: loops in audio/generated, one at a time, and their gain
+export const BEDS = { rain: 0.6, city: 0.8, vault: 0.7 };
 const SFX_FILES = Object.entries(SFX_SET).flatMap(([n, v]) => Array.from({ length: v[0] }, (_, i) => n + '_' + (i + 1)));
 export function audioInit() {
   if (AU.ctx) { if (AU.ctx.state === 'suspended') AU.ctx.resume(); return; }
@@ -383,7 +386,7 @@ export function audioInit() {
   AU.sfx = AU.ctx.createGain(); AU.sfx.gain.value = 0.75;
   const lim = AU.ctx.createDynamicsCompressor(); lim.threshold.value = -10; lim.ratio.value = 8; lim.attack.value = 0.002; lim.release.value = 0.12;   // a firefight stacks shots
   AU.sfx.connect(lim); lim.connect(AU.master);
-  const names = [...new Set(Object.keys(SONGS).concat('tactical', SFXN, SFX_FILES, Object.values(MUSIC_SETS).flatMap((m) => [...m.layers, m.combat.song])))];
+  const names = [...new Set(Object.keys(SONGS).concat('tactical', SFXN, SFX_FILES, Object.keys(BEDS), Object.values(MUSIC_SETS).flatMap((m) => [...m.layers, m.combat.song])))];
   Promise.all(names.map((n) => fetch('audio/' + n + '.ogg').then((r) => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); })
     .then((ab) => AU.ctx.decodeAudioData(ab)).then((b) => {
       AU.buf[n] = b;
@@ -391,6 +394,19 @@ export function audioInit() {
     }).catch(() => {})))
     .then(() => { AU.loaded = true; if (planning) tacticalAudio(true); });   // sound switched on during a pause
 }
+let bed: { name: string; s: AudioBufferSourceNode; g: GainNode } | null = null;
+// goes through the pause and Wetwire filters like the music, but keeps its own level
+export function playBed(name: keyof typeof BEDS | null) {
+  if (!AU.ctx || (bed?.name ?? null) === name || (name && !AU.buf[name])) return;
+  const t = AU.ctx.currentTime;
+  if (bed) { bed.g.gain.cancelScheduledValues(t); bed.g.gain.setTargetAtTime(0, t, 0.4); bed.s.stop(t + 2.5); bed = null; }
+  if (!name) return;
+  const s = AU.ctx.createBufferSource(), g = AU.ctx.createGain();
+  s.buffer = AU.buf[name]; s.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(BEDS[name], t, 0.8);
+  s.connect(g); g.connect(planFilter); s.start(t);
+  bed = { name, s, g };
+}
+export const bedNow = () => bed && { name: bed.name, gain: bed.g.gain.value };
 export function setSound(on) {
   AU.on = on;
   if (on) audioInit();
@@ -465,13 +481,13 @@ export function playSet(name, level) {
   S.level = level;
   return true;
 }
-export function sfx(name, x, z, vol, rate?) {
+export function sfx(name, x, z, vol?, rate?) {
   if (!AU.ctx || !AU.on) return;
   const set = SFX_SET[name], b = AU.buf[set ? name + '_' + (1 + Math.floor(Math.random() * set[0])) : name]; if (!b) return;   // Math.random: sound must not move the sim's seed
   let att = 1;
   if (x != null) { const d = Math.hypot(x - camT.x, z - camT.z); att = clamp(1 - (d - 12) / 55, 0, 1); }
   if (att < 0.03) return;
-  if ((AU.act[name] || 0) > 5) return;
+  if ((AU.act[name] || 0) >= (set?.[2] ?? 6)) return;
   if (name === 'ui') {
     const t = AU.ctx.currentTime, o = AU.ctx.createOscillator(), g = AU.ctx.createGain();
     o.type = 'square'; o.frequency.setValueAtTime(520 * (rate || 1), t); o.frequency.exponentialRampToValueAtTime(260 * (rate || 1), t + 0.03);

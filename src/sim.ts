@@ -426,12 +426,12 @@ export function startReload(a) {
   if (am.res <= 0) {
     if (am.mag <= 0) {
       const other = a.slots[1 - a.cur];
-      if (other && hasAmmo(a, other)) { a.cur = 1 - a.cur; say(a.name + ': ' + w.name + ' DRY // SWITCHING', 'warn'); hudSquad(); }
-      else if (!a.drySaid || time - a.drySaid > 4) { say(a.name + ': OUT OF AMMO', 'bad'); a.drySaid = time; }
+      if (other && hasAmmo(a, other)) { a.cur = 1 - a.cur; say(a.name + ': ' + w.name + ' DRY // SWITCHING', 'warn'); sfx('dry', a.x, a.z); hudSquad(); }
+      else if (!a.drySaid || time - a.drySaid > 4) { say(a.name + ': OUT OF AMMO', 'bad'); sfx('dry', a.x, a.z); a.drySaid = time; }
     }
     return;
   }
-  a.reloadT = w.reload; sfx('ui', a.x, a.z, 0.5, 0.6);
+  a.reloadT = w.reload; sfx(w.rig ? 'reload_heavy' : 'reload', a.x, a.z);
 }
 function agentFire(a, tx, tz) {
   const id = a.slots[a.cur]; if (!id || a.reloadT > 0) return false;
@@ -613,21 +613,21 @@ function tryPickup(a, it, forced) {
   if (si >= 0) {
     if (w.energy == null) { const am = a.ammo[it.id] || (a.ammo[it.id] = { mag: 0, res: 0 }); const room = Math.max(0, w.mag * w.mags - am.mag - am.res), n = Math.min(room, it.mag + it.res); am.res += n; if (n) say(a.name + ': ' + w.name + ' AMMO +' + n, ''); else return false; }
     else a.cell = 100;
-    sfx('ui', a.x, a.z, 0.5, 1.4); return true;
+    sfx('pickup', a.x, a.z); return true;
   }
   const empty = a.slots.indexOf(null), cur = a.slots.reduce((s, id) => s + (id ? WEAPONS[id].w : 0), 0) + (a.gear ? GEAR[a.gear].w : 0);
   if (empty >= 0) {
     if (cur + w.w > a.d.cap + 3) { if (forced) say(a.name + ': ' + w.name + ' TOO HEAVY // NEEDS STRONGER ARMS', 'warn'); return false; }
     if (cur + w.w > a.d.cap && !forced) return false;
     a.slots[empty] = it.id; a.ammo[it.id] = { mag: it.mag, res: it.res }; a.cur = empty;
-    say(a.name + ' TOOK THE ' + w.name + (agentLoad(a) > a.d.cap ? ' // OVERLOADED, MOVING SLOWER' : ''), agentLoad(a) > a.d.cap ? 'warn' : ''); sfx('ui', a.x, a.z, 0.6, 1.4); hudSquad(); return true;
+    say(a.name + ' TOOK THE ' + w.name + (agentLoad(a) > a.d.cap ? ' // OVERLOADED, MOVING SLOWER' : ''), agentLoad(a) > a.d.cap ? 'warn' : ''); sfx('pickup', a.x, a.z); hudSquad(); return true;
   }
   if (!forced) return false;
   const old = a.slots[a.cur], ow = old ? WEAPONS[old].w : 0;
   if (cur - ow + w.w > a.d.cap + 3) { say(a.name + ': ' + w.name + ' TOO HEAVY // NEEDS STRONGER ARMS', 'warn'); return false; }
   if (old) { const am = a.ammo[old] || { mag: 0, res: 0 }; pickups.push({ id: old, x: a.x + 0.7, z: a.z + 0.3, mag: am.mag, res: am.res, spin: 0, cool: 2 }); delete a.ammo[old]; }
   a.slots[a.cur] = it.id; a.ammo[it.id] = { mag: it.mag, res: it.res };
-  say(a.name + ' SWAPPED FOR THE ' + w.name + (agentLoad(a) > a.d.cap ? ' // OVERLOADED, MOVING SLOWER' : ''), agentLoad(a) > a.d.cap ? 'warn' : ''); sfx('ui', a.x, a.z, 0.6, 1.4); hudSquad(); return true;
+  say(a.name + ' SWAPPED FOR THE ' + w.name + (agentLoad(a) > a.d.cap ? ' // OVERLOADED, MOVING SLOWER' : ''), agentLoad(a) > a.d.cap ? 'warn' : ''); sfx('pickup', a.x, a.z); hudSquad(); return true;
 }
 /* A crate serves whoever stands by it and is short of something, until it is used up */
 export function resupplyTick() {
@@ -642,7 +642,7 @@ function resupply(a) {
   if (!short) return false;
   for (const id of a.slots) if (id && fullAmmo(id)) a.ammo[id] = fullAmmo(id);
   a.cell = 100; a.gearUsed = false; if (deck) a.charges = deck;
-  a.reloadT = 0; say(a.name + ' RESUPPLIED', ''); sfx('ui', a.x, a.z, .6, 1.4); hudSquad();
+  a.reloadT = 0; say(a.name + ' RESUPPLIED', ''); sfx('crate', a.x, a.z); hudSquad();
   return true;
 }
 function agentLoad(a) { return a.slots.reduce((s, id) => s + (id ? WEAPONS[id].w : 0), 0) + (a.gear ? GEAR[a.gear].w : 0); }
@@ -975,7 +975,7 @@ function updateFollower(p, dt) {
     if (!pickups.includes(it)) p.grab = null;
     else if (Math.hypot(it.x - p.x, it.z - p.z) < 1.1) {
       const w = WEAPONS[it.id]; p.weapon = it.id; p.armed = 1; p.mag = w.mag || 99; pickups.splice(pickups.indexOf(it), 1); p.grab = null;
-      say('FOLLOWER PICKED UP A ' + w.name, ''); sfx('ui', p.x, p.z, 0.4, 0.7);
+      say('FOLLOWER PICKED UP A ' + w.name, ''); sfx('pickup', p.x, p.z);
     } else { if (!followPath(p, 3.6, dt)) moveToward(p, it.x, it.z, 3.6, dt); p.walk = 1; p.phase += dt * 3.6 * 2.8; return; }
   }
   if (p.weapon && p.armed) {

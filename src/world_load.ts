@@ -70,6 +70,7 @@ export const WEATHER = {
   smog: { name: 'Night // dry, smog', rain: 0, wet: 0.28, fog: [0.07, 0.042, 0.06], fogDen: 0.024, sky: [0.062, 0.052, 0.08], key: [0.13, 0.1, 0.12] },
 };
 export let WX: any = WEATHER.smog;
+export const placeBed = () => LEVEL.indoors ? 'vault' : WX.rain > 0 ? 'rain' : 'city';
 // Only the lamp head is switched. The support, collision and building remain.
 function prepareFixtures() {
   const add = (fixture,ref,x,y,z,hp,bulb,node=null) => {

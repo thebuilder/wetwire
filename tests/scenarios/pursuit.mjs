@@ -9,7 +9,7 @@ export default async ({ ev, page, expect, shot }) => {
   const hunt = await ev(() => {
     const w = window.__wetwire, g = w.people.find(p => p.fac === 'corp' && !p.holdPost && p.z > 56 && p.z < 66 && p.x < 60), home = [g.x, g.z];
     for (const p of w.people) if (p !== g && p.fac === 'corp') p.dead = p.seen = true;
-    for (const a of w.agents) a.hold = true;
+    for (const a of w.agents) { a.hold = true; a.hp = a.maxHp = 1e6; }   // the relief team comes for them meanwhile
     // seen once in the hall, then the whole squad is back at the south wall
     const heard = [56, 90];
     w.alertNpc(g, ...heard, 'heard');
